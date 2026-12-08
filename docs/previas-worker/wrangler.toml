@@ -1,0 +1,8 @@
+name = "preview"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+routes = [
+  { pattern = "preview.seudominio.com.br", custom_domain = true }
+]

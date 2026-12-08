@@ -399,6 +399,7 @@ export const GRUPOS: Grupo[] = [
           { id: "accountId", rotulo: "Account ID", exemplo: "0123456789abcdef0123456789abcdef", dica: "Na página inicial do Cloudflare, menu ⋯ da conta → Copy account ID (ou na lateral de Workers & Pages)." },
           { id: "apiToken", rotulo: "API token", secreto: true, dica: "Account → Cloudflare Pages → Edit. Veja o passo a passo acima." },
           { id: "projeto", rotulo: "Nome do projeto", exemplo: "garimpo-previas", opcional: true, dica: "Letras minúsculas, números e hífen. Se não existir, o Garimpo cria. Vazio = garimpo-previas." },
+          { id: "dominio", rotulo: "Endereço das prévias", exemplo: "https://preview.seudominio.com.br", opcional: true, dica: "Seu domínio na frente das prévias: o link sai como esse-endereço/nome-da-prévia. Precisa de um Worker nesse domínio que repasse para o Pages (veja docs/previas-no-seu-dominio.md). Vazio = nome.projeto.pages.dev." },
           { id: "automatico", rotulo: "Publicar sozinho cada prévia nova", tipo: "booleano", opcional: true },
         ],
       },

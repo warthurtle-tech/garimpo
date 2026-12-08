@@ -16,7 +16,7 @@ import { comRastreio, scriptRastreio } from "@/lib/rastreamento";
 const API = "https://api.cloudflare.com/client/v4";
 const PROJETO_PADRAO = "garimpo-previas";
 
-type Cfg = { accountId: string; apiToken: string; projeto: string; automatico: boolean };
+type Cfg = { accountId: string; apiToken: string; projeto: string; automatico: boolean; dominio: string };
 type Resposta<T> = { success: boolean; errors?: { code: number; message: string }[]; result: T };
 
 export class CloudflareErro extends Error {}
@@ -25,7 +25,10 @@ export async function configPages(): Promise<Cfg | null> {
   const v = await integracao("publicacao", "cloudflare_pages");
   if (!v?.accountId || !v?.apiToken) return null;
   const projeto = String(v.projeto ?? "").trim().toLowerCase() || PROJETO_PADRAO;
-  return { accountId: String(v.accountId).trim(), apiToken: String(v.apiToken).trim(), projeto, automatico: v.automatico === true };
+  // Domínio próprio na frente das prévias (um Worker repassa <dominio>/<branch>/ para <branch>.<projeto>.pages.dev)
+  const d = String(v.dominio ?? "").trim().replace(/\/+$/, "");
+  const dominio = !d ? "" : /^https?:\/\//i.test(d) ? d : `https://${d}`;
+  return { accountId: String(v.accountId).trim(), apiToken: String(v.apiToken).trim(), projeto, automatico: v.automatico === true, dominio };
 }
 
 async function chamar<T>(cfg: Cfg | { apiToken: string }, caminho: string, init: RequestInit = {}, token?: string): Promise<{ status: number; corpo: Resposta<T> }> {
@@ -92,6 +95,7 @@ async function publicar(cfg: Cfg, branch: string, arquivos: Arquivo[], mensagem:
   if (headers) form.append("_headers", new Blob([headers], { type: "text/plain" }), "_headers");
   const d = await chamar<{ url: string; aliases?: string[] | null }>(cfg, `/accounts/${cfg.accountId}/pages/projects/${cfg.projeto}/deployments`, { method: "POST", body: form });
   if (!d.corpo.success) throw new CloudflareErro(erroDe(d.corpo, d.status));
+  if (cfg.dominio) return `${cfg.dominio}/${branchDoSlug(branch)}/`;
   // O alias do branch não muda entre deploys (o url de cada deploy muda).
   return d.corpo.result.aliases?.[0] || `https://${branchDoSlug(branch)}.${projeto.subdomain || `${cfg.projeto}.pages.dev`}`;
 }
@@ -161,7 +165,7 @@ export async function testarPages(): Promise<{ ok: boolean; mensagem: string }> 
   const cfg = await configPages();
   if (!cfg) return { ok: false, mensagem: "Preencha o Account ID e o API token." };
   const r = await chamar<{ name: string; subdomain: string }>(cfg, `/accounts/${cfg.accountId}/pages/projects/${cfg.projeto}`);
-  if (r.corpo.success) return { ok: true, mensagem: `Conectado. As prévias vão para *.${r.corpo.result.subdomain}.` };
+  if (r.corpo.success) return { ok: true, mensagem: cfg.dominio ? `Conectado. As prévias vão para ${cfg.dominio}/nome-da-prévia (via *.${r.corpo.result.subdomain}).` : `Conectado. As prévias vão para *.${r.corpo.result.subdomain}.` };
   if (r.status === 404) {
     const lista = await chamar<unknown[]>(cfg, `/accounts/${cfg.accountId}/pages/projects`);
     if (lista.corpo.success) return { ok: true, mensagem: `Conectado. O projeto "${cfg.projeto}" ainda não existe: é criado na primeira publicação (${cfg.projeto}.pages.dev).` };
