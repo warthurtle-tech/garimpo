@@ -1,0 +1,10 @@
+node_modules
+.next
+dados
+.env
+.env.*
+!.env.example
+.git
+src/generated
+servicos
+*.log
