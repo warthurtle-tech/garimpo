@@ -177,8 +177,8 @@ async function enviarBaloes(negocioId: string, destino: string, baloes: string[]
     for (const b of baloes) {
       const e = await um(b);
       enviados.push(e);
-      // Como no n8n: depois de cada balão, espera mais ou menos o tempo de digitar o próximo
-      await espera(e.digitando + 1000 + Math.random() * 2000);
+      // O "digitando" do próximo balão já acontece na Evolution (delay); aqui só um respiro entre um e outro
+      await espera(600 + Math.random() * 900);
     }
     // Ordem: o WhatsApp carimba cada mensagem; carimbo menor que o anterior = saiu trocado
     const i = enviados.findIndex((e, k) => k > 0 && e.em.getTime() < enviados[k - 1].em.getTime());
@@ -297,7 +297,7 @@ export async function processarConversa(conversaId: string): Promise<string> {
     let envio: Awaited<ReturnType<typeof enviarBaloes>> = { ok: true, enviados: [] };
     if (baloes.length) {
       // Pausa natural antes de começar a digitar
-      await espera((3 + Math.random() * 9) * 1000);
+      await espera((1.5 + Math.random() * 2.5) * 1000);
       const outra = await db.evento.findFirst({ where: { negocioId: n.id, tipo: "RESPOSTA_RECEBIDA", criadoEm: { gt: ultima.criadoEm } }, select: { id: true } });
       if (outra) return fim("chegou mensagem nova");
       envio = await enviarBaloes(n.id, destino, baloes, cfg);

@@ -432,7 +432,7 @@ export function passarListaNegra(baloes: string[], vicios: Vicio[]) {
 }
 
 /** Tempo de "digitando" proporcional ao tamanho, com variação, como uma pessoa. */
-export const tempoDigitando = (texto: string) => Math.round(Math.min(12000, Math.max(1500, texto.length * 45 + Math.random() * 1500)));
+export const tempoDigitando = (texto: string) => Math.round(Math.min(8000, Math.max(1200, texto.length * 40 + Math.random() * 1000)));
 
 /** Ficha do lead para a assistente (o contato não vê). */
 export function montarFicha(n: {

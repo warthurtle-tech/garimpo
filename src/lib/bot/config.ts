@@ -36,7 +36,7 @@ export const BOT_PADRAO: ConfigBot = {
   nomeDono: "",
   horarioDono: "segunda a sexta, das 9h às 18h",
   numeroAlerta: "",
-  esperaSeg: 25,
+  esperaSeg: 15,
   pausaHoras: 2,
   maxRespostasHora: 20,
   ignorarNumeros: [],

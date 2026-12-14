@@ -46,7 +46,7 @@ export async function salvarBot(_: Resultado, f: FormData): Promise<Resultado> {
     nomeDono: t(f, "nomeDono").slice(0, 60),
     horarioDono: t(f, "horarioDono").slice(0, 120),
     numeroAlerta: alerta ?? "",
-    esperaSeg: num(f, "esperaSeg", 5, 120, 25),
+    esperaSeg: num(f, "esperaSeg", 5, 120, 15),
     pausaHoras: num(f, "pausaHoras", 1, 72, 2),
     maxRespostasHora: num(f, "maxRespostasHora", 5, 100, 20),
     ignorarNumeros: [...new Set(ignorar)],
