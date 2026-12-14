@@ -237,6 +237,13 @@ export type Marcadores = {
 };
 
 /** Lê [[CHAMAR_DONO]], [[LEAD]], [[COBRAR]], [[ENCERRAR]], [[IGNORAR]] e [[ROTEIRO]] da resposta. */
+/** Valores em reais (centavos) que aparecem num texto ("R$ 497", "R$ 2.997", "R$ 1.234,50"). */
+export function precosDoTexto(texto: string): Set<number> {
+  const s = new Set<number>();
+  for (const m of texto.matchAll(/R\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?/g)) s.add(Number(m[1].replace(/\./g, "")) * 100 + Number(m[2] ?? 0));
+  return s;
+}
+
 export function lerMarcadores(output: string, cobranca: Cobranca = null): Marcadores {
   const out = limparSaida(output);
   const m = out.match(/\[\[\s*CHAMAR_DONO\s*:?\s*([\s\S]*?)\]\]/i);

@@ -86,7 +86,8 @@ export async function pensar(p: {
   const notas: string[] = [];
   const contexto = blocoContexto({ cfg: p.cfg, nome: p.nome, primeiroNome: p.primeiroNome, ficha: p.ficha, extraListaNegra: extra });
   // Memória de 20 trocas (como no n8n)
-  const memoria = p.historico.slice(-40);
+  // (cada balão é um evento: junta as falas seguidas antes de cortar, senão sobram poucas trocas)
+  const memoria = arrumarTurnos(p.historico).slice(-40);
 
   let roteiro = p.roteiro;
   let output = "";

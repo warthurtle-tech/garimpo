@@ -4,7 +4,7 @@ import { avisarDono, avisoAtendimento } from "@/lib/bot/avisos";
 import { pensar, viciosAtivos } from "@/lib/bot/cerebro";
 import { configBot, promptDo, type ConfigBot, type Roteiro } from "@/lib/bot/config";
 import { pausarBot, soltarVez } from "@/lib/bot/fila";
-import { juntarMensagens, lerMarcadores, mensagemRepetida, montarFicha, passarListaNegra, primeiroNome, ROTEIRO_ENCARTE, separarBaloes, tempoDigitando, type Cobranca } from "@/lib/bot/texto";
+import { juntarMensagens, lerMarcadores, mensagemRepetida, montarFicha, passarListaNegra, precosDoTexto, primeiroNome, ROTEIRO_ENCARTE, separarBaloes, tempoDigitando, type Cobranca } from "@/lib/bot/texto";
 import { configConversa } from "@/lib/config";
 import { EnvioBloqueado, enviarMensagem } from "@/lib/conversa";
 import { db } from "@/lib/db";
@@ -129,8 +129,10 @@ function etapaDoMotivo(motivo: string) {
   return null;
 }
 
-async function criarLink(negocioId: string, cfg: ConfigBot, cobrar: NonNullable<ReturnType<typeof lerMarcadores>["cobrar"]>): Promise<Cobranca> {
+async function criarLink(negocioId: string, cfg: ConfigBot, cobrar: NonNullable<ReturnType<typeof lerMarcadores>["cobrar"]>, permitidos: Set<number>): Promise<Cobranca> {
   if (!cobrar.valor || cobrar.valor < 100) return { ok: false, erro: `valor inválido (${cobrar.pedido})` };
+  // O valor sai do modelo: só gera link para preço que está na tabela do roteiro (o cliente não negocia com a IA)
+  if (!permitidos.has(cobrar.valor)) return { ok: false, erro: `valor fora da tabela do roteiro (${cobrar.pedido})` };
   try {
     const { criarCobranca } = await import("@/lib/checkout");
     const [n, b] = await Promise.all([db.negocio.findUnique({ where: { id: negocioId }, select: { nome: true } }), db.conversaBot.findUnique({ where: { negocioId }, select: { ficha: true } })]);
@@ -216,26 +218,30 @@ export async function processarConversa(conversaId: string): Promise<string> {
   if (!conv) return "sumiu";
   const n = conv.negocio;
   const cfg = await configBot();
-  const fim = async (r: string, extra: Partial<{ aviso: string | null; respondidoAte: Date }> = {}) => {
+  const fim = async (r: string, extra: Partial<{ aviso: string | null; respondidoAte: Date; responderEm: Date | null }> = {}) => {
     if (Object.keys(extra).length) await db.conversaBot.update({ where: { id: conv.id }, data: extra });
     await soltarVez(conv.id, inicio);
     return r;
   };
   try {
     if (!cfg.ligado) return fim("bot desligado");
-    if (conv.pausadaAte && conv.pausadaAte > new Date()) return fim("pausada");
+    // Pausada: o que chegou na pausa é respondido quando ela acabar (se ninguém responder antes)
+    if (conv.pausadaAte && conv.pausadaAte > new Date()) return fim("pausada", { responderEm: conv.pausadaAte });
     if (n.conversaPausada) return fim("conversa parada no painel");
     const cc = await configConversa();
     if (cc.somenteTeste && !mesmoNumero(n.whatsapp ?? n.whatsappJid?.split("@")[0], cc.numerosTeste)) return fim("modo teste: número fora da lista");
 
     const todos = await historicoDe(n.id);
     const corte = conv.respondidoAte?.getTime() ?? 0;
-    const pendentes = todos.filter((e) => e.tipo === "RESPOSTA_RECEBIDA" && e.criadoEm.getTime() > corte);
-    if (!pendentes.length) return fim("nada novo");
+    const brutas = todos.filter((e) => e.tipo === "RESPOSTA_RECEBIDA" && e.criadoEm.getTime() > corte);
+    if (!brutas.length) return fim("nada novo");
+    // Mensagens velhas (bot desligado, modo teste, pausa longa) ficam como histórico: responde só o assunto das últimas 6 h
+    const limite = brutas[brutas.length - 1].criadoEm.getTime() - 6 * 3_600_000;
+    const pendentes = brutas.filter((e) => e.criadoEm.getTime() >= limite);
     const ultima = pendentes[pendentes.length - 1];
     // Tudo o que já foi dito (inclusive as respostas do próprio bot, que saem depois do corte), menos as mensagens novas
-  const novas = new Set(pendentes.map((e) => e.id));
-  const anteriores = todos.filter((e) => !novas.has(e.id));
+    const novas = new Set(pendentes.map((e) => e.id));
+    const anteriores = todos.filter((e) => !novas.has(e.id));
     const destino = n.whatsappJid ?? `${n.whatsapp}@s.whatsapp.net`;
 
     // Lê e mostra "digitando" enquanto pensa (como no n8n)
@@ -283,7 +289,7 @@ export async function processarConversa(conversaId: string): Promise<string> {
     let marcas = lerMarcadores(p.output);
     let cobranca: Cobranca = null;
     if (marcas.cobrar) {
-      cobranca = await criarLink(n.id, cfg, marcas.cobrar);
+      cobranca = await criarLink(n.id, cfg, marcas.cobrar, precosDoTexto((await promptDo(p.roteiro)).split("\n").filter((l) => !/registro\.br|dom[íi]nio/i.test(l)).join("\n")));
       marcas = lerMarcadores(p.output, cobranca);
     }
 
@@ -308,7 +314,8 @@ export async function processarConversa(conversaId: string): Promise<string> {
         respondidoAte: ultima.criadoEm,
         ...(envio.enviados.length ? { ultimaBotEm: new Date() } : {}),
         followups: 0,
-        status: conv.status === "encerrado" && !marcas.encerrar ? "ativo" : conv.status,
+        // Respondeu de novo: a pausa (dono/pessoal) já venceu e a conversa encerrada foi reaberta pelo cliente
+        status: conv.status === "encerrado" && marcas.encerrar ? "encerrado" : "ativo",
         aviso: envio.ok ? (p.notas.length ? p.notas.join(" ") : null) : envio.motivo,
       },
     });
@@ -342,7 +349,9 @@ export async function processarConversa(conversaId: string): Promise<string> {
       await pausarBot(n.id, cfg.pausaHoras, `Chamou você: ${marcas.motivo.split("|")[0].trim()}`);
       await registrarEvento({ negocioId: n.id, agente: "BOT", tipo: "NOTA", texto: `Chamou você: ${marcas.motivo}` });
       const etapa = etapaDoMotivo(marcas.motivo);
-      if (etapa) await avancarEtapa(n.id, etapa, BOT(cfg));
+      // Em produção conta como venda: só vai para lá quem já pagou (antes disso o card fica onde está)
+      const atual = etapa === "PRODUCAO" ? (await db.negocio.findUnique({ where: { id: n.id }, select: { etapa: true } }))?.etapa : null;
+      if (etapa === "BRIEFING" || (etapa === "PRODUCAO" && atual === "FECHADO")) await avancarEtapa(n.id, etapa, BOT(cfg));
       await avisoAtendimento(n.id, marcas.motivo, mensagem);
     }
     return fim(`respondeu com ${envio.enviados.length} balão(ões)`);

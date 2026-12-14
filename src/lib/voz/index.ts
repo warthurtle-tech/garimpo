@@ -100,21 +100,27 @@ export async function transcrever(audio: Buffer, mime?: string | null, uso: Uso 
 async function transcreverComGemini(audio: Buffer, mime: string | null | undefined, uso: Uso): Promise<string | null> {
   const ia = await ativo("ia");
   if (ia?.id !== "google") return null;
+  try {
+    await conferirTeto();
+  } catch (e) {
+    if (e instanceof TetoAtingido) throw new ErroVoz(e.message);
+    throw e;
+  }
   const modelo = t(ia.valores.modelo) || "gemini-flash-latest";
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": t(ia.valores.chave) },
     body: JSON.stringify({
       contents: [{ parts: [{ text: "Transcreva este áudio em português do Brasil exatamente como foi falado. Responda só com a transcrição, sem comentários. Se não houver fala, responda vazio." }, { inline_data: { mime_type: mimeBase(mime), data: audio.toString("base64") } }] }],
-      generationConfig: { temperature: 0 },
+      generationConfig: { temperature: 0, ...(/gemini-(3|flash-latest)/.test(modelo) ? { thinkingConfig: { thinkingLevel: "low" } } : {}) },
     }),
     signal: AbortSignal.timeout(90_000),
   });
   if (!r.ok) throw new ErroVoz(`Gemini não transcreveu o áudio (${r.status}).`);
-  const d = (await r.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
+  const d = (await r.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } };
   const texto = (d.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought && p.text).map((p) => p.text).join("").trim();
   const u = d.usageMetadata ?? {};
-  await registrarGasto({ tipo: uso.tipo, grupo: "ia", provedor: "google", modelo, tokensEntrada: u.promptTokenCount ?? 0, tokensSaida: u.candidatesTokenCount ?? 0, custoUsd: null, negocioId: uso.negocioId });
+  await registrarGasto({ tipo: uso.tipo, grupo: "ia", provedor: "google", modelo, tokensEntrada: u.promptTokenCount ?? 0, tokensSaida: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0), custoUsd: null, negocioId: uso.negocioId });
   return texto || null;
 }
 

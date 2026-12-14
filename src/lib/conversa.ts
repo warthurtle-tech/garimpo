@@ -168,6 +168,15 @@ export async function enviarMensagem(negocioId: string, texto: string, autor: Au
     await avancarEtapa(n.id, "CONTATADO", autor, tx);
     return e;
   });
+  // Você respondeu pelo painel: o bot sai da conversa (o eco do webhook não chega a pausar, porque o envio já está registrado)
+  if (autor.agente === "VOCE") {
+    const { configBot } = await import("@/lib/bot/config");
+    if ((await configBot()).ligado) {
+      const { donoEscreveu } = await import("@/lib/bot/fila");
+      const jaRespondeu = await db.evento.count({ where: { negocioId: n.id, tipo: "RESPOSTA_RECEBIDA" } });
+      await donoEscreveu(n.id, jaRespondeu === 0).catch((e: unknown) => console.error("[bot] pausar após envio do painel:", e));
+    }
+  }
   return { eventoId: evento.id, externoId: r.id, enviadaEm: evento.criadoEm, primeira };
 }
 

@@ -120,7 +120,8 @@ export async function rodarFollowups(): Promise<string> {
       for (const b of baloes) {
         const digitando = tempoDigitando(b);
         await enviarMensagem(c.negocioId, b, { agente: "BOT", agenteNome: cfg.nomeAssistente || "Bot" }, { manual: true, ignorarListaNegra: true, porIa: true, digitandoMs: digitando });
-        await new Promise((ok) => setTimeout(ok, digitando + 1000));
+        // O "digitando" já acontece na Evolution (delay): aqui só um respiro
+        await new Promise((ok) => setTimeout(ok, 600 + Math.random() * 900));
       }
       await db.conversaBot.update({ where: { id: c.id }, data: { followups: tentativa, ultimaBotEm: new Date() } });
       enviados++;

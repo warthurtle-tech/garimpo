@@ -11,7 +11,8 @@ import { registrarEvento } from "@/lib/negocios";
  * e responde. Tudo no banco: reiniciar o sistema não perde mensagem.
  */
 
-const LEASE_MS = 10 * 60_000;
+// Maior que o pior caso de um turno (6 chamadas de 90 s + revisor + reescrita + envio)
+const LEASE_MS = 15 * 60_000;
 
 /** Mensagem nova do lead: agenda a resposta (e cria o estado da conversa na primeira vez). */
 export async function agendarBot(negocioId: string, recebidaEm: Date) {
@@ -72,7 +73,8 @@ export async function retomarBot(negocioId: string, motivo: string) {
   await db.conversaBot.upsert({
     where: { negocioId },
     create: { negocioId, respondidoAte: new Date() },
-    update: { status: "ativo", pausadaAte: null, pausaMotivo: null, aviso: null, turnos: 0, turnosDesde: null },
+    // Responde já o que o cliente mandou depois da sua última mensagem (se houver)
+    update: { status: "ativo", pausadaAte: null, pausaMotivo: null, aviso: null, turnos: 0, turnosDesde: null, responderEm: new Date() },
   });
   await db.negocio.update({ where: { id: negocioId }, data: { conversaPausada: false } });
   await registrarEvento({ negocioId, agente: "BOT", tipo: "NOTA", texto: `Bot reativado nesta conversa. ${motivo}` });

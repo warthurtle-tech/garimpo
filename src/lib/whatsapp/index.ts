@@ -81,6 +81,9 @@ function baileys(v: Valores): ClienteWhatsapp {
 
 // ------------------------------------------------------------------ Evolution API (v2)
 
+/** Destino para a Evolution: contato com privacidade de número (@lid) vai com o JID inteiro; os outros, só o número. */
+const numeroEvolution = (destino: string) => (destino.endsWith("@lid") ? destino : destino.split("@")[0]);
+
 function evolution(v: Valores): ClienteWhatsapp {
   const base = sem(String(v.url || ""));
   const inst = encodeURIComponent(String(v.instancia || ""));
@@ -117,7 +120,7 @@ function evolution(v: Valores): ClienteWhatsapp {
       const r = await http<{ key?: { id?: string }; messageTimestamp?: number | string }>(`${base}/message/sendText/${inst}`, {
         method: "POST",
         headers: h,
-        body: JSON.stringify({ number: destino.split("@")[0], text: texto, delay, linkPreview: /https?:\/\//.test(texto) }),
+        body: JSON.stringify({ number: numeroEvolution(destino), text: texto, delay, linkPreview: /https?:\/\//.test(texto) }),
         timeoutMs: 45_000 + delay,
       });
       if (!r.key?.id) throw new Error("A Evolution não devolveu o id da mensagem");
@@ -129,7 +132,7 @@ function evolution(v: Valores): ClienteWhatsapp {
     },
     async digitando(destino, ms) {
       // A Evolution segura a resposta até o fim do "digitando": não espera por ela.
-      void http(`${base}/chat/sendPresence/${inst}`, { method: "POST", headers: h, body: JSON.stringify({ number: destino.split("@")[0], presence: "composing", delay: ms }), timeoutMs: ms + 5000 }).catch(() => null);
+      void http(`${base}/chat/sendPresence/${inst}`, { method: "POST", headers: h, body: JSON.stringify({ number: numeroEvolution(destino), presence: "composing", delay: ms }), timeoutMs: ms + 5000 }).catch(() => null);
     },
     async apagar(destino, id) {
       await http(`${base}/chat/deleteMessageForEveryone/${inst}`, { method: "DELETE", headers: h, body: JSON.stringify({ id, remoteJid: destino, fromMe: true }), timeoutMs: 15_000 });
@@ -138,7 +141,7 @@ function evolution(v: Valores): ClienteWhatsapp {
       const r = await http<{ key?: { id?: string } }>(`${base}/message/sendWhatsAppAudio/${inst}`, {
         method: "POST",
         headers: h,
-        body: JSON.stringify({ number: destino.split("@")[0], audio: audio.toString("base64"), encoding: true, delay: 3000 }),
+        body: JSON.stringify({ number: numeroEvolution(destino), audio: audio.toString("base64"), encoding: true, delay: 3000 }),
         timeoutMs: 90_000,
       });
       if (!r.key?.id) throw new Error("A Evolution não devolveu o id do áudio");
