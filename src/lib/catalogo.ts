@@ -238,7 +238,7 @@ export const GRUPOS: Grupo[] = [
         ondePegar: { texto: "Google AI Studio → Get API key", link: "https://aistudio.google.com/apikey" },
         campos: [
           { id: "chave", rotulo: "Chave de API", secreto: true, exemplo: "AIza…" },
-          { id: "modelo", rotulo: "Modelo", exemplo: "gemini-2.5-flash", sugestoes: ["gemini-2.5-flash", "gemini-2.5-pro"] },
+          { id: "modelo", rotulo: "Modelo", exemplo: "gemini-3.8-flash", sugestoes: ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-pro"] },
         ],
       },
       {

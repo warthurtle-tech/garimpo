@@ -49,7 +49,7 @@ async function buscar(p: string, url: string, init: RequestInit, timeoutMs: numb
   }
 }
 
-type Pedido = { provedor: string; valores: Valores; sistema: string; mensagens: MensagemIa[]; maxTokens?: number; timeoutMs?: number; temperatura?: number };
+type Pedido = { provedor: string; valores: Valores; sistema: string; mensagens: MensagemIa[]; maxTokens?: number; timeoutMs?: number; temperatura?: number; /** Quanto o modelo pensa antes de responder (só Gemini 3; o pensamento é cobrado como saída). */ pensamento?: "baixo" };
 
 export async function chamarCom(p: Pedido): Promise<RespostaIa> {
   const chave = String(p.valores.chave ?? "");
@@ -76,7 +76,7 @@ export async function chamarCom(p: Pedido): Promise<RespostaIa> {
     const r = await buscar(p.provedor, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": chave },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: p.sistema }] }, contents: p.mensagens.map((m) => ({ role: m.papel === "usuario" ? "user" : "model", parts: [{ text: m.texto }] })), generationConfig: { maxOutputTokens: max, ...(p.temperatura !== undefined ? { temperature: p.temperatura } : {}) } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: p.sistema }] }, contents: p.mensagens.map((m) => ({ role: m.papel === "usuario" ? "user" : "model", parts: [{ text: m.texto }] })), generationConfig: { maxOutputTokens: max, ...(p.temperatura !== undefined ? { temperature: p.temperatura } : {}), ...(p.pensamento && /gemini-(3|flash-latest|pro-latest)/.test(modelo) ? { thinkingConfig: { thinkingLevel: "low" } } : {}) } }),
     }, t);
     if (!r.ok) throw erroHttp(p.provedor, r.status, await r.text(), chave);
     const d = (await r.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } };

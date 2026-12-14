@@ -66,7 +66,7 @@ export function arrumarTurnos(ms: MensagemIa[]): MensagemIa[] {
   return out;
 }
 
-export type Pensamento = { output: string; roteiro: Roteiro; tokens: number; notas: string[] };
+export type Pensamento = { output: string; roteiro: Roteiro; tokens: number; notas: string[]; /** O que o revisor mudou (para conferir se ele vale o custo). */ revisao?: { antes: string; depois: string } };
 
 export async function pensar(p: {
   cfg: ConfigBot;
@@ -110,6 +110,7 @@ export async function pensar(p: {
     break;
   }
   if (!output.trim()) return { output: "", roteiro, tokens, notas };
+  let revisao: Pensamento["revisao"];
 
   // Revisor (temperatura baixa): ordem, repetição, coerência, português. Os marcadores ficam os do rascunho.
   const historicoTexto = memoria
@@ -122,11 +123,16 @@ export async function pensar(p: {
       mensagens: [{ papel: "usuario", texto: `# Histórico da conversa (mais antigo primeiro)\n${historicoTexto || "(sem histórico)"}\n\n# Mensagens novas do lead\n${p.mensagem}\n\n# Rascunho da assistente\n${output.replace(/\[\[[\s\S]*?\]\]/g, "").trim()}` }],
       maxTokens: 2048,
       temperatura: 0.2,
+      pensamento: "baixo",
       uso,
     });
     tokens += rev.tokensEntrada + rev.tokensSaida;
+    const antes = output;
     const a = aplicarRevisao(output, rev.texto);
-    if (a.revisado) notas.push("Revisada antes de enviar.");
+    if (a.revisado) {
+      notas.push("Revisada antes de enviar.");
+      revisao = { antes: antes.replace(/\[\[[\s\S]*?\]\]/g, "").trim(), depois: a.output.replace(/\[\[[\s\S]*?\]\]/g, "").trim() };
+    }
     output = a.output;
   } catch (e) {
     notas.push(`Revisor falhou (${e instanceof Error ? e.message : e}); foi o rascunho.`);
@@ -146,5 +152,5 @@ export async function pensar(p: {
       notas.push(`Reescrita falhou: ${e instanceof Error ? e.message : e}`);
     }
   }
-  return { output, roteiro, tokens, notas };
+  return { output, roteiro, tokens, notas, revisao };
 }

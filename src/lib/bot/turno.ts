@@ -316,6 +316,10 @@ export async function processarConversa(conversaId: string): Promise<string> {
       await registrarEvento({ negocioId: n.id, agente: "BOT", tipo: "NOTA", texto: envio.motivo! });
       await avisarDono(envio.motivo!);
     }
+    // O que o revisor mudou (fica no histórico do card; o bot não lê notas)
+    if (p.revisao && envio.enviados.length) {
+      await registrarEvento({ negocioId: n.id, agente: "BOT", tipo: "NOTA", texto: `Revisor mudou a resposta\n\nAntes:\n${p.revisao.antes}\n\nDepois:\n${p.revisao.depois}` });
+    }
 
     // Ações dos marcadores
     if (marcas.leads.length) await salvarLead(n.id, marcas.leads);
