@@ -414,23 +414,14 @@ export function separarBaloes(e: EntradaBaloes): string[] {
     })
     .filter(Boolean);
 
-  // Sem exclamação; cada frase vira um balão (se passar de 5, as frases do mesmo bloco ficam juntas, uma por linha)
+  // Sem exclamação; cada frase vira um balão, sempre (ninguém manda um bloco de várias frases no WhatsApp)
   baloes = baloes.map((b) => b.replace(/\?!+/g, "?").replace(/!+/g, "").replace(/[ \t]+\n/g, "\n").trim()).filter(Boolean);
-  const porFrase = baloes.flatMap((b) =>
+  return baloes.flatMap((b) =>
     b
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean),
   );
-  return porFrase.length <= 5
-    ? porFrase
-    : baloes.map((b) =>
-        b
-          .split("\n")
-          .map((l) => l.trim())
-          .filter(Boolean)
-          .join("\n"),
-      );
 }
 
 /** Última conferência de cada balão: troca e corta (barra só registra). Balão vazio sai. */
