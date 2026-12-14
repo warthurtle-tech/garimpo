@@ -42,6 +42,8 @@ async function lerJson<T>(chave: string, padrao: T): Promise<T> {
 function doAmbiente(g: GrupoId, p: string): Valores | null {
   if (g === "rastro" && p === "rastro" && process.env.RASTRO_TOKEN) return { url: process.env.RASTRO_URL || "http://127.0.0.1:4310", token: process.env.RASTRO_TOKEN };
   if (g === "whatsapp" && p === "baileys" && process.env.WHATSAPP_TOKEN) return { url: process.env.WHATSAPP_URL || "http://127.0.0.1:4320", token: process.env.WHATSAPP_TOKEN };
+  // Evolution no mesmo servidor (docker compose): a chave vem do .env, ninguém precisa colar.
+  if (g === "whatsapp" && p === "evolution" && process.env.EVOLUTION_API_KEY) return { url: process.env.EVOLUTION_URL || "http://evolution:8080", instancia: process.env.EVOLUTION_INSTANCIA || "meu-whats", apiKey: process.env.EVOLUTION_API_KEY };
   if (g === "voz" && p === "local" && process.env.VOZ_TOKEN) return { url: process.env.VOZ_URL || "http://127.0.0.1:4330", token: process.env.VOZ_TOKEN, voz: "dii", velocidade: "1.0" };
   return null;
 }
@@ -60,7 +62,7 @@ export async function integracao(g: GrupoId, p: string): Promise<Valores | null>
 
 /** Provedor ativo e os valores dele; null quando nada está ligado. */
 export async function ativo(g: GrupoId): Promise<{ id: string; valores: Valores } | null> {
-  const padrao = GRUPOS.find((x) => x.id === g)!.multiplo ? (g === "rastro" && process.env.RASTRO_TOKEN ? "rastro" : g === "whatsapp" && process.env.WHATSAPP_TOKEN ? "baileys" : g === "voz" && process.env.VOZ_TOKEN ? "local" : null) : GRUPOS.find((x) => x.id === g)!.provedores[0].id;
+  const padrao = GRUPOS.find((x) => x.id === g)!.multiplo ? (g === "rastro" && process.env.RASTRO_TOKEN ? "rastro" : g === "whatsapp" && process.env.EVOLUTION_API_KEY ? "evolution" : g === "whatsapp" && process.env.WHATSAPP_TOKEN ? "baileys" : g === "voz" && process.env.VOZ_TOKEN ? "local" : null) : GRUPOS.find((x) => x.id === g)!.provedores[0].id;
   const id = (await lerBruto(`ativo.${g}`)) ?? padrao;
   if (!id) return null;
   const valores = await integracao(g, id);
