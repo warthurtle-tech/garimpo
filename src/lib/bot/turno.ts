@@ -233,7 +233,9 @@ export async function processarConversa(conversaId: string): Promise<string> {
     const pendentes = todos.filter((e) => e.tipo === "RESPOSTA_RECEBIDA" && e.criadoEm.getTime() > corte);
     if (!pendentes.length) return fim("nada novo");
     const ultima = pendentes[pendentes.length - 1];
-    const anteriores = todos.filter((e) => e.criadoEm.getTime() <= corte);
+    // Tudo o que já foi dito (inclusive as respostas do próprio bot, que saem depois do corte), menos as mensagens novas
+  const novas = new Set(pendentes.map((e) => e.id));
+  const anteriores = todos.filter((e) => !novas.has(e.id));
     const destino = n.whatsappJid ?? `${n.whatsapp}@s.whatsapp.net`;
 
     // Lê e mostra "digitando" enquanto pensa (como no n8n)
