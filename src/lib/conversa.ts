@@ -9,6 +9,7 @@ import { inicioDoDia, pareceAutomatica, pedidoExplicito, respostaAutomatica } fr
 import { mesmoNumero, variantes } from "@/lib/telefone";
 import { ErroVoz, falar, transcrever } from "@/lib/voz";
 import { whatsapp, type Recebida } from "@/lib/whatsapp";
+import { foiDoBot, marcarComoDoBot } from "@/lib/bot/avisos";
 
 /**
  * Conversa: o único caminho de envio. Toda mensagem passa pelas travas, na
@@ -43,7 +44,7 @@ export class EnvioBloqueado extends Error {
 
 export const enviosDeHoje = () => db.evento.count({ where: { tipo: "MENSAGEM_ENVIADA", porAgente: true, criadoEm: { gte: inicioDoDia() } } });
 
-type Alvo = { whatsapp: string | null; semWhatsapp: boolean; conversaPausada: boolean; etapa: string };
+type Alvo = { whatsapp: string | null; whatsappJid?: string | null; semWhatsapp: boolean; conversaPausada: boolean; etapa: string };
 
 async function travas(c: ConfigConversa, n: Alvo, primeira: boolean, manual: boolean): Promise<EnvioBloqueado | null> {
   const { lerTravas, dentroDoHorario } = await import("@/lib/travas");
@@ -51,7 +52,7 @@ async function travas(c: ConfigConversa, n: Alvo, primeira: boolean, manual: boo
   if (c.pausado && !manual) return new EnvioBloqueado("pausado", "A conversa automática está pausada. Ligue em Conversas → Travas.");
   if (n.conversaPausada) return new EnvioBloqueado("conversa_parada", "A conversa com este negócio está parada (pediu para parar, pediu uma pessoa ou foi parada à mão).");
   if (n.etapa === "DESCARTADO") return new EnvioBloqueado("descartado", "Negócio descartado. Volte a etapa para conversar.");
-  if (!n.whatsapp || n.semWhatsapp) return new EnvioBloqueado("sem_whatsapp", "Este negócio não tem WhatsApp.");
+  if ((!n.whatsapp && !n.whatsappJid) || n.semWhatsapp) return new EnvioBloqueado("sem_whatsapp", "Este negócio não tem WhatsApp.");
   if (c.somenteTeste && !mesmoNumero(n.whatsapp, c.numerosTeste)) return new EnvioBloqueado("modo_teste", "Modo teste ligado: só envia para os números de teste.");
   if (!manual && !dentroDoHorario(t.horario)) return new EnvioBloqueado("fora_do_horario", `Fora do horário de envio (${t.horario.inicio} às ${t.horario.fim}). Mude em Travas.`);
   if (!manual && t.limiteDia.ligado && (await enviosDeHoje()) >= c.limiteDia) return new EnvioBloqueado("limite_diario", `Limite de ${c.limiteDia} envios por dia atingido.`);
@@ -92,6 +93,8 @@ export type OpcoesEnvio = {
   tokens?: number | null;
   /** Áudio gravado no navegador (já em ogg/opus): vai como nota de voz, sem gerar voz. */
   audioPronto?: { audio: Buffer; mime: string; ptt?: boolean; transcricao?: string | null } | null;
+  /** Quanto tempo mostrar "digitando" antes da mensagem (o bot calcula pelo tamanho). */
+  digitandoMs?: number;
 };
 
 export async function enviarMensagem(negocioId: string, texto: string, autor: Autor, opcoes: OpcoesEnvio = {}) {
@@ -142,7 +145,9 @@ export async function enviarMensagem(negocioId: string, texto: string, autor: Au
     await salvarConversa({ proximoEnvioEm: new Date(Date.now() + (min + Math.random() * (max - min)) * 1000).toISOString() });
   }
 
-  const r = fala ? await cliente.enviarAudio(destino, fala.audio, fala.mime) : await cliente.enviar(destino, texto, { primeira });
+  const r = fala ? await cliente.enviarAudio(destino, fala.audio, fala.mime) : await cliente.enviar(destino, texto, { primeira, digitandoMs: opcoes.digitandoMs });
+  // O webhook devolve este envio como "enviada por mim": não é o dono digitando.
+  marcarComoDoBot(r.id);
   const evento = await db.$transaction(async (tx) => {
     const e = await registrarEvento(
       {
@@ -222,11 +227,23 @@ async function gravarAvulsa(m: Recebida, conteudo: { texto: string; midia: strin
   return "avulsa" as const;
 }
 
-/** Grava a mensagem que chegou no negócio certo e move a etapa. Número fora da esteira vira conversa avulsa. */
-export async function receberMensagem(m: Recebida): Promise<"gravada" | "repetida" | "sem_negocio" | "avulsa"> {
+/** Grava a mensagem que chegou no negócio certo e move a etapa. Número novo vira card (com o bot ligado) ou conversa avulsa. */
+export async function receberMensagem(m: Recebida): Promise<"gravada" | "repetida" | "sem_negocio" | "avulsa" | "ignorada"> {
   if (await db.evento.findUnique({ where: { externoId: m.id }, select: { id: true } })) return "repetida";
-  const vs = variantes(m.telefone ?? m.destino.split("@")[0]);
-  const n = await db.negocio.findFirst({
+  const { configBot } = await import("@/lib/bot/config");
+  const bot = await configBot();
+  const numero = m.telefone ?? (m.destino.endsWith("@s.whatsapp.net") ? m.destino.split("@")[0] : null);
+  if (bot.ignorarNumeros.length && mesmoNumero(numero, bot.ignorarNumeros)) return "ignorada";
+
+  // Enviada por mim: o WhatsApp devolve no webhook também o que o sistema mandou. Espera o envio ser
+  // registrado (o envio pode estar terminando) e só depois decide se foi o dono digitando no celular.
+  if (m.deMim) {
+    await new Promise((r) => setTimeout(r, 6000));
+    if (foiDoBot(m.id) || (await db.evento.findUnique({ where: { externoId: m.id }, select: { id: true } }))) return "repetida";
+  }
+
+  const vs = variantes(numero ?? m.destino.split("@")[0]);
+  let n = await db.negocio.findFirst({
     where: { OR: [{ whatsappJid: m.destino }, ...(vs.length ? [{ whatsapp: { in: vs } }] : [])] },
     orderBy: { criadoEm: "asc" },
     select: { id: true, whatsappJid: true },
@@ -238,43 +255,78 @@ export async function receberMensagem(m: Recebida): Promise<"gravada" | "repetid
   const midia = audio ? { midia: "audio", midiaArquivo: audio.arquivo, transcricao: audio.transcricao } : {};
   const texto = audio?.transcricao ?? m.texto;
 
+  // Quem chamou e não está na esteira vira card em "Novo contato" (com o histórico da conversa avulsa, se houver).
+  if (!n && !m.deMim && bot.ligado) {
+    const { criarNegocio } = await import("@/lib/negocios");
+    const avulsa = await db.conversaAvulsa.findUnique({ where: { jid: m.destino }, select: { id: true } });
+    if (avulsa) {
+      await gravarAvulsa(m, { texto: audio ? "[áudio]" : m.texto, midia: audio ? "audio" : null, arquivo: audio?.arquivo ?? null, transcricao: audio?.transcricao ?? null }, quando);
+      const id = await avulsaParaNegocio(avulsa.id, m.nome ?? null, { agente: "CONVERSA" });
+      const { agendarBot } = await import("@/lib/bot/fila");
+      await agendarBot(id, quando);
+      return "gravada";
+    }
+    const r = await criarNegocio({ nome: (m.nome || "").trim() || `WhatsApp ${numero ?? m.destino.split("@")[0]}`, whatsapp: numero, origem: "whatsapp" }, { agente: "CONVERSA" });
+    n = { id: r.negocio.id, whatsappJid: null };
+  }
+
   if (!n) return gravarAvulsa(m, { texto: audio ? "[áudio]" : m.texto, midia: audio ? "audio" : null, arquivo: audio?.arquivo ?? null, transcricao: audio?.transcricao ?? null }, quando);
+  const negocioId = n.id;
   const jid = n.whatsappJid ? {} : { whatsappJid: m.destino };
 
   if (m.deMim) {
+    // "#bot" na conversa: o dono devolve a conversa para o bot (a mensagem não vira histórico).
+    if (bot.ligado && texto.trim().toLowerCase() === "#bot") {
+      const { retomarBot } = await import("@/lib/bot/fila");
+      await retomarBot(negocioId, "Você mandou #bot pelo celular.");
+      return "gravada";
+    }
+    const jaRespondeu = await db.evento.count({ where: { negocioId, tipo: "RESPOSTA_RECEBIDA" } });
     await db.$transaction(async (tx) => {
-      await registrarEvento({ negocioId: n.id, agente: "VOCE", tipo: "MENSAGEM_ENVIADA", texto: audio ? "[áudio]" : m.texto, externoId: m.id, criadoEm: quando, ...midia }, tx);
-      if (!n.whatsappJid) await tx.negocio.update({ where: { id: n.id }, data: jid });
-      await tx.negocio.updateMany({ where: { id: n.id, contatadoEm: null }, data: { contatadoEm: quando } });
-      await avancarEtapa(n.id, "CONTATADO", { agente: "CONVERSA" }, tx);
+      await registrarEvento({ negocioId, agente: "VOCE", tipo: "MENSAGEM_ENVIADA", texto: audio ? "[áudio]" : m.texto, externoId: m.id, criadoEm: quando, ...midia }, tx);
+      if (!n.whatsappJid) await tx.negocio.update({ where: { id: negocioId }, data: jid });
+      await tx.negocio.updateMany({ where: { id: negocioId, contatadoEm: null }, data: { contatadoEm: quando } });
+      await avancarEtapa(negocioId, "CONTATADO", { agente: "CONVERSA" }, tx);
     });
+    if (bot.ligado) {
+      const { donoEscreveu } = await import("@/lib/bot/fila");
+      await donoEscreveu(negocioId, jaRespondeu === 0);
+    }
     return "gravada";
   }
 
   const [anteriores, nossa] = await Promise.all([
-    db.evento.count({ where: { negocioId: n.id, tipo: "RESPOSTA_RECEBIDA" } }),
-    db.evento.findFirst({ where: { negocioId: n.id, tipo: "MENSAGEM_ENVIADA" }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
+    db.evento.count({ where: { negocioId, tipo: "RESPOSTA_RECEBIDA" } }),
+    db.evento.findFirst({ where: { negocioId, tipo: "MENSAGEM_ENVIADA" }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
   ]);
   const automatica = !audio && respostaAutomatica({ texto, primeiraResposta: anteriores === 0, recebidaEm: quando, nossaUltimaEm: nossa?.criadoEm ?? null });
-  const pedido = automatica ? null : pedidoExplicito(texto);
+  // Com o bot ligado, pedido de parar ou de falar com uma pessoa é com ele (encerra ou chama o dono com educação).
+  const pedido = automatica || bot.ligado ? null : pedidoExplicito(texto);
+  const pessoal = bot.ligado ? (await db.conversaBot.findUnique({ where: { negocioId }, select: { status: true } }))?.status === "pessoal" : false;
 
   const evento = await db.$transaction(async (tx) => {
-    const e = await registrarEvento({ negocioId: n.id, agente: "CONVERSA", tipo: "RESPOSTA_RECEBIDA", texto: audio ? (audio.transcricao ?? "[áudio]") : m.texto, externoId: m.id, automatica, criadoEm: quando, ...midia }, tx);
+    const e = await registrarEvento({ negocioId, agente: "CONVERSA", tipo: "RESPOSTA_RECEBIDA", texto: audio ? (audio.transcricao ?? "[áudio]") : m.texto, externoId: m.id, automatica, criadoEm: quando, ...midia }, tx);
     await tx.negocio.update({
-      where: { id: n.id },
+      where: { id: negocioId },
       data: { ...jid, ...(automatica ? { respostaAutomatica: true } : {}), ...(pedido ? { conversaPausada: true } : {}) },
     });
-    if (!automatica) await avancarEtapa(n.id, "RESPONDEU", { agente: "CONVERSA" }, tx);
+    if (!automatica && !pessoal) await avancarEtapa(negocioId, "RESPONDEU", { agente: "CONVERSA" }, tx);
     if (pedido) {
-      await registrarEvento({ negocioId: n.id, agente: "CONVERSA", tipo: "NOTA", texto: pedido === "parar" ? "Pediu para não receber mais mensagens. Conversa parada." : "Pediu para falar com uma pessoa. Conversa parada." }, tx);
+      await registrarEvento({ negocioId, agente: "CONVERSA", tipo: "NOTA", texto: pedido === "parar" ? "Pediu para não receber mais mensagens. Conversa parada." : "Pediu para falar com uma pessoa. Conversa parada." }, tx);
     }
     return e;
   });
 
-  // Resposta humana: a IA (se ligada) responde depois de um atraso, sem segurar o webhook.
+  if (bot.ligado) {
+    // O bot junta as mensagens em sequência: cada mensagem nova empurra a resposta para depois da espera.
+    const { agendarBot } = await import("@/lib/bot/fila");
+    await agendarBot(negocioId, quando);
+    return "gravada";
+  }
+  // Resposta humana: a IA antiga (se ligada) responde depois de um atraso, sem segurar o webhook.
   if (!automatica && !pedido) {
     const { agendarResposta } = await import("@/lib/ia/agente");
-    agendarResposta(n.id, evento.id, !!audio);
+    agendarResposta(negocioId, evento.id, !!audio);
   }
   return "gravada";
 }

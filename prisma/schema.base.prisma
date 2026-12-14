@@ -78,6 +78,7 @@ model Negocio {
   eventos            Evento[]
   previas            Previa[]
   cobrancas          Cobranca[]
+  bot                ConversaBot?
 
   @@index([etapa])
   @@index([whatsapp])
@@ -91,7 +92,7 @@ model Evento {
   id         String   @id @default(cuid())
   negocioId  String
   negocio    Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
-  /// RASTRO | PREVIAS | CONVERSA | CHECKOUT | VOCE | AGENTE
+  /// RASTRO | PREVIAS | CONVERSA | CHECKOUT | VOCE | AGENTE | BOT
   agente     String
   /// BUSCA | NEGOCIO_CRIADO | PREVIA_GERADA | MENSAGEM_ENVIADA | RESPOSTA_RECEBIDA | ETAPA_MUDOU | COBRANCA | PAGAMENTO | NOTA
   tipo       String
@@ -385,4 +386,43 @@ model BuscaAchado {
 
   @@id([buscaId, achadoId])
   @@index([achadoId])
+}
+
+/// Estado do bot de atendimento numa conversa (um por negócio). A fila é o campo responderEm:
+/// o relógio do sistema (a cada poucos segundos) pega as conversas vencidas e responde.
+model ConversaBot {
+  id              String    @id @default(cuid())
+  negocioId       String    @unique
+  negocio         Negocio   @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  /// sites | encarte (decidido pela primeira conversa; o agente pode trocar)
+  roteiro         String?
+  /// inbound (a pessoa chamou) | prospeccao (nós chamamos primeiro)
+  tipo            String    @default("inbound")
+  /// ativo | dono | encerrado | pessoal
+  status          String    @default("ativo")
+  /// Quando responder (espera juntar as mensagens em sequência). null = nada a responder.
+  responderEm     DateTime?
+  /// Mensagens recebidas até aqui já foram respondidas (ou descartadas).
+  respondidoAte   DateTime?
+  /// Trava: alguém está respondendo esta conversa até este horário.
+  ocupadoAte      DateTime?
+  /// Bot calado nesta conversa até este horário (dono assumiu, anti-loop, conversa pessoal).
+  pausadaAte      DateTime?
+  pausaMotivo     String?
+  ultimaBotEm     DateTime?
+  ultimaClienteEm DateTime?
+  followups       Int       @default(0)
+  semFollowup     Boolean   @default(false)
+  /// Anti-loop: respostas do bot na hora corrente.
+  turnos          Int       @default(0)
+  turnosDesde     DateTime?
+  /// Ficha do lead que o agente foi montando (JSON do marcador [[LEAD]]).
+  ficha           String?
+  /// Último erro/aviso do bot nesta conversa (aparece no painel).
+  aviso           String?
+  criadoEm        DateTime  @default(now())
+  atualizadoEm    DateTime  @updatedAt
+
+  @@index([responderEm])
+  @@index([status, ultimaBotEm])
 }

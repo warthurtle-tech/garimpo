@@ -106,7 +106,12 @@ const CORES_ETAPA: Record<string, string> = {
   PREVIA_PRONTA: "selo-info",
   CONTATADO: "selo-alerta",
   RESPONDEU: "selo-acao",
+  BRIEFING: "selo-acao",
+  PREVIA_ENVIADA: "selo-info",
+  NEGOCIANDO: "selo-alerta",
   FECHADO: "selo-ok",
+  PRODUCAO: "selo-ok",
+  ENTREGUE: "selo-ok",
   DESCARTADO: "selo-erro",
 };
 export function SeloEtapa({ etapa, nome }: { etapa: string; nome: string }) {

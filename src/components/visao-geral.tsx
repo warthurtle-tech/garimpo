@@ -5,7 +5,7 @@ import { Icone } from "@/components/icones";
 import { Avatar, quando, Vazio } from "@/components/ui";
 import { resumoIntegracoes } from "@/lib/config";
 import { db } from "@/lib/db";
-import { AGENTES, brl, ETAPAS, NOME_ETAPA, type Etapa } from "@/lib/etapas";
+import { AGENTES, brl, ETAPAS, ETAPAS_GANHAS, ganhou, NOME_ETAPA, type Etapa } from "@/lib/etapas";
 import { numerosDaSemana } from "@/lib/negocios";
 import { resumoPorPrevia } from "@/lib/rastreamento";
 
@@ -47,7 +47,7 @@ export async function PainelVisaoGeral({ nome, aba: abaPedida, n: negocioPedido 
     resumoIntegracoes(),
     db.negocio.groupBy({ by: ["etapa"], _count: { _all: true } }),
     db.cobranca.aggregate({ where: { status: { in: ["ABERTA", "PENDENTE"] }, expiraEm: { gt: new Date() } }, _sum: { valor: true }, _count: { _all: true } }),
-    db.negocio.findMany({ where: { etapa: "FECHADO", etapaEm: { not: null } }, select: { criadoEm: true, etapaEm: true }, take: 300, orderBy: { etapaEm: "desc" } }),
+    db.negocio.findMany({ where: { etapa: { in: [...ETAPAS_GANHAS] }, etapaEm: { not: null } }, select: { criadoEm: true, etapaEm: true }, take: 300, orderBy: { etapaEm: "desc" } }),
     db.eventoPrevia.count({ where: { tipo: "ABRIU", criadoEm: { gte: desde } } }),
     db.eventoPrevia.count({ where: { tipo: "CLIQUE", criadoEm: { gte: desde }, OR: [{ href: { contains: "wa.me" } }, { href: { contains: "whatsapp" } }, { href: { startsWith: "tel:" } }, { href: { startsWith: "mailto:" } }] } }),
     db.evento.findMany({ orderBy: { criadoEm: "desc" }, take: 6, include: { negocio: { select: { id: true, nome: true } } } }),
@@ -56,7 +56,7 @@ export async function PainelVisaoGeral({ nome, aba: abaPedida, n: negocioPedido 
   const conta = Object.fromEntries(porEtapa.map((e) => [e.etapa, e._count._all])) as Partial<Record<Etapa, number>>;
   const etapasVivas = ETAPAS.filter((e) => e.id !== "DESCARTADO");
   const rostos = await Promise.all(etapasVivas.map((e) => db.negocio.findMany({ where: { etapa: e.id }, orderBy: { etapaEm: "desc" }, take: 4, select: { id: true, nome: true } })));
-  const naEsteira = etapasVivas.filter((e) => e.id !== "FECHADO").reduce((t, e) => t + (conta[e.id] ?? 0), 0);
+  const naEsteira = etapasVivas.filter((e) => !ganhou(e.id)).reduce((t, e) => t + (conta[e.id] ?? 0), 0);
   const maxEtapa = Math.max(1, ...etapasVivas.map((e) => conta[e.id] ?? 0));
   const dias = fechados.length ? Math.round(fechados.reduce((t, f) => t + (f.etapaEm!.getTime() - f.criadoEm.getTime()), 0) / fechados.length / 86_400_000) : null;
 

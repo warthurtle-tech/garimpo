@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { anotar, apagarNegocio, criarPrevia, editarNegocio, mudarEtapa, novaCobranca, publicarPreviaNoPages, statusPrevia } from "@/acoes/operacao";
+import { botNaConversa } from "@/acoes/bot";
 import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
 import { CamposPrevia } from "@/components/gerar-previa";
@@ -26,6 +27,7 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
       eventos: { orderBy: { criadoEm: "desc" } },
       previas: { orderBy: { criadoEm: "desc" }, include: { modelo: { select: { nome: true } } } },
       cobrancas: { orderBy: { criadoEm: "desc" } },
+      bot: true,
     },
   });
   if (!n) notFound();
@@ -297,8 +299,35 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
                 </li>
               )}
             </ul>
-            {n.observacoes && <p className="mt-4 rounded-xl bg-rebaixo/60 px-3.5 py-3 text-[14px] text-tinta-2">{n.observacoes}</p>}
+            {n.observacoes && <p className="mt-4 whitespace-pre-line rounded-xl bg-rebaixo/60 px-3.5 py-3 text-[14px] text-tinta-2">{n.observacoes}</p>}
           </section>
+
+          {n.bot && (
+            <section className="caixa p-5">
+              <div className="flex items-start gap-3">
+                <span className="icone-chip">
+                  <Icone nome="robo" className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-[17px]">Bot nesta conversa</h2>
+                  <p className="mt-0.5 text-[13px] text-tinta-3">
+                    {n.bot.pausadaAte && n.bot.pausadaAte > new Date()
+                      ? `Calado até ${dataHora(n.bot.pausadaAte)}${n.bot.pausaMotivo ? ` · ${n.bot.pausaMotivo}` : ""}`
+                      : n.bot.status === "encerrado"
+                        ? "Conversa encerrada (responde se a pessoa voltar, sem retomadas)"
+                        : "Respondendo"}
+                    {n.bot.roteiro ? ` · roteiro ${n.bot.roteiro}` : ""}
+                    {n.bot.tipo === "prospeccao" ? " · prospecção" : ""}
+                    {n.bot.followups ? ` · ${n.bot.followups} retomada(s)` : ""}
+                  </p>
+                  {n.bot.aviso && <p className="mt-2 rounded-lg bg-rebaixo px-3 py-2 text-[12px] text-tinta-2">{n.bot.aviso}</p>}
+                </div>
+                <form action={botNaConversa.bind(null, n.id, !!(n.bot.pausadaAte && n.bot.pausadaAte > new Date()) || n.conversaPausada)}>
+                  <Enviar className="btn btn-linha btn-sm">{(n.bot.pausadaAte && n.bot.pausadaAte > new Date()) || n.conversaPausada ? "Devolver ao bot" : "Assumir (pausar bot)"}</Enviar>
+                </form>
+              </div>
+            </section>
+          )}
 
           {n.cobrancas.length > 0 && (
             <section className="caixa overflow-hidden">

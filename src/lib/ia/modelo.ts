@@ -49,7 +49,7 @@ async function buscar(p: string, url: string, init: RequestInit, timeoutMs: numb
   }
 }
 
-type Pedido = { provedor: string; valores: Valores; sistema: string; mensagens: MensagemIa[]; maxTokens?: number; timeoutMs?: number };
+type Pedido = { provedor: string; valores: Valores; sistema: string; mensagens: MensagemIa[]; maxTokens?: number; timeoutMs?: number; temperatura?: number };
 
 export async function chamarCom(p: Pedido): Promise<RespostaIa> {
   const chave = String(p.valores.chave ?? "");
@@ -64,7 +64,7 @@ export async function chamarCom(p: Pedido): Promise<RespostaIa> {
     const r = await buscar(p.provedor, "https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": chave, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: modelo, max_tokens: max, system: p.sistema, messages: p.mensagens.map((m) => ({ role: m.papel === "usuario" ? "user" : "assistant", content: m.texto })) }),
+      body: JSON.stringify({ model: modelo, max_tokens: max, ...(p.temperatura !== undefined ? { temperature: p.temperatura } : {}), system: p.sistema, messages: p.mensagens.map((m) => ({ role: m.papel === "usuario" ? "user" : "assistant", content: m.texto })) }),
     }, t);
     if (!r.ok) throw erroHttp(p.provedor, r.status, await r.text(), chave);
     const d = (await r.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
@@ -76,7 +76,7 @@ export async function chamarCom(p: Pedido): Promise<RespostaIa> {
     const r = await buscar(p.provedor, `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": chave },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: p.sistema }] }, contents: p.mensagens.map((m) => ({ role: m.papel === "usuario" ? "user" : "model", parts: [{ text: m.texto }] })), generationConfig: { maxOutputTokens: max } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: p.sistema }] }, contents: p.mensagens.map((m) => ({ role: m.papel === "usuario" ? "user" : "model", parts: [{ text: m.texto }] })), generationConfig: { maxOutputTokens: max, ...(p.temperatura !== undefined ? { temperature: p.temperatura } : {}) } }),
     }, t);
     if (!r.ok) throw erroHttp(p.provedor, r.status, await r.text(), chave);
     const d = (await r.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } };
@@ -98,6 +98,7 @@ export async function chamarCom(p: Pedido): Promise<RespostaIa> {
     body: JSON.stringify({
       model: modelo,
       messages: [{ role: "system", content: p.sistema }, ...p.mensagens.map((m) => ({ role: m.papel === "usuario" ? "user" : "assistant", content: m.texto }))],
+      ...(p.temperatura !== undefined ? { temperature: p.temperatura } : {}),
       ...(p.provedor === "openai" ? { max_completion_tokens: max } : { max_tokens: p.provedor === "deepseek" ? Math.min(max, 8192) : max }),
       // OpenRouter devolve o custo exato da chamada.
       ...(p.provedor === "openrouter" ? { usage: { include: true } } : {}),

@@ -237,9 +237,12 @@ export async function confirmarPagamento(cobrancaId: string, como: "provedor" | 
   if (!r.count) return false;
   const c = await db.cobranca.findUniqueOrThrow({ where: { id: cobrancaId } });
   if (c.negocioId) {
-    const n = await db.negocio.findUnique({ where: { id: c.negocioId }, select: { valorFechado: true } });
+    const n = await db.negocio.findUnique({ where: { id: c.negocioId }, select: { valorFechado: true, etapa: true } });
     await registrarEvento({ negocioId: c.negocioId, agente: "CHECKOUT", tipo: "PAGAMENTO", texto: `Pagou ${brl(c.valor)} (${c.titulo})${como === "manual" ? " · confirmado à mão" : ""}` });
-    await moverEtapa(c.negocioId, "FECHADO", { agente: "CHECKOUT" }, { valorFechado: (n?.valorFechado ?? 0) + c.valor });
+    // Já em produção ou entregue: só soma o valor, não volta a etapa.
+    if (n?.etapa === "PRODUCAO" || n?.etapa === "ENTREGUE") await db.negocio.update({ where: { id: c.negocioId }, data: { valorFechado: (n.valorFechado ?? 0) + c.valor } });
+    else await moverEtapa(c.negocioId, "FECHADO", { agente: "CHECKOUT" }, { valorFechado: (n?.valorFechado ?? 0) + c.valor });
+    await import("@/lib/bot/avisos").then((m) => m.avisarPagamento(c.negocioId!, `${c.titulo} · ${brl(c.valor)}`)).catch(() => null);
   }
   await enviarEmailAdmin(`Pagamento recebido: ${brl(c.valor)}`, `<p><b>${c.titulo}</b> foi pago${c.nomeCliente ? ` por ${c.nomeCliente}` : ""}${c.email ? ` (${c.email})` : ""}.</p>`).catch(() => null);
   return true;

@@ -20,7 +20,11 @@ export type ClienteWhatsapp = {
   desconectar?(): Promise<Situacao>;
   /** Destino aceito pelo WhatsApp (JID ou número); null = o número não tem WhatsApp. */
   verificar(numero: string): Promise<string | null>;
-  enviar(destino: string, texto: string, opcoes: { primeira: boolean }): Promise<{ id: string; em: Date }>;
+  enviar(destino: string, texto: string, opcoes: { primeira: boolean; digitandoMs?: number }): Promise<{ id: string; em: Date }>;
+  /** Extras usados pelo bot (Evolution): marcar como lida, mostrar "digitando" e apagar uma mensagem nossa. */
+  marcarLida?(destino: string, id: string): Promise<void>;
+  digitando?(destino: string, ms: number): Promise<void>;
+  apagar?(destino: string, id: string): Promise<void>;
   /** Nota de voz (ogg/opus), como se tivesse gravado no celular. */
   enviarAudio(destino: string, audio: Buffer, mime: string): Promise<{ id: string; em: Date }>;
 };
@@ -108,15 +112,27 @@ function evolution(v: Valores): ClienteWhatsapp {
       }
       return null;
     },
-    async enviar(destino, texto) {
-      const r = await http<{ key?: { id?: string } }>(`${base}/message/sendText/${inst}`, {
+    async enviar(destino, texto, opcoes) {
+      const delay = opcoes?.digitandoMs ?? Math.min(8000, 1500 + texto.length * 35);
+      const r = await http<{ key?: { id?: string }; messageTimestamp?: number | string }>(`${base}/message/sendText/${inst}`, {
         method: "POST",
         headers: h,
-        body: JSON.stringify({ number: destino.split("@")[0], text: texto, delay: Math.min(8000, 1500 + texto.length * 35) }),
-        timeoutMs: 45_000,
+        body: JSON.stringify({ number: destino.split("@")[0], text: texto, delay, linkPreview: /https?:\/\//.test(texto) }),
+        timeoutMs: 45_000 + delay,
       });
       if (!r.key?.id) throw new Error("A Evolution não devolveu o id da mensagem");
-      return { id: r.key.id, em: new Date() };
+      const ts = Number(r.messageTimestamp ?? 0);
+      return { id: r.key.id, em: ts > 0 ? new Date(ts * 1000) : new Date() };
+    },
+    async marcarLida(destino, id) {
+      await http(`${base}/chat/markMessageAsRead/${inst}`, { method: "POST", headers: h, body: JSON.stringify({ readMessages: [{ remoteJid: destino, fromMe: false, id }] }), timeoutMs: 8000 }).catch(() => null);
+    },
+    async digitando(destino, ms) {
+      // A Evolution segura a resposta até o fim do "digitando": não espera por ela.
+      void http(`${base}/chat/sendPresence/${inst}`, { method: "POST", headers: h, body: JSON.stringify({ number: destino.split("@")[0], presence: "composing", delay: ms }), timeoutMs: ms + 5000 }).catch(() => null);
+    },
+    async apagar(destino, id) {
+      await http(`${base}/chat/deleteMessageForEveryone/${inst}`, { method: "DELETE", headers: h, body: JSON.stringify({ id, remoteJid: destino, fromMe: true }), timeoutMs: 15_000 });
     },
     async enviarAudio(destino, audio) {
       const r = await http<{ key?: { id?: string } }>(`${base}/message/sendWhatsAppAudio/${inst}`, {

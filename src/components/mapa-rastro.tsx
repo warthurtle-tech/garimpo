@@ -101,8 +101,8 @@ export function resolverEtapa(l: LugarBusca, override?: StatusOverride, adiciona
 }
 
 export function statusTerritorial(etapa: string | null): StatusTerritorial {
-  if (etapa === "FECHADO") return "cliente";
-  if (etapa === "RESPONDEU") return "respondeu";
+  if (etapa === "FECHADO" || etapa === "PRODUCAO" || etapa === "ENTREGUE") return "cliente";
+  if (etapa === "RESPONDEU" || etapa === "BRIEFING" || etapa === "PREVIA_ENVIADA" || etapa === "NEGOCIANDO") return "respondeu";
   if (etapa === "CONTATADO") return "abordado";
   if (etapa === "ENCONTRADO" || etapa === "PREVIA_PRONTA") return "esteira";
   if (etapa === "DESCARTADO") return "descartado";

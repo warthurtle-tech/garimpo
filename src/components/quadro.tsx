@@ -14,7 +14,7 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
   const [, iniciar] = useTransition();
   const [lista, mover] = useOptimistic(cartoes, (atual, { id, etapa }: { id: string; etapa: string }) => atual.map((c) => (c.id === id ? { ...c, etapa } : c)));
   const [sobre, setSobre] = useState<string | null>(null);
-  const COR: Record<string, string> = { ENCONTRADO: "var(--tinta-3)", PREVIA_PRONTA: "var(--info)", CONTATADO: "var(--alerta)", RESPONDEU: "var(--acao)", FECHADO: "var(--ok)", DESCARTADO: "var(--erro)" };
+  const COR: Record<string, string> = { ENCONTRADO: "var(--tinta-3)", PREVIA_PRONTA: "var(--info)", CONTATADO: "var(--alerta)", RESPONDEU: "var(--acao)", BRIEFING: "var(--acao)", PREVIA_ENVIADA: "var(--info)", NEGOCIANDO: "var(--alerta)", FECHADO: "var(--ok)", PRODUCAO: "var(--ok)", ENTREGUE: "var(--ok)", DESCARTADO: "var(--erro)" };
 
   const soltar = (id: string, etapa: string) => {
     if (lista.find((c) => c.id === id)?.etapa === etapa) return;

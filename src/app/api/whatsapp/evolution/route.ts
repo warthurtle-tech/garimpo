@@ -5,7 +5,36 @@ import { marcaValida } from "@/lib/webhooks";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-type Msg = { key?: { remoteJid?: string; remoteJidAlt?: string; fromMe?: boolean; id?: string }; message?: { conversation?: string; extendedTextMessage?: { text?: string }; imageMessage?: { caption?: string }; audioMessage?: { mimetype?: string }; base64?: string }; messageTimestamp?: number | string; pushName?: string };
+type Ctx = { conversionSource?: string; entryPointConversionSource?: string; externalAdReply?: { title?: string; body?: string; sourceType?: string } };
+type Msg = {
+  key?: { remoteJid?: string; remoteJidAlt?: string; fromMe?: boolean; id?: string };
+  messageType?: string;
+  contextInfo?: Ctx;
+  message?: { conversation?: string; extendedTextMessage?: { text?: string; contextInfo?: Ctx }; imageMessage?: { caption?: string }; videoMessage?: { caption?: string }; documentMessage?: unknown; audioMessage?: { mimetype?: string }; messageContextInfo?: Ctx; base64?: string } & Record<string, unknown>;
+  messageTimestamp?: number | string;
+  pushName?: string;
+};
+
+/** Texto que entra no atendimento (igual ao Normalizar do n8n): mídia sem texto vira uma anotação; anúncio vem junto. */
+function textoDa(m: Msg): string | null {
+  const msg = m.message ?? {};
+  const tipo = m.messageType || Object.keys(msg).find((k) => k !== "messageContextInfo" && k !== "base64") || "desconhecido";
+  if (["reactionMessage", "stickerMessage", "protocolMessage", "senderKeyDistributionMessage"].includes(tipo)) return null;
+  let t = msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || "";
+  if (!t) {
+    if (tipo === "audioMessage" || msg.audioMessage) t = "[áudio]";
+    else if (tipo === "imageMessage") t = "[O contato enviou uma imagem sem legenda]";
+    else if (tipo === "documentMessage" || tipo === "documentWithCaptionMessage") t = "[O contato enviou um documento]";
+    else t = `[O contato enviou uma mensagem do tipo ${tipo}]`;
+  }
+  const ctx = m.contextInfo || msg.extendedTextMessage?.contextInfo || msg.messageContextInfo || {};
+  const ad = ctx.externalAdReply;
+  if (ad && (ctx.conversionSource === "FB_Ads" || ctx.entryPointConversionSource === "ctwa_ad" || ad.sourceType === "ad")) {
+    const resumo = String(ad.body || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    t = `[A pessoa chegou pelo anúncio "${ad.title || "sem título"}"${resumo ? ": " + resumo : ""}]\n${t}`;
+  }
+  return t;
+}
 
 /** Base64 do áudio: vem no webhook (se "Webhook base64" estiver ligado) ou é pedido à Evolution. */
 function buscarAudio(m: Msg) {
@@ -25,17 +54,27 @@ function buscarAudio(m: Msg) {
   };
 }
 
+const gl = globalThis as unknown as { __filasEvolution?: Map<string, Promise<void>> };
+const filas = (gl.__filasEvolution ??= new Map());
+
 export async function POST(req: Request) {
   if (!(await marcaValida("evolution", new URL(req.url).searchParams.get("t")))) return Response.json({ ok: false }, { status: 401 });
   const e = (await req.json().catch(() => ({}))) as { event?: string; data?: Msg | Msg[] };
   if (!/messages[._]upsert/i.test(e.event ?? "")) return Response.json({ ok: true });
   for (const m of Array.isArray(e.data) ? e.data : e.data ? [e.data] : []) {
     const jid = m.key?.remoteJid ?? "";
-    if (!m.key?.id || !jid || jid.endsWith("@g.us") || jid.includes("broadcast")) continue;
-    const texto = m.message?.conversation ?? m.message?.extendedTextMessage?.text ?? m.message?.imageMessage?.caption ?? (m.message?.audioMessage ? "[áudio]" : null);
+    if (!m.key?.id || !jid || jid.endsWith("@g.us") || jid.endsWith("@newsletter") || jid.includes("broadcast")) continue;
+    const texto = textoDa(m);
     if (!texto) continue;
     const alt = m.key.remoteJidAlt?.endsWith("@s.whatsapp.net") ? m.key.remoteJidAlt : jid.endsWith("@s.whatsapp.net") ? jid : null;
-    await receberMensagem({ id: m.key.id, destino: jid, telefone: alt ? alt.split("@")[0] : null, deMim: !!m.key.fromMe, texto, em: new Date(Number(m.messageTimestamp ?? 0) * 1000 || Date.now()), nome: m.pushName ?? null, audio: m.message?.audioMessage ? { buscar: buscarAudio(m), mime: m.message.audioMessage.mimetype ?? "audio/ogg" } : null });
+    // Não segura a Evolution (a "enviada por mim" espera alguns segundos antes de decidir quem escreveu),
+    // mas grava uma de cada vez por conversa: mensagens rápidas de um contato novo não viram dois cards.
+    const id = m.key.id;
+    const deMim = !!m.key.fromMe;
+    const anterior = filas.get(jid) ?? Promise.resolve();
+    const vez: Promise<void> = anterior.then(() => receberMensagem({ id, destino: jid, telefone: alt ? alt.split("@")[0] : null, deMim, texto, em: new Date(Number(m.messageTimestamp ?? 0) * 1000 || Date.now()), nome: m.pushName ?? null, audio: m.message?.audioMessage ? { buscar: buscarAudio(m), mime: m.message.audioMessage.mimetype ?? "audio/ogg" } : null })).catch((e: unknown) => console.error("[evolution] mensagem não gravada:", e instanceof Error ? e.message : e)).then(() => undefined);
+    filas.set(jid, vez);
+    void vez.finally(() => filas.get(jid) === vez && filas.delete(jid));
   }
   return Response.json({ ok: true });
 }

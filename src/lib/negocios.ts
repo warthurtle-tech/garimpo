@@ -149,7 +149,7 @@ export async function numerosDaSemana(agora = new Date()) {
       distintos({ tipo: "PREVIA_GERADA" }),
       distintos({ tipo: "MENSAGEM_ENVIADA" }),
       distintos({ tipo: "RESPOSTA_RECEBIDA", automatica: false }),
-      db.negocio.aggregate({ where: { etapa: "FECHADO", etapaEm: periodo }, _sum: { valorFechado: true }, _count: { _all: true } }),
+      db.negocio.aggregate({ where: { etapa: { in: ["FECHADO", "PRODUCAO", "ENTREGUE"] }, etapaEm: periodo }, _sum: { valorFechado: true }, _count: { _all: true } }),
     ]);
     return { encontrados, previas, contatados, responderam, receita: fechados._sum.valorFechado ?? 0, fechados: fechados._count._all };
   };

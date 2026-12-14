@@ -194,7 +194,7 @@ export async function resumoCustos(periodo: Periodo) {
     db.chaveApi.findMany({ orderBy: { criadoEm: "asc" }, select: { id: true, nome: true, prefixo: true, chamadas: true, ultimoUsoEm: true, ativa: true } }),
     db.gasto.count({ where: { ...onde, semPreco: true } }),
     db.evento.count({ where: { tipo: "RESPOSTA_RECEBIDA", automatica: false, criadoEm: { gte: desde } } }),
-    db.negocio.count({ where: { etapa: "FECHADO", etapaEm: { gte: desde } } }),
+    db.negocio.count({ where: { etapa: { in: ["FECHADO", "PRODUCAO", "ENTREGUE"] }, etapaEm: { gte: desde } } }),
     lerPrecos(),
   ]);
   const nomes = new Map((await db.negocio.findMany({ where: { id: { in: porNegocio.map((n) => n.negocioId!) } }, select: { id: true, nome: true } })).map((n) => [n.id, n.nome]));
