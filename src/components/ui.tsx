@@ -146,7 +146,7 @@ export function Avatar({ nome, tamanho = 40 }: { nome: string; tamanho?: number 
   return (
     <span
       aria-hidden
-      className="grid shrink-0 select-none place-items-center bg-realce font-medium text-tinta-2"
+      className="grid shrink-0 select-none place-items-center bg-realce font-medium text-tinta-2 in-aria-[current=true]:bg-superficie"
       style={{ width: tamanho, height: tamanho, borderRadius: Math.round(tamanho * 0.24), fontSize: Math.max(11, Math.round(tamanho * 0.34)) }}
     >
       {iniciais(nome) || "?"}

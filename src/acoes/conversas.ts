@@ -100,7 +100,7 @@ export async function enviarNaAvulsa(conversaId: string, _: Resultado, f: FormDa
     revalidatePath("/conversas");
     return { ok: true, mensagem: "Enviada." };
   } catch (e) {
-    if (e instanceof EnvioBloqueado && e.motivo === "lista_negra") return { ok: false, mensagem: `${e.message} Reescreva, ou marque "enviar mesmo assim".` };
+    if (e instanceof EnvioBloqueado && e.motivo === "lista_negra") return { ok: false, mensagem: `${e.message} Reescreva ou envie mesmo assim.`, dados: { listaNegra: true } };
     return falha(e);
   }
 }
@@ -163,7 +163,7 @@ export async function iaEscreveEManda(negocioId: string, _: Resultado, f: FormDa
     if (!r.texto) return { ok: false, mensagem: r.mensagem };
     await enviarMensagem(negocioId, r.texto, { ...autor, agenteNome: `${autor.agenteNome} + IA` }, { manual: true, porIa: true, emAudio });
     revalidatePath("/conversas");
-    return { ok: true, mensagem: `${emAudio ? "Áudio" : "Mensagem"} enviado: “${r.texto}”`, dados: { texto: r.texto } };
+    return { ok: true, mensagem: emAudio ? "Áudio enviado." : "Mensagem enviada.", dados: { texto: r.texto } };
   } catch (e) {
     if (e instanceof EnvioBloqueado && e.motivo === "lista_negra") return { ok: false, mensagem: `A IA escreveu termo da lista negra e nada saiu. ${e.message}` };
     return falha(e);

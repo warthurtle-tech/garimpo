@@ -392,6 +392,35 @@
     outline-offset: 1px;
   }
 
+  /* ---------- Filtros de uma lista, em linha ---------- */
+  .abas {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .abas > * {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--tinta-2);
+    cursor: pointer;
+  }
+  .abas > :is([aria-current="page"], [aria-current="true"], [aria-pressed="true"], [aria-selected="true"]) {
+    background: var(--realce);
+    color: var(--tinta);
+  }
+  .abas > :focus-visible {
+    outline-offset: -2px;
+  }
+
   /* ---------- Filtro liga e desliga ---------- */
   .chip {
     display: inline-flex;
@@ -510,6 +539,12 @@
     margin-inline: auto;
     padding: 24px 16px calc(96px + env(safe-area-inset-bottom, 0px));
   }
+  /* Conversas: a tela toda é a lista e a conversa, e cada uma rola por dentro. */
+  .pagina:has(> [data-conversas]) {
+    max-width: none;
+    height: calc(100dvh - 57px - env(safe-area-inset-top, 0px));
+    padding: 0;
+  }
 
   /* Só o mouse tem "passar por cima": no toque o estado ficaria preso. */
   @media (hover: hover) and (pointer: fine) {
@@ -527,7 +562,8 @@
       background: var(--erro-suave);
       border-color: color-mix(in oklab, var(--erro) 40%, transparent);
     }
-    .segmento > :hover {
+    .segmento > :hover,
+    .abas > :hover {
       color: var(--tinta);
     }
     .chip:not([aria-pressed="true"], [aria-checked="true"], [aria-current="true"], :has(input:checked)):hover {
@@ -552,7 +588,8 @@
     }
     .btn-sm,
     .chip,
-    .segmento > * {
+    .segmento > *,
+    .abas > * {
       height: 38px;
     }
     .btn-sm.btn-icone {
@@ -588,6 +625,20 @@
       height: 100dvh;
       padding: 28px 0 0;
     }
+    .pagina:has(> [data-conversas]) {
+      height: 100dvh;
+      padding: 0;
+    }
+  }
+}
+
+/* Conversa aberta no celular: a barra do topo dá lugar ao nome do cliente. */
+@media (max-width: 1023.98px) {
+  html:has([data-conversa-aberta]) .barra-celular {
+    display: none;
+  }
+  .pagina:has([data-conversa-aberta]) {
+    height: 100dvh;
   }
 }
 
@@ -803,7 +854,14 @@
   }
 }
 
-/* Barra de rolagem fina nas listas de dentro da tela. */
+/*
+ * Barra de rolagem fina nas listas de dentro da tela. Presa ao lugar (relative)
+ * para o texto só de leitor de tela não esticar a página para baixo.
+ */
+.rolagem,
+.rolagem-wa {
+  position: relative;
+}
 .rolagem {
   overflow-y: auto;
   overscroll-behavior: contain;

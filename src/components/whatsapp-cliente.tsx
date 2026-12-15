@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, Mic, Pause, Play, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import { decidirRascunho, transcreverDeNovo } from "@/acoes/conversas";
+import { Enviar } from "@/components/cliente";
 
 const mmss = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
 
@@ -58,45 +59,49 @@ export function PlayerAudio({ src, nossa }: { src: string; nossa: boolean }) {
       setTocando(false);
     }
   };
-  const pct = dur > 0 ? Math.min(100, (pos / dur) * 100) : 0;
-
+  // A barra de tempo é um controle de verdade: arrasta, e as setas do teclado andam.
   return (
-    <div className="flex w-[min(260px,62vw)] items-center gap-2.5 px-1 py-1">
+    <div className="flex w-[min(280px,66vw)] items-center gap-1.5 py-1 pr-1.5">
       <audio ref={ref} src={src} preload="metadata" />
-      <button type="button" onClick={alternar} disabled={erro} aria-label={tocando ? "Pausar áudio" : "Ouvir áudio"} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[var(--wa-selo-texto)] transition-transform active:scale-95 disabled:opacity-40">
+      <button type="button" onClick={alternar} disabled={erro} aria-label={tocando ? "Pausar áudio" : "Ouvir áudio"} className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--wa-selo-texto)] transition-transform duration-100 active:scale-95 disabled:opacity-40">
         {tocando ? <Pause className="h-5 w-5 fill-current" /> : <Play className="h-5 w-5 translate-x-px fill-current" />}
       </button>
-      <div className="min-w-0 flex-1">
-        <div
-          className="relative h-1 cursor-pointer rounded-full bg-[var(--wa-borda)]"
-          onClick={(e) => {
-            const a = ref.current;
-            if (!a || !dur) return;
-            const r = e.currentTarget.getBoundingClientRect();
-            a.currentTime = ((e.clientX - r.left) / r.width) * dur;
-          }}
-        >
-          <div className={`absolute inset-y-0 left-0 rounded-full ${nossa ? "bg-[var(--wa-check)]" : "bg-[var(--wa-ok)]"}`} style={{ width: `${pct}%` }} />
-          <div className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${nossa ? "bg-[var(--wa-check)]" : "bg-[var(--wa-ok)]"}`} style={{ left: `${pct}%` }} />
-        </div>
-        <p className="num mt-1.5 flex justify-between text-[11px] text-[var(--wa-meta)]">
-          <span>{erro ? "arquivo indisponível" : mmss(tocando || pos ? pos : dur)}</span>
+      {erro ? (
+        <p className="text-[13px] text-[var(--wa-meta)]">Este áudio não está mais disponível.</p>
+      ) : (
+        <>
+          <input
+            type="range"
+            min={0}
+            max={dur || 1}
+            step={0.1}
+            value={Math.min(pos, dur || 1)}
+            disabled={!dur}
+            aria-label="Posição do áudio"
+            aria-valuetext={`${mmss(pos)} de ${mmss(dur)}`}
+            onChange={(e) => {
+              const t = Number(e.target.value);
+              setPos(t);
+              if (ref.current) ref.current.currentTime = t;
+            }}
+            className="h-5 min-w-0 flex-1 cursor-pointer"
+            style={{ accentColor: nossa ? "var(--wa-check)" : "var(--wa-ok)" }}
+          />
+          <span className="num w-9 shrink-0 text-right text-[12px] text-[var(--wa-meta)]">{mmss(tocando || pos ? pos : dur)}</span>
           <button
             type="button"
-            className="rounded px-1 font-semibold hover:bg-black/5"
+            aria-label={`Velocidade ${vel}×. Trocar`}
+            className="num h-8 w-9 shrink-0 cursor-pointer rounded-md text-[12px] font-medium text-[var(--wa-meta)]"
             onClick={() => {
               const n = vel === 1 ? 1.5 : vel === 1.5 ? 2 : 1;
               setVel(n);
               if (ref.current) ref.current.playbackRate = n;
             }}
           >
-            {vel}×
+            {vel.toLocaleString("pt-BR")}×
           </button>
-        </p>
-      </div>
-      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${nossa ? "bg-[var(--wa-ok)]/15 text-[var(--wa-ok)]" : "bg-[var(--wa-borda)]/40 text-[var(--wa-selo-texto)]"}`}>
-        <Mic className="h-4 w-4" />
-      </span>
+        </>
+      )}
     </div>
   );
 }
@@ -110,53 +115,61 @@ export function BotaoTranscrever({ eventoId }: { eventoId: string }) {
       <button
         type="button"
         disabled={rodando}
-        className="inline-flex items-center gap-1 font-semibold text-[var(--wa-link)] disabled:opacity-60"
+        className="cursor-pointer py-1 font-medium text-[var(--wa-link)] underline underline-offset-2 disabled:opacity-60"
         onClick={() =>
           iniciar(async () => {
             const x = await transcreverDeNovo(eventoId);
-            setR(x?.ok ? null : (x?.mensagem ?? "Falhou."));
+            setR(x?.ok ? null : (x?.mensagem ?? "Não deu. Tente de novo."));
             if (x?.ok) router.refresh();
           })
         }
       >
-        <RefreshCw className={`h-3 w-3 ${rodando ? "animate-spin" : ""}`} />
-        {rodando ? "Transcrevendo…" : "Transcrever"}
+        {rodando ? "Transcrevendo…" : "Passar para texto"}
       </button>
       {r && <span className="text-erro">{r}</span>}
     </span>
   );
 }
 
-/** Rascunho da IA: o dono lê, edita se quiser e envia (ou descarta). */
-export function Rascunho({ id, texto, motivo, tokens, temVoz }: { id: string; texto: string; motivo: string | null; tokens: number | null; temVoz: boolean }) {
+/** Rascunho da IA: você lê, muda o que quiser e envia (ou descarta). */
+export function Rascunho({ id, texto, motivo, temVoz }: { id: string; texto: string; motivo: string | null; temVoz: boolean }) {
   const [enviarR, enviar] = useActionState(decidirRascunho.bind(null, id, "enviar"), null);
   const [, descartar] = useActionState(decidirRascunho.bind(null, id, "descartar"), null);
   const [valor, setValor] = useState(texto);
+  const area = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const a = area.current;
+    if (!a) return;
+    a.style.height = "0px";
+    a.style.height = `${Math.min(320, a.scrollHeight + 2)}px`;
+  }, [valor]);
   const router = useRouter();
   useEffect(() => {
     if (enviarR?.ok) router.refresh();
   }, [enviarR, router]);
   return (
-    <div className="flex justify-end">
-      <form action={enviar} className="w-[min(440px,88%)] rounded-[10px] rounded-tr-none border-2 border-dashed border-[var(--wa-ia)] bg-[var(--wa-recebida)] p-2 text-[var(--wa-recebida-texto)] shadow-sm">
-        <p className="mb-1.5 flex items-center gap-1.5 px-1 text-[12px] font-semibold text-[var(--wa-ia)]">
-          <Sparkles className="h-3.5 w-3.5" /> Rascunho da IA{tokens ? <span className="num font-normal opacity-70">· {tokens.toLocaleString("pt-BR")} tokens</span> : null}
-        </p>
-        <textarea name="texto" value={valor} onChange={(e) => setValor(e.target.value)} rows={Math.min(8, Math.max(2, Math.ceil(valor.length / 46)))} className="w-full resize-none rounded-md bg-transparent px-1 text-[14.5px] leading-snug outline-none focus:bg-black/[0.03]" />
-        {motivo && <p className="px-1 text-[12px] text-[var(--wa-meta)]">{motivo}</p>}
-        {enviarR && !enviarR.ok && <p className="px-1 pt-1 text-[12px] text-erro">{enviarR.mensagem}</p>}
-        <div className="mt-2 flex items-center gap-2">
-          <button className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--wa-verde)] text-[14px] font-bold text-[var(--wa-verde-texto)] hover:brightness-95">
-            <Check className="h-4 w-4" /> Enviar
+    <div className="mt-3 flex justify-end">
+      <form action={enviar} className="w-[min(480px,92%)] rounded-[10px] border border-linha-forte bg-superficie p-3 text-tinta">
+        <p className="text-[13px] font-medium text-tinta-2">Rascunho da IA, ainda não enviado</p>
+        <textarea ref={area} name="texto" value={valor} onChange={(e) => setValor(e.target.value)} rows={2} aria-label="Texto do rascunho" className="campo mt-2 resize-none" />
+        {motivo && <p className="mt-1.5 text-[13px] text-tinta-3">{motivo}</p>}
+        {enviarR && !enviarR.ok && (
+          <p role="alert" className="mt-1.5 text-[13px] text-erro">
+            {enviarR.mensagem}
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Enviar className="btn btn-acao btn-sm" pendente="Enviando…">
+            Enviar
+          </Enviar>
+          <button formAction={descartar} className="btn btn-fantasma btn-sm">
+            Descartar
           </button>
           {temVoz && (
-            <label className="flex items-center gap-1.5 text-[12px] text-[var(--wa-selo-texto)]">
-              <input type="checkbox" name="audio" value="1" className="accent-[var(--wa-verde)]" /> em áudio
+            <label className="ml-auto flex cursor-pointer items-center gap-2 text-[13px] text-tinta-2">
+              <input type="checkbox" name="audio" value="1" className="caixinha" /> Mandar como áudio
             </label>
           )}
-          <button formAction={descartar} aria-label="Descartar rascunho" className="grid h-9 w-9 place-items-center rounded-full border border-[var(--wa-borda)] text-[var(--wa-selo-texto)] hover:bg-black/5">
-            <Trash2 className="h-4 w-4" />
-          </button>
         </div>
       </form>
     </div>

@@ -1,47 +1,43 @@
-import { ArrowLeft, Bot, CheckCheck, ExternalLink, Mic, Pause, Play, Sparkles, Trash2, UserPlus } from "lucide-react";
+import { ArrowLeft, Mic, Pause, Play, SquareArrowOutUpRight, UserPlus } from "lucide-react";
 import Link from "next/link";
 
 import { apagarAvulsa, enviarNaAvulsa, salvarIa, virarNegocio } from "@/acoes/conversas";
 import { conectarWhatsapp, desconectarWhatsapp, enviarDoPainel, pausarConversa } from "@/acoes/operacao";
-import { Atualizar, Enviar, Form } from "@/components/cliente";
-import { Escrever, RolarFim } from "@/components/conversa";
+import { BuscaViva } from "@/components/busca-viva";
+import { Atualizar, Confirmar, Enviar, Form } from "@/components/cliente";
+import { BaixarConta, Escrever, RolarFim } from "@/components/conversa";
 import { Gaveta } from "@/components/gaveta";
-import { Icone } from "@/components/icones";
-import { Avatar, Campo, SeloEtapa } from "@/components/ui";
+import { Avatar, Campo, SeloEtapa, Vazio } from "@/components/ui";
 import { hora, Linha, mesmoDia, Selo, type MsgTela } from "@/components/whatsapp";
 import { Rascunho } from "@/components/whatsapp-cliente";
 import { configBot } from "@/lib/bot/config";
 import { configConversa, enderecoPublico } from "@/lib/config";
-import { enviosDeHoje, situacaoEnvio } from "@/lib/conversa";
+import { situacaoEnvio, type Bloqueio } from "@/lib/conversa";
 import { db } from "@/lib/db";
 import { AGENTES, NOME_ETAPA, type Etapa } from "@/lib/etapas";
 import { lerAgente } from "@/lib/ia/config";
 import { iaLigada } from "@/lib/ia/modelo";
 import { urlMidia } from "@/lib/midia";
+import { conversasEsperando } from "@/lib/pendencias";
 import { inicioDoDia } from "@/lib/regras";
 import { numeroLegivel } from "@/lib/telefone";
-import { transcricaoLigada, vozLigada } from "@/lib/voz";
+import { semAcento } from "@/lib/texto";
+import { vozLigada } from "@/lib/voz";
 import { situacaoWhatsapp } from "@/lib/whatsapp";
 
 export const metadata = { title: "Conversas" };
 
 const NOME_ESTADO: Record<string, string> = {
-  sem_configuracao: "Sem WhatsApp",
-  fora_do_ar: "Serviço fora do ar",
-  desconectado: "Desconectado",
-  aguardando_qr: "Esperando QR",
-  reconectando: "Reconectando",
-  conectado: "Conectado",
+  sem_configuracao: "Ligar o WhatsApp",
+  fora_do_ar: "WhatsApp fora do ar",
+  desconectado: "WhatsApp desconectado",
+  aguardando_qr: "Ler o QR code",
+  reconectando: "Reconectando o WhatsApp",
+  conectado: "WhatsApp",
 };
 
-const FILTROS = [
-  { id: "todas", nome: "Todas" },
-  { id: "novas", nome: "Novas" },
-  { id: "ia", nome: "IA" },
-  { id: "paradas", nome: "Paradas" },
-];
-
 const NOME_IA: Record<string, string> = { anthropic: "Claude", openai: "ChatGPT", google: "Gemini", xai: "Grok", deepseek: "DeepSeek", openrouter: "OpenRouter", compativel: "IA própria" };
+
 const TIPOS = ["MENSAGEM_ENVIADA", "RESPOSTA_RECEBIDA"];
 
 /** Na 1ª vez desta versão, tudo que já existia conta como lido (para não acender 500 bolinhas). */
@@ -51,88 +47,90 @@ async function marcarAntigasComoLidas() {
   await db.config.create({ data: { chave: "versao.lidas", valor: "1" } });
 }
 
-type ItemLista = { chave: string; href: string; nome: string; em: Date; previa: string; nossa: boolean; audio: boolean; automatica: boolean; naoLidas: number; pausada?: boolean; rascunho?: boolean; ia?: boolean; avulsa?: boolean; etapa?: string };
+type ItemLista = { id: string; href: string; nome: string; telefone: string | null; em: Date; previa: string; quem: string | null; audio: boolean; naoLidas: number; pausada?: boolean; rascunho?: string };
 
-export default async function Conversas({ searchParams }: { searchParams: Promise<{ n?: string; a?: string; f?: string; ver?: string }> }) {
-  const { n: selecionado, a: avulsaId, f = "todas", ver = "prospeccao" } = await searchParams;
-  const todas = ver === "todas";
+export default async function Conversas({ searchParams }: { searchParams: Promise<{ n?: string; a?: string; f?: string; ver?: string; q?: string }> }) {
+  const { n: selecionado, a: avulsaId, f = "todas", ver, q: busca = "" } = await searchParams;
+  const fora = ver === "todas";
+  const procurando = semAcento(busca.trim());
   await marcarAntigasComoLidas();
 
   // Abrir a conversa marca as respostas como lidas.
-  if (selecionado) await db.evento.updateMany({ where: { negocioId: selecionado, tipo: "RESPOSTA_RECEBIDA", lidaEm: null }, data: { lidaEm: new Date() } });
+  const marcou = selecionado ? (await db.evento.updateMany({ where: { negocioId: selecionado, tipo: "RESPOSTA_RECEBIDA", lidaEm: null }, data: { lidaEm: new Date() } })).count : 0;
   if (avulsaId) await db.conversaAvulsa.updateMany({ where: { id: avulsaId }, data: { naoLidas: 0 } });
 
-  const [s, cfg, hoje, ultimas, naoLidas, rascunhos, iaHoje, agente, ia, voz, transcricao, avulsas, totalAvulsas, bot] = await Promise.all([
+  const esperando = await conversasEsperando();
+  const idsEsperando = new Set(esperando.map((e) => e.negocioId));
+  const [s, cfg, ultimas, naoLidas, rascunhos, iaHoje, agente, ia, voz, avulsas, foraNovas, bot] = await Promise.all([
     situacaoWhatsapp(),
     configConversa(),
-    enviosDeHoje(),
-    db.evento.findMany({
-      where: { tipo: { in: TIPOS } },
-      orderBy: { criadoEm: "desc" },
-      distinct: ["negocioId"],
-      take: 120,
-      include: { negocio: { select: { id: true, nome: true, etapa: true, whatsapp: true, conversaPausada: true } } },
-    }),
+    fora
+      ? []
+      : db.evento.findMany({
+          where: {
+            tipo: { in: TIPOS },
+            ...(f === "novas" ? { negocioId: { in: [...idsEsperando, ...(selecionado ? [selecionado] : [])] } } : {}),
+            ...(f === "paradas" ? { negocio: { conversaPausada: true } } : {}),
+          },
+          orderBy: { criadoEm: "desc" },
+          distinct: ["negocioId"],
+          take: procurando ? 2000 : 120,
+          include: { negocio: { select: { id: true, nome: true, whatsapp: true, conversaPausada: true } } },
+        }),
     db.evento.groupBy({ by: ["negocioId"], where: { tipo: "RESPOSTA_RECEBIDA", lidaEm: null, automatica: false }, _count: { _all: true } }),
-    db.evento.findMany({ where: { tipo: "RASCUNHO_IA" }, select: { negocioId: true } }),
-    db.evento.aggregate({ where: { porIa: true, criadoEm: { gte: inicioDoDia() } }, _count: { _all: true }, _sum: { tokens: true } }),
+    db.evento.findMany({ where: { tipo: "RASCUNHO_IA" }, select: { negocioId: true, texto: true } }),
+    db.evento.count({ where: { porIa: true, criadoEm: { gte: inicioDoDia() } } }),
     lerAgente(),
     iaLigada(),
     vozLigada(),
-    transcricaoLigada(),
-    todas ? db.conversaAvulsa.findMany({ orderBy: { ultimaEm: "desc" }, take: 150, include: { mensagens: { orderBy: { criadoEm: "desc" }, take: 1 } } }) : Promise.resolve([]),
-    db.conversaAvulsa.count(),
+    fora ? db.conversaAvulsa.findMany({ orderBy: { ultimaEm: "desc" }, take: procurando ? 2000 : 150, include: { mensagens: { orderBy: { criadoEm: "desc" }, take: 1 } } }) : [],
+    db.conversaAvulsa.count({ where: { naoLidas: { gt: 0 } } }),
     configBot(),
   ]);
-  // Sem serviço de transcrição, o Gemini da IA transcreve (lib/voz).
-  const semTranscricao = !transcricao && ia !== "google";
   const lidasPorNegocio = new Map(naoLidas.map((x) => [x.negocioId, x._count._all]));
-  const comRascunho = new Set(rascunhos.map((x) => x.negocioId));
-  const comIa = new Set((await db.evento.findMany({ where: { porIa: true, negocioId: { in: ultimas.map((u) => u.negocioId) } }, select: { negocioId: true }, distinct: ["negocioId"] })).map((x) => x.negocioId));
+  const rascunhoDe = new Map(rascunhos.map((x) => [x.negocioId, x.texto]));
 
-  const q = (extra: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(todas ? { ver: "todas" } : { f }), ...extra });
-    return `/conversas?${p}`;
+  const q = (extra: Record<string, string> = {}) => {
+    const p = new URLSearchParams({ ...(fora ? { ver: "todas" } : f === "todas" ? {} : { f }), ...(busca ? { q: busca } : {}), ...extra });
+    return p.size ? `/conversas?${p}` : "/conversas";
   };
 
-  let lista: ItemLista[] = ultimas.map((e) => ({
-    chave: `n-${e.negocio.id}`,
-    href: q({ n: e.negocio.id }),
-    nome: e.negocio.nome,
-    em: e.criadoEm,
-    previa: e.midia === "audio" ? (e.transcricao ? `🎤 ${e.transcricao}` : "Mensagem de voz") : e.texto,
-    nossa: e.tipo === "MENSAGEM_ENVIADA",
-    audio: e.midia === "audio",
-    automatica: e.automatica,
-    naoLidas: lidasPorNegocio.get(e.negocio.id) ?? 0,
-    pausada: e.negocio.conversaPausada,
-    rascunho: comRascunho.has(e.negocio.id),
-    ia: comIa.has(e.negocio.id),
-    etapa: e.negocio.etapa,
-  }));
-  if (todas) {
-    lista = [
-      ...lista,
-      ...avulsas.map((c) => {
+  let lista: ItemLista[] = fora
+    ? avulsas.map((c) => {
         const m = c.mensagens[0];
         return {
-          chave: `a-${c.id}`,
+          id: c.id,
           href: q({ a: c.id }),
           nome: c.nome || numeroLegivel(c.telefone) || c.jid.split("@")[0],
+          telefone: c.telefone,
           em: c.ultimaEm,
-          previa: m ? (m.midia === "audio" ? (m.transcricao ? `🎤 ${m.transcricao}` : "Mensagem de voz") : m.texto) : "",
-          nossa: !!m?.deMim,
+          previa: m ? (m.midia === "audio" ? m.transcricao || "Mensagem de voz" : m.texto) : "",
+          quem: m?.deMim ? "Você" : null,
           audio: m?.midia === "audio",
-          automatica: !!m?.automatica,
           naoLidas: c.naoLidas,
-          avulsa: true,
         };
-      }),
-    ].sort((x, y) => +y.em - +x.em);
-  } else {
-    lista = lista.filter((x) => (f === "novas" ? x.naoLidas > 0 || x.rascunho : f === "paradas" ? x.pausada : f === "ia" ? x.ia || x.rascunho : true));
+      })
+    : ultimas.map((e) => ({
+        id: e.negocio.id,
+        href: q({ n: e.negocio.id }),
+        nome: e.negocio.nome,
+        telefone: e.negocio.whatsapp,
+        em: e.criadoEm,
+        previa: e.midia === "audio" ? e.transcricao || "Mensagem de voz" : e.texto,
+        quem: e.tipo === "MENSAGEM_ENVIADA" ? (e.porIa ? "Bot" : "Você") : e.automatica ? "Resposta automática" : null,
+        audio: e.midia === "audio",
+        naoLidas: lidasPorNegocio.get(e.negocio.id) ?? 0,
+        pausada: e.negocio.conversaPausada,
+        rascunho: rascunhoDe.get(e.negocio.id),
+      }));
+  if (f === "ia" && !fora) {
+    const comIa = new Set((await db.evento.findMany({ where: { porIa: true, negocioId: { in: lista.map((x) => x.id) } }, select: { negocioId: true }, distinct: ["negocioId"] })).map((x) => x.negocioId));
+    lista = lista.filter((x) => comIa.has(x.id) || x.rascunho);
   }
-  const totalNovas = [...lidasPorNegocio.values()].reduce((a, b) => a + b, 0);
+  if (procurando) {
+    const numeros = busca.replace(/\D/g, "");
+    lista = lista.filter((x) => semAcento(x.nome).includes(procurando) || (numeros.length > 2 && !!x.telefone?.includes(numeros))).slice(0, 120);
+  }
 
   // Conversa aberta
   const conversa = selecionado
@@ -142,7 +140,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
       })
     : null;
   const avulsa = !conversa && avulsaId ? await db.conversaAvulsa.findUnique({ where: { id: avulsaId }, include: { mensagens: { orderBy: { criadoEm: "asc" }, take: 500 } } }) : null;
-  const [envio, base] = conversa ? await Promise.all([situacaoEnvio(conversa.id), enderecoPublico()]) : [null, ""];
+  const [envio, base] = conversa ? await Promise.all([situacaoEnvio(conversa.id, true), enderecoPublico()]) : [null, ""];
   const conectado = s.estado === "conectado";
   const aberta = !!(conversa || avulsa);
 
@@ -162,7 +160,6 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
                 transcricao: e.transcricao,
                 automatica: e.automatica,
                 porIa: e.porIa,
-                tokens: e.tokens,
                 autor: e.tipo === "MENSAGEM_ENVIADA" ? (e.agenteNome ?? AGENTES[e.agente] ?? null) : null,
                 podeTranscrever: true,
               } satisfies MsgTela),
@@ -172,301 +169,371 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
   const itensAvulsa: MsgTela[] = avulsa
     ? avulsa.mensagens.map((m) => ({ id: m.id, nossa: m.deMim, texto: m.texto, em: m.criadoEm, midia: m.midia, midiaUrl: urlMidia(m.midiaArquivo), transcricao: m.transcricao, automatica: m.automatica }))
     : [];
+  const nomeAvulsa = avulsa ? avulsa.nome || numeroLegivel(avulsa.telefone) || avulsa.jid.split("@")[0] : "";
+  const previa = conversa?.previas[0];
+
+  const filtros = [
+    { href: "/conversas", nome: "Todas", aqui: !fora && f === "todas" },
+    { href: "/conversas?f=novas", nome: "Esperando", conta: esperando.length, aqui: !fora && f === "novas" },
+    { href: "/conversas?f=paradas", nome: "Paradas", aqui: !fora && f === "paradas" },
+    { href: "/conversas?ver=todas", nome: "Fora da esteira", conta: foraNovas, aqui: fora },
+  ];
+  const aviso = cfg.somenteTeste
+    ? `Modo teste: só envia para ${cfg.numerosTeste.length ? `${cfg.numerosTeste.length} ${cfg.numerosTeste.length === 1 ? "número" : "números"} de teste` : "números de teste, e nenhum está cadastrado"}.`
+    : cfg.pausado
+      ? bot.ligado
+        ? "Primeiras mensagens pausadas. O bot segue respondendo."
+        : "Envio automático pausado."
+      : null;
 
   return (
-    <div className="-mb-24 flex flex-col lg:h-[calc(100svh-130px)]">
+    <div data-conversas className="grid h-full lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
       {(s.estado === "aguardando_qr" || s.estado === "reconectando") && <Atualizar segundos={4} />}
       {conectado && <Atualizar segundos={20} />}
-      <header className={`mb-5 flex-wrap items-end justify-between gap-4 ${aberta ? "hidden lg:flex" : "flex"}`}>
-        <span />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`selo h-9 gap-2 px-3.5 text-[13px] ${conectado ? "selo-ok" : s.estado === "aguardando_qr" ? "selo-alerta" : "selo-erro"}`}>
-            <span className={`h-2 w-2 rounded-full ${conectado ? "bg-ok" : s.estado === "aguardando_qr" ? "bg-alerta" : "bg-erro"}`} />
-            {NOME_ESTADO[s.estado]}
-            {s.numero && <span className="num opacity-80">{s.numero}</span>}
-          </span>
-          <Gaveta rotulo="WhatsApp" icone="qr" botao="btn btn-linha" titulo="Conexão do WhatsApp" descricao={s.provedor ? `Provedor: ${s.provedor}. Troque em Conexões.` : "Escolha um provedor em Conexões."}>
-            <div className="flex flex-col items-start gap-4">
-              {s.detalhe && <p className="text-[14px] text-tinta-3">{s.detalhe}</p>}
-              {s.qr ? (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.qr} alt="QR code do WhatsApp" width={280} height={280} className="rounded-2xl border border-linha bg-white p-3" />
-                  <p className="text-[14px] text-tinta-2">No celular: WhatsApp → Aparelhos conectados → Conectar aparelho.</p>
-                </>
-              ) : conectado ? (
-                <p className="text-[15px]">Tudo certo: o número está conectado.</p>
-              ) : null}
-              {s.estado === "sem_configuracao" ? (
-                <Link href="/conexoes?g=whatsapp" className="btn btn-acao">
-                  Escolher provedor
-                </Link>
-              ) : conectado ? (
-                <form action={desconectarWhatsapp}>
-                  <button className="btn btn-linha">Desconectar este número</button>
-                </form>
-              ) : s.estado !== "fora_do_ar" ? (
-                <Form acao={conectarWhatsapp}>
-                  <Enviar pendente="Pedindo o QR…">{s.qr ? "Gerar outro QR" : "Mostrar o QR code"}</Enviar>
-                </Form>
-              ) : null}
-            </div>
-          </Gaveta>
-          <Link href="/travas" className="btn btn-linha" title="Cada trava liga e desliga sozinha">
-            <Icone nome="escudo" />
-            Travas
-          </Link>
-          <Gaveta
-            rotulo={
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4" />
-                IA{!bot.ligado && agente.modo !== "desligado" && ia ? <span className={`h-2 w-2 rounded-full ${agente.modo === "automatico" ? "bg-ok" : "bg-alerta"}`} /> : null}
-              </span>
-            }
-            icone={null}
-            botao="btn btn-linha"
-            titulo="IA nas conversas"
-            largura={540}
-            descricao={ia ? `Escreve com ${NOME_IA[ia] ?? ia}. Hoje: ${iaHoje._count._all} mensagens, ${(iaHoje._sum.tokens ?? 0).toLocaleString("pt-BR")} tokens.` : "Nenhuma IA conectada ainda."}
-          >
-            {!ia ? (
-              <div className="flex flex-col items-start gap-3">
-                <p className="text-[14px] text-tinta-2">Conecte Claude, ChatGPT, Gemini, Grok, DeepSeek, OpenRouter ou qualquer IA compatível. Cada um usa a chave que quiser.</p>
-                <Link href="/conexoes?g=ia" className="btn btn-acao">
-                  Conectar uma IA
-                </Link>
-              </div>
-            ) : (
-              <Form acao={salvarIa} fecharAoSalvar className="flex flex-col gap-5">
-                {bot.ligado ? (
-                  <p className="rounded-xl border border-linha p-3.5 text-[14px] text-tinta-2">
-                    Quem responde os leads é o{" "}
-                    <Link href="/bot" className="link">
-                      Bot
-                    </Link>
-                    . Aqui fica só a IA do ✨, que escreve quando você pede.
-                    <input type="hidden" name="modo" value={agente.modo} />
-                  </p>
-                ) : (
-                  <fieldset className="grid gap-2">
-                    <legend className="mb-2 text-[13px] font-semibold text-tinta-2">Quando um lead responde</legend>
-                    {[
-                      { id: "desligado", t: "Desligada", d: "Só o ✨ na caixa de mensagem, quando você pedir." },
-                      { id: "rascunho", t: "Rascunho", d: "A IA escreve e você aprova com um toque." },
-                      { id: "automatico", t: "Automática", d: "Responde sozinha, 24 h, dentro das travas e da lista negra." },
-                    ].map((o) => (
-                      <label key={o.id} className="flex items-start gap-3 rounded-xl border border-linha p-3.5 text-[14px] has-[:checked]:border-acao has-[:checked]:bg-acao-suave">
-                        <input type="radio" name="modo" value={o.id} defaultChecked={agente.modo === o.id} className="mt-1 accent-[var(--acao)]" />
-                        <span>
-                          <span className="font-semibold">{o.t}</span>
-                          <span className="block text-[13px] text-tinta-3">{o.d}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-                )}
-                <Campo rotulo="O que você vende e como a IA deve agir" dica="Preço, prazo, o que pode prometer, para onde levar a conversa. As skills ativas e a lista negra entram sozinhas.">
-                  <textarea name="instrucoes" rows={5} className="campo text-[14px]" defaultValue={agente.instrucoes} placeholder="Ex.: Faço site com agendamento para clínicas por R$ 1.200, no ar em 7 dias. Leve para uma ligação de 10 min. Não dê desconto." />
-                </Campo>
-                <Campo rotulo="Responder em áudio" dica={voz ? "Usa a voz ligada em Conexões → Voz." : "Conecte uma voz em Conexões → Voz (a grátis não pede chave)."}>
-                  <select name="voz" defaultValue={agente.voz} disabled={!voz} className="campo">
-                    <option value="nunca">Nunca, só texto</option>
-                    <option value="espelhar">Quando o lead mandar áudio</option>
-                    <option value="sempre">Sempre</option>
-                  </select>
-                </Campo>
-                {!bot.ligado && (
-                  <>
-                    <p className="text-[13px] text-tinta-3">
-                      Limites por conversa e por dia, espera antes de responder, horário e teto de gasto ficam em{" "}
-                      <Link href="/travas" className="link">
-                        Travas
-                      </Link>
-                      .
-                    </p>
-                    <p className="text-[13px] text-tinta-3">A IA nunca responde resposta automática, conversa parada nem quem pediu para parar. Pedido de pessoa ou de fechar vem para você.</p>
-                  </>
-                )}
-                <Enviar className="btn btn-acao btn-lg">Salvar</Enviar>
-              </Form>
-            )}
-          </Gaveta>
-        </div>
-      </header>
+      {marcou > 0 && <BaixarConta key={selecionado} />}
 
-      {(cfg.pausado || cfg.somenteTeste || (semTranscricao && conectado)) && (
-        <p className={`mb-4 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-tinta-3 ${aberta ? "hidden lg:flex" : "flex"}`}>
-          <Icone nome="escudo" className="h-4 w-4 text-alerta" />
-          {cfg.pausado && <span>{bot.ligado ? "Pausado só para gente nova: o bot segue respondendo." : "Agentes pausados."}</span>}
-          {cfg.somenteTeste && <span>Modo teste: só envia para {cfg.numerosTeste.length ? `${cfg.numerosTeste.length} ${cfg.numerosTeste.length === 1 ? "número" : "números"} de teste` : "números de teste (nenhum cadastrado)"}.</span>}
-          {semTranscricao && (
-            <Link href="/conexoes?g=transcricao" className="link">
-              Áudios chegam sem texto: ligar transcrição
-            </Link>
-          )}
-        </p>
-      )}
-
-      <div className={`caixa grid overflow-hidden lg:min-h-0 lg:flex-1 lg:grid-cols-[360px_minmax(0,1fr)] ${aberta ? "h-[calc(100svh-96px)] lg:h-auto" : "min-h-[70svh]"}`}>
-        {/* lista */}
-        <aside className={`flex min-h-0 flex-col border-linha lg:border-r ${aberta ? "hidden lg:flex" : "flex"}`}>
-          <div className="flex items-center gap-1 border-b border-linha p-2">
-            <Link href="/conversas" className={`flex-1 rounded-lg px-2 py-2 text-center text-[13px] font-semibold ${!todas ? "bg-[var(--wa-verde)]/15 text-[var(--wa-ok)]" : "text-tinta-3 hover:bg-rebaixo"}`}>
-              Prospecção{totalNovas ? <span className="num ml-1.5 rounded-full bg-[var(--wa-verde)] px-1.5 text-[11px] text-[var(--wa-verde-texto)]">{totalNovas}</span> : null}
-            </Link>
-            <Link href="/conversas?ver=todas" title="Todas as conversas do número, inclusive de quem não está na esteira" className={`flex-1 rounded-lg px-2 py-2 text-center text-[13px] font-semibold ${todas ? "bg-[var(--wa-verde)]/15 text-[var(--wa-ok)]" : "text-tinta-3 hover:bg-rebaixo"}`}>
-              Todas as conversas{totalAvulsas ? <span className="num ml-1.5 text-[11px] opacity-70">+{totalAvulsas}</span> : null}
-            </Link>
+      <section aria-label="Lista de conversas" className={`min-h-0 flex-col border-linha bg-superficie lg:flex lg:border-r ${aberta ? "hidden" : "flex"}`}>
+        <div className="shrink-0 border-b border-linha px-4 pb-2 pt-4">
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+            <h1 className="flex-1 text-[22px] leading-9">Conversas</h1>
+            <AjustesWhatsapp s={s} conectado={conectado} />
+            <AjustesIa ia={ia} hoje={iaHoje} modo={agente.modo} instrucoes={agente.instrucoes} vozIa={agente.voz} temVoz={!!voz} botLigado={bot.ligado} />
           </div>
-          {!todas && (
-            <nav className="flex gap-1 border-b border-linha px-2 py-1.5" aria-label="Filtro">
-              {FILTROS.map((x) => (
-                <Link key={x.id} href={`/conversas?f=${x.id}${selecionado ? `&n=${selecionado}` : ""}`} className={`rounded-full px-3 py-1 text-[12.5px] font-semibold ${f === x.id ? "bg-[var(--wa-selecionado)] text-tinta" : "text-tinta-3 hover:bg-rebaixo"}`}>
-                  {x.nome}
-                </Link>
-              ))}
-            </nav>
-          )}
-          <ul className="min-h-0 flex-1 overflow-y-auto rolagem-wa">
-            {lista.length === 0 && (
-              <li className="px-5 py-10 text-center text-[14px] text-tinta-3">
-                {todas ? "Ainda não chegou mensagem de fora da esteira. As novas aparecem aqui assim que chegarem." : "Nenhuma conversa aqui."}
-              </li>
-            )}
-            {lista.map((x) => {
-              const sel = x.avulsa ? x.chave === `a-${avulsaId}` : x.chave === `n-${selecionado}`;
-              const novo = x.naoLidas > 0;
-              return (
-                <li key={x.chave}>
-                  <Link href={x.href} className={`flex items-center gap-3 px-3.5 transition-colors ${sel ? "bg-[var(--wa-selecionado)]" : "hover:bg-[var(--wa-hover)]"}`}>
-                    <Avatar nome={x.nome} tamanho={46} />
-                    <span className="min-w-0 flex-1 border-b border-linha/70 py-3">
-                      <span className="flex items-baseline justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate text-[15.5px] font-medium">{x.nome}</span>
-                          {x.avulsa && <span className="selo shrink-0 px-1.5 py-0 text-[10px]">fora da esteira</span>}
-                        </span>
-                        <span className={`num shrink-0 text-[12px] ${novo ? "font-semibold text-[var(--wa-ok)]" : "text-tinta-3"}`}>{mesmoDia(x.em, new Date()) ? hora(x.em) : x.em.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" })}</span>
-                      </span>
-                      <span className="mt-0.5 flex items-center gap-1.5">
-                        {x.nossa && <CheckCheck className="h-4 w-4 shrink-0 text-[var(--wa-check)]" />}
-                        {x.audio && !x.previa.startsWith("🎤") && <Mic className="h-3.5 w-3.5 shrink-0 text-tinta-3" />}
-                        {x.automatica && <Bot className="h-3.5 w-3.5 shrink-0 text-[var(--wa-auto)]" aria-label="resposta automática" />}
-                        <span className={`min-w-0 flex-1 truncate text-[13.5px] ${novo ? "text-tinta" : "text-tinta-3"}`}>{x.previa}</span>
-                        {x.rascunho && <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--wa-ia)]" aria-label="rascunho da IA" />}
-                        {x.pausada && <Pause className="h-3.5 w-3.5 shrink-0 text-alerta" aria-label="parada" />}
-                        {novo && <span className="num grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-[var(--wa-verde)] px-1.5 text-[11px] font-bold text-[var(--wa-verde-texto)]">{x.naoLidas}</span>}
-                      </span>
+          <BuscaViva rotulo="Buscar nome ou número" className="mt-2" />
+          <nav className="abas -mx-2 mt-2" aria-label="Filtro">
+            {filtros.map((x) => (
+              <Link key={x.nome} href={x.href} aria-current={x.aqui ? "true" : undefined}>
+                {x.nome}
+                {!!x.conta && <span className="num text-tinta-3">{x.conta}</span>}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        {aviso && (
+          <p className="shrink-0 border-b border-linha px-4 py-2 text-[13px] text-tinta-2">
+            {aviso}{" "}
+            <Link href="/travas" className="link">
+              Mudar
+            </Link>
+          </p>
+        )}
+        <ul className="rolagem min-h-0 flex-1 pb-[env(safe-area-inset-bottom,0px)]">
+          {lista.map((x) => {
+            const sel = x.id === (selecionado ?? avulsaId);
+            const novo = x.naoLidas > 0;
+            return (
+              <li key={x.id}>
+                <Link href={x.href} aria-current={sel ? "true" : undefined} className={`flex items-center gap-3 px-4 py-2.5 focus-visible:outline-offset-[-2px] ${sel ? "bg-realce" : "linha-clicavel"}`}>
+                  <Avatar nome={x.nome} tamanho={40} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className={`truncate text-[15px] ${novo ? "font-semibold" : "font-medium"}`}>{x.nome}</span>
+                      <span className="num shrink-0 text-[12px] text-tinta-3">{mesmoDia(x.em, new Date()) ? hora(x.em) : x.em.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" })}</span>
                     </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
-
-        {/* conversa */}
-        <section className={`min-h-0 flex-col ${aberta ? "flex" : "hidden lg:flex"}`}>
-          {conversa ? (
-            <>
-              <header className="flex items-center gap-3 border-b border-linha bg-[var(--wa-selecionado)] px-3 py-2.5 sm:px-4">
-                <Link href={q({})} className="grid h-9 w-9 place-items-center rounded-full hover:bg-black/5 lg:hidden" aria-label="Voltar">
-                  <ArrowLeft className="h-5 w-5" />
+                    <span className="flex items-center gap-2">
+                      <span className={`min-w-0 flex-1 truncate text-[14px] ${novo ? "text-tinta" : "text-tinta-3"}`}>
+                        {x.rascunho ? (
+                          <>
+                            <span className="text-info">Rascunho:</span> {x.rascunho}
+                          </>
+                        ) : (
+                          <>
+                            {x.quem && `${x.quem}: `}
+                            {x.audio && <Mic className="mr-0.5 inline h-3.5 w-3.5 align-[-2px]" strokeWidth={1.8} aria-label="Áudio:" />}
+                            {x.previa}
+                          </>
+                        )}
+                      </span>
+                      {x.pausada && <span className="selo">Parada</span>}
+                      {novo && (
+                        <span className="num grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-acao px-1.5 text-[12px] font-medium text-acao-texto">
+                          {x.naoLidas}
+                          <span className="sr-only"> não lidas</span>
+                        </span>
+                      )}
+                    </span>
+                  </span>
                 </Link>
-                <Avatar nome={conversa.nome} tamanho={40} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[16px] font-semibold">{conversa.nome}</p>
-                  <p className="flex flex-wrap items-center gap-x-2 text-[12px] text-tinta-3">
-                    <span className="num">{numeroLegivel(conversa.whatsapp)}</span>
-                    <SeloEtapa etapa={conversa.etapa} nome={NOME_ETAPA[conversa.etapa as Etapa] ?? conversa.etapa} />
-                    {conversa.respostaAutomatica && <span className="text-[var(--wa-auto)]">tem robô de atendimento</span>}
-                  </p>
-                </div>
-                <form action={pausarConversa.bind(null, conversa.id, !conversa.conversaPausada)}>
-                  <button className="btn btn-linha btn-sm" title={conversa.conversaPausada ? "Liberar conversa" : "Parar conversa"}>
-                    {conversa.conversaPausada ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                    <span className="hidden sm:inline">{conversa.conversaPausada ? "Liberar" : "Parar"}</span>
+              </li>
+            );
+          })}
+          {!lista.length && (
+            <li>
+              <ListaVazia busca={busca} fora={fora} f={f} semWhatsapp={s.estado === "sem_configuracao"} />
+            </li>
+          )}
+        </ul>
+      </section>
+
+      <section aria-label={conversa ? `Conversa com ${conversa.nome}` : avulsa ? `Conversa com ${nomeAvulsa}` : "Conversa"} data-conversa-aberta={aberta || undefined} className={`min-h-0 min-w-0 flex-col ${aberta ? "flex" : "hidden lg:flex"}`}>
+        {conversa ? (
+          <>
+            <TopoConversa voltar={q()} nome={conversa.nome}>
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-[15px] font-medium leading-5">
+                  <Link href={`/negocios/${conversa.id}`} className="hover:underline">
+                    {conversa.nome}
+                  </Link>
+                </h2>
+                <p className="flex items-center gap-2 text-[13px] text-tinta-3">
+                  <span className="num truncate">{numeroLegivel(conversa.whatsapp) || "Sem número"}</span>
+                  <SeloEtapa etapa={conversa.etapa} nome={NOME_ETAPA[conversa.etapa as Etapa] ?? conversa.etapa} />
+                </p>
+              </div>
+              {!conversa.conversaPausada && (
+                <form action={pausarConversa.bind(null, conversa.id, true)}>
+                  <button className="btn btn-fantasma btn-sm max-sm:w-9 max-sm:px-0" title="Ninguém escreve para este negócio, nem o bot, até você retomar">
+                    <Pause className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                    <span className="max-sm:sr-only">Parar conversa</span>
                   </button>
                 </form>
-                <Link href={`/negocios/${conversa.id}`} className="btn btn-linha btn-sm" title="Abrir a ficha">
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Ficha</span>
-                </Link>
-              </header>
-              <div className="rolagem-wa min-h-0 flex-1 overflow-y-auto bg-[var(--wa-fundo)] px-3 py-4 sm:px-8">
-                <div className="mx-auto max-w-[820px]">
-                  {cfg.somenteTeste && <p className="mx-auto mb-3 w-fit rounded-[8px] bg-[var(--wa-aviso)] px-3 py-1.5 text-center text-[12px] font-semibold text-[var(--wa-aviso-texto)]">Modo teste: só sai mensagem para os números de teste</p>}
-                  {itensNegocio.length === 0 && <Selo>Nenhuma mensagem ainda. Mande a primeira.</Selo>}
-                  <Linha itens={itensNegocio} extra={rascunho ? <div className="mt-3"><Rascunho id={rascunho.id} texto={rascunho.texto} motivo={rascunho.transcricao} tokens={rascunho.tokens} temVoz={!!voz} /></div> : null} />
-                  <RolarFim chave={String(conversa.eventos.length)} />
-                </div>
+              )}
+              <Link href={`/negocios/${conversa.id}`} className="btn btn-linha btn-sm max-sm:w-9 max-sm:px-0" title="Abrir a ficha do negócio">
+                <SquareArrowOutUpRight className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                <span className="max-sm:sr-only">Abrir ficha</span>
+              </Link>
+            </TopoConversa>
+            <div data-mensagens className="rolagem-wa min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--wa-fundo)] px-3 py-4 sm:px-6">
+              <div className="mx-auto flex min-h-full max-w-[820px] flex-col justify-end">
+                {itensNegocio.length === 0 && <Selo>Nenhuma mensagem ainda. Mande a primeira.</Selo>}
+                <Linha itens={itensNegocio} extra={rascunho ? <Rascunho key={rascunho.id} id={rascunho.id} texto={rascunho.texto} motivo={rascunho.transcricao} temVoz={!!voz} /> : null} />
+                <RolarFim key={conversa.id} chave={String(conversa.eventos.length)} />
               </div>
+            </div>
+            {envio && !envio.pode && BARRADO[envio.motivo!] ? (
+              <EnvioParado id={conversa.id} motivo={envio.motivo!} />
+            ) : (
               <Escrever
+                key={conversa.id}
                 acao={enviarDoPainel.bind(null, conversa.id)}
                 negocioId={conversa.id}
                 temIa={!!ia}
                 temVoz={!!voz}
-                sugestao={conversa.previas[0] ? `Ex.: Fiz uma prévia para vocês: ${conversa.previas[0].linkPublico || `${base}/p/${conversa.previas[0].slug}`}` : undefined}
-                bloqueio={envio && !envio.pode && ["conversa_parada", "descartado", "sem_whatsapp", "modo_teste"].includes(envio.motivo ?? "") ? envio.mensagem : null}
+                previa={previa ? previa.linkPublico || `${base}/p/${previa.slug}` : null}
               />
-            </>
-          ) : avulsa ? (
-            <>
-              <header className="flex items-center gap-3 border-b border-linha bg-[var(--wa-selecionado)] px-3 py-2.5 sm:px-4">
-                <Link href="/conversas?ver=todas" className="grid h-9 w-9 place-items-center rounded-full hover:bg-black/5 lg:hidden" aria-label="Voltar">
-                  <ArrowLeft className="h-5 w-5" />
-                </Link>
-                <Avatar nome={avulsa.nome || avulsa.telefone || "?"} tamanho={40} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[16px] font-semibold">{avulsa.nome || numeroLegivel(avulsa.telefone) || avulsa.jid.split("@")[0]}</p>
-                  <p className="text-[12px] text-tinta-3">
-                    <span className="num">{numeroLegivel(avulsa.telefone) || avulsa.jid}</span> · fora da esteira
-                  </p>
-                </div>
-                <Gaveta rotulo={<span className="flex items-center gap-1.5"><UserPlus className="h-3.5 w-3.5" /><span className="hidden sm:inline">Pôr na esteira</span></span>} icone={null} botao="btn btn-acao btn-sm" titulo="Pôr na esteira" descricao="Vira um negócio, com toda a conversa junto. A partir daí entra nas travas, na IA e no funil.">
-                  <Form acao={virarNegocio.bind(null, avulsa.id)} className="flex flex-col gap-4">
-                    <Campo rotulo="Nome do negócio">
-                      <input name="nome" defaultValue={avulsa.nome ?? ""} className="campo" placeholder="Como o negócio se chama" />
-                    </Campo>
-                    <Enviar>Criar negócio</Enviar>
-                  </Form>
-                </Gaveta>
-                <form action={apagarAvulsa.bind(null, avulsa.id)}>
-                  <button className="btn btn-linha btn-sm" title="Tirar da lista (não apaga no WhatsApp)" aria-label="Tirar da lista">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </form>
-              </header>
-              <div className="rolagem-wa min-h-0 flex-1 overflow-y-auto bg-[var(--wa-fundo)] px-3 py-4 sm:px-8">
-                <div className="mx-auto max-w-[820px]">
-                  <Selo>Conversa de fora da esteira. Só você responde por aqui; a IA não entra.</Selo>
-                  <Linha itens={itensAvulsa} />
-                  <RolarFim chave={String(avulsa.mensagens.length)} />
-                </div>
+            )}
+          </>
+        ) : avulsa ? (
+          <>
+            <TopoConversa voltar={q()} nome={nomeAvulsa}>
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-[15px] font-medium leading-5">{nomeAvulsa}</h2>
+                <p className="num truncate text-[13px] text-tinta-3">{numeroLegivel(avulsa.telefone) || avulsa.jid}</p>
               </div>
-              <Escrever acao={enviarNaAvulsa.bind(null, avulsa.id)} conversaId={avulsa.id} temVoz={!!voz} />
-            </>
-          ) : (
-            <div className="m-auto flex max-w-[360px] flex-col items-center gap-3 px-6 py-16 text-center">
-              <span className="icone-chip h-14 w-14 rounded-2xl">
-                <Icone nome="conversas" className="h-6 w-6" />
-              </span>
-              <p className="display text-[20px]">Escolha uma conversa</p>
-              <p className="text-[14px] text-tinta-3">
-                As respostas novas ficam com a bolinha verde. Áudio chega com o texto embaixo, resposta automática ganha etiqueta, e o que a IA escreveu fica marcado com ✨.
-              </p>
-              <div className="mt-1 flex flex-wrap justify-center gap-2">
-                <Link href="/esteira" className="btn btn-linha">
-                  Abrir a esteira
-                </Link>
-                <Link href="/conversas?ver=todas" className="btn btn-linha">
-                  Ver todas as conversas
-                </Link>
+              <form action={apagarAvulsa.bind(null, avulsa.id)}>
+                <Confirmar titulo={`Tirar ${nomeAvulsa} da lista?`} aviso="A conversa some daqui. No WhatsApp ela continua." sim="Tirar da lista" className="btn btn-fantasma btn-sm">
+                  Tirar
+                </Confirmar>
+              </form>
+              <Gaveta
+                rotulo={
+                  <>
+                    <UserPlus className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                    <span className="max-sm:sr-only">Pôr na esteira</span>
+                  </>
+                }
+                icone={null}
+                botao="btn btn-acao btn-sm"
+                titulo="Pôr na esteira"
+                descricao="Vira um negócio, com toda a conversa junto, e o bot pode responder."
+              >
+                <Form acao={virarNegocio.bind(null, avulsa.id)} className="flex flex-col gap-4">
+                  <Campo rotulo="Nome do negócio">
+                    <input name="nome" defaultValue={avulsa.nome ?? ""} className="campo" placeholder="Como o negócio se chama" />
+                  </Campo>
+                  <Enviar>Criar negócio</Enviar>
+                </Form>
+              </Gaveta>
+            </TopoConversa>
+            <div data-mensagens className="rolagem-wa min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--wa-fundo)] px-3 py-4 sm:px-6">
+              <div className="mx-auto flex min-h-full max-w-[820px] flex-col justify-end">
+                <Selo>Este número não está na esteira. Só você responde por aqui, o bot não entra.</Selo>
+                <Linha itens={itensAvulsa} />
+                <RolarFim key={avulsa.id} chave={String(avulsa.mensagens.length)} />
               </div>
             </div>
-          )}
-        </section>
+            <Escrever key={avulsa.id} acao={enviarNaAvulsa.bind(null, avulsa.id)} conversaId={avulsa.id} temVoz={!!voz} />
+          </>
+        ) : (
+          <div className="m-auto max-w-[340px] px-6 text-center">
+            <p className="text-[15px] font-medium">Escolha uma conversa</p>
+            <p className="mt-1 text-[14px] text-tinta-3">{esperando.length ? `${esperando.length === 1 ? "Uma está" : `${esperando.length} estão`} esperando resposta.` : "Ninguém está esperando resposta."}</p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function TopoConversa({ voltar, nome, children }: { voltar: string; nome: string; children: React.ReactNode }) {
+  return (
+    <header className="flex shrink-0 items-center gap-2.5 border-b border-linha bg-superficie px-3 pb-2.5 pt-[calc(10px+env(safe-area-inset-top,0px))] sm:px-4">
+      <Link href={voltar} className="btn btn-fantasma btn-icone -ml-1.5 lg:hidden" aria-label="Voltar para a lista">
+        <ArrowLeft className="h-5 w-5" strokeWidth={1.8} />
+      </Link>
+      <span className="max-sm:hidden">
+        <Avatar nome={nome} tamanho={36} />
+      </span>
+      {children}
+    </header>
+  );
+}
+
+/** Bloqueios em que escrever não adianta: no lugar da caixa, o motivo e como resolver. */
+const BARRADO: Partial<Record<Bloqueio, { texto: string; botao: string; href?: (id: string) => string }>> = {
+  conversa_parada: { texto: "Conversa parada. Ninguém escreve para este negócio, nem o bot, até você retomar.", botao: "Retomar conversa" },
+  descartado: { texto: "Negócio descartado. Para conversar, volte a etapa dele na ficha.", botao: "Abrir ficha", href: (id) => `/negocios/${id}` },
+  sem_whatsapp: { texto: "Este negócio não tem WhatsApp. Complete o número na ficha.", botao: "Abrir ficha", href: (id) => `/negocios/${id}` },
+  modo_teste: { texto: "Modo teste ligado: só sai mensagem para os números de teste.", botao: "Abrir Travas", href: () => "/travas" },
+};
+function EnvioParado({ id, motivo }: { id: string; motivo: Bloqueio }) {
+  const b = BARRADO[motivo]!;
+  return (
+    <div className="shrink-0 border-t border-linha bg-superficie px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-3">
+      <div className="mx-auto flex max-w-[820px] flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="min-w-0 flex-1 basis-64 text-[14px] text-tinta-2">{b.texto}</p>
+        {b.href ? (
+          <Link href={b.href(id)} className="btn btn-linha">
+            {b.botao}
+          </Link>
+        ) : (
+          <form action={pausarConversa.bind(null, id, false)}>
+            <button className="btn btn-acao">
+              <Play className="h-4 w-4" strokeWidth={1.8} aria-hidden /> {b.botao}
+            </button>
+          </form>
+        )}
       </div>
     </div>
+  );
+}
+
+function ListaVazia({ busca, fora, f, semWhatsapp }: { busca: string; fora: boolean; f: string; semWhatsapp: boolean }) {
+  if (busca) return <Vazio dentro titulo={`Nada encontrado com "${busca}"`} texto="A busca olha o nome e o número." />;
+  if (fora) return <Vazio dentro titulo="Nada fora da esteira" texto="Mensagem de número que não está na esteira aparece aqui." />;
+  if (f === "novas") return <Vazio dentro titulo="Ninguém esperando" texto="Quando alguém responder, aparece aqui." />;
+  if (f === "paradas") return <Vazio dentro titulo="Nenhuma conversa parada" />;
+  return (
+    <Vazio
+      dentro
+      titulo="Nenhuma conversa ainda"
+      texto={semWhatsapp ? "Ligue o WhatsApp para mandar e receber mensagens por aqui." : "Quem responder às suas mensagens aparece aqui."}
+      acao={
+        semWhatsapp ? (
+          <Link href="/conexoes?g=whatsapp" className="btn btn-acao">
+            Ligar o WhatsApp
+          </Link>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/** Botão do WhatsApp: discreto quando está ligado, vermelho quando mensagem nenhuma sai. */
+function AjustesWhatsapp({ s, conectado }: { s: Awaited<ReturnType<typeof situacaoWhatsapp>>; conectado: boolean }) {
+  return (
+    <Gaveta
+      icone={null}
+      botao={`btn btn-sm ${conectado ? "btn-fantasma" : "bg-erro-suave text-erro"}`}
+      rotulo={
+        <>
+          <span className={`ponto ${conectado ? "bg-ok" : "bg-erro"}`} aria-hidden /> {NOME_ESTADO[s.estado]}
+          {conectado && <span className="sr-only">conectado</span>}
+        </>
+      }
+      titulo="WhatsApp"
+      descricao={conectado ? `Conectado${s.numero ? ` no número ${numeroLegivel(s.numero) || s.numero}` : ""}.` : "Enquanto não conectar, nenhuma mensagem chega nem sai."}
+    >
+      <div className="flex flex-col items-start gap-4">
+        {s.detalhe && !conectado && <p className="text-[14px] text-tinta-2 [overflow-wrap:anywhere]">{s.detalhe}</p>}
+        {s.qr && (
+          <>
+            <p className="text-[14px] text-tinta-2">No celular, abra o WhatsApp, toque em Aparelhos conectados, depois em Conectar aparelho, e aponte para o código.</p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s.qr} alt="QR code do WhatsApp" width={280} height={280} className="rounded-xl border border-linha bg-white p-3" />
+          </>
+        )}
+        {s.estado === "sem_configuracao" ? (
+          <Link href="/conexoes?g=whatsapp" className="btn btn-acao">
+            Escolher como ligar
+          </Link>
+        ) : conectado ? (
+          <form action={desconectarWhatsapp}>
+            <Confirmar titulo="Desconectar o WhatsApp?" aviso="O bot para de receber e de responder até você ler um QR code novo." sim="Desconectar" className="btn btn-perigo">
+              Desconectar este número
+            </Confirmar>
+          </form>
+        ) : s.estado !== "fora_do_ar" ? (
+          <Form acao={conectarWhatsapp}>
+            <Enviar pendente="Pedindo o código…">{s.qr ? "Gerar outro código" : "Mostrar o QR code"}</Enviar>
+          </Form>
+        ) : null}
+        <Link href="/conexoes?g=whatsapp" className="link text-[14px]">
+          Abrir em Conexões
+        </Link>
+      </div>
+    </Gaveta>
+  );
+}
+
+const MODOS_IA = [
+  { id: "desligado", t: "Não responde sozinha", d: "Escreve só quando você pedir, em Sugerir." },
+  { id: "rascunho", t: "Deixa um rascunho", d: "Escreve a resposta e espera você aprovar." },
+  { id: "automatico", t: "Responde sozinha", d: "A qualquer hora, respeitando as Travas e a Lista negra." },
+];
+
+function AjustesIa({ ia, hoje, modo, instrucoes, vozIa, temVoz, botLigado }: { ia: string | null; hoje: number; modo: string; instrucoes: string; vozIa: string; temVoz: boolean; botLigado: boolean }) {
+  return (
+    <Gaveta icone={null} botao="btn btn-fantasma btn-sm" rotulo="IA" nome="Ajustes da IA" titulo="IA nas conversas" largura={540} descricao={ia ? `Escreve com ${NOME_IA[ia] ?? ia}. Hoje escreveu ${hoje} ${hoje === 1 ? "mensagem" : "mensagens"}.` : "Nenhuma IA ligada ainda."}>
+      {!ia ? (
+        <div className="flex flex-col items-start gap-4">
+          <p className="text-[14px] text-tinta-2">Ligue o Claude, o ChatGPT, o Gemini ou outra IA e ela sugere respostas no tom da conversa.</p>
+          <Link href="/conexoes?g=ia" className="btn btn-acao">
+            Ligar uma IA
+          </Link>
+        </div>
+      ) : (
+        <Form acao={salvarIa} fecharAoSalvar className="flex flex-col gap-5">
+          {botLigado ? (
+            <p className="text-[14px] text-tinta-2">
+              Quem responde os clientes é o{" "}
+              <Link href="/bot" className="link">
+                Bot
+              </Link>
+              . Aqui você ajusta só o que a IA escreve quando você pede.
+              <input type="hidden" name="modo" value={modo} />
+            </p>
+          ) : (
+            <fieldset>
+              <legend className="mb-1.5 text-[14px] font-medium">Quando um cliente responde</legend>
+              <div className="caixa lista">
+                {MODOS_IA.map((o) => (
+                  <label key={o.id} className="flex cursor-pointer items-start gap-3 px-4 py-3 text-[14px]">
+                    <input type="radio" name="modo" value={o.id} defaultChecked={modo === o.id} className="caixinha mt-0.5" />
+                    <span>
+                      <span className="font-medium">{o.t}</span>
+                      <span className="block text-[13px] text-tinta-3">{o.d}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <Campo rotulo="O que você vende e como a IA deve falar" dica="Preço, prazo, o que pode prometer e para onde levar a conversa.">
+            <textarea name="instrucoes" rows={6} className="campo" defaultValue={instrucoes} placeholder="Ex.: Faço site com agendamento para clínicas por R$ 1.200, no ar em 7 dias. Leve para uma ligação de 10 minutos. Não dê desconto." />
+          </Campo>
+          <Campo rotulo="Responder em áudio" dica={temVoz ? "Usa a voz ligada em Conexões." : "Para usar, ligue uma voz em Conexões."}>
+            <select name="voz" defaultValue={vozIa} disabled={!temVoz} className="campo">
+              <option value="nunca">Nunca, só texto</option>
+              <option value="espelhar">Quando o cliente mandar áudio</option>
+              <option value="sempre">Sempre</option>
+            </select>
+          </Campo>
+          <div>
+            <Enviar>Salvar</Enviar>
+          </div>
+        </Form>
+      )}
+    </Gaveta>
   );
 }

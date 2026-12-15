@@ -73,7 +73,7 @@ export function Menu({ nomeSistema, usuario, grupos, naoLidas, sair }: { nomeSis
         {rodape}
       </aside>
 
-      <div className="sticky top-0 z-30 flex items-center gap-1 border-b border-linha bg-fundo px-2 pt-[env(safe-area-inset-top,0px)] lg:hidden">
+      <div className="barra-celular sticky top-0 z-30 flex items-center gap-1 border-b border-linha bg-fundo px-2 pt-[env(safe-area-inset-top,0px)] lg:hidden">
         <button className="btn btn-fantasma btn-icone" onClick={() => abrirModal(movel.current)} aria-haspopup="dialog" aria-label="Abrir o menu">
           <IconeMenu className="h-5 w-5" strokeWidth={1.8} />
         </button>

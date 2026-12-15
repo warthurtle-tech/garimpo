@@ -64,11 +64,12 @@ async function travas(c: ConfigConversa, n: Alvo, primeira: boolean, manual: boo
 
 export type SituacaoEnvio = { pode: boolean; primeira: boolean; motivo?: Bloqueio; mensagem?: string; liberaEm?: string | null };
 
-export async function situacaoEnvio(negocioId: string): Promise<SituacaoEnvio> {
+/** `manual`: vale para quem escreve no painel, que só esbarra nas travas que pegam todo mundo. */
+export async function situacaoEnvio(negocioId: string, manual = false): Promise<SituacaoEnvio> {
   const [c, n] = await Promise.all([configConversa(), carregar(negocioId)]);
   if (!n) return { pode: false, primeira: false, motivo: "nao_encontrado", mensagem: "Negócio não encontrado." };
   const primeira = n._count.eventos === 0;
-  const b = await travas(c, n, primeira, false);
+  const b = await travas(c, n, primeira, manual);
   return b ? { pode: false, primeira, motivo: b.motivo, mensagem: b.message, liberaEm: b.extra.liberaEm ?? null } : { pode: true, primeira };
 }
 

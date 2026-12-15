@@ -70,7 +70,7 @@ export function Gaveta({
             aria-labelledby={`${id}-t`}
             className="gaveta outline-none"
             style={{ ["--largura" as string]: `${largura}px` }}
-            onClose={() => setAberta(false)}
+            onClose={(e) => e.target === e.currentTarget && setAberta(false)}
             onPointerDown={(e) => (apertouFora.current = e.target === e.currentTarget)}
             onClick={(e) => e.target === e.currentTarget && apertouFora.current && fechar()}
           >
