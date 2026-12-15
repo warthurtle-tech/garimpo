@@ -22,6 +22,22 @@ export function DoisTextos({ um, outro, trocado }: { um: ReactNode; outro: React
   );
 }
 
+/** Texto que pode vir enorme: mostra o começo e abre o resto no mesmo lugar. */
+export function TextoLongo({ texto, className = "" }: { texto: string; className?: string }) {
+  const [tudo, setTudo] = useState(false);
+  const longo = texto.length > 400 || texto.split("\n").length > 8;
+  return (
+    <div className={className}>
+      <p className={`max-w-[62ch] whitespace-pre-line [overflow-wrap:anywhere] ${longo && !tudo ? "line-clamp-6" : ""}`}>{texto}</p>
+      {longo && (
+        <button type="button" className="link mt-1 min-h-8 text-[13px] pointer-coarse:min-h-11" aria-expanded={tudo} onClick={() => setTudo(!tudo)}>
+          {tudo ? "Mostrar menos" : "Mostrar tudo"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /**
  * Abre um <dialog> por cima de tudo. A barra de rolagem some enquanto ele está
  * aberto; o espaço dela fica guardado para a tela de trás não andar.

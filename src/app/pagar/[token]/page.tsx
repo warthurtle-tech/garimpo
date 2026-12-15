@@ -37,7 +37,7 @@ export default async function Pagar({ params, searchParams }: { params: Promise<
         <div className="border-b border-linha px-5 py-5">
           <h1 className="text-[17px] leading-6 [overflow-wrap:anywhere]">{c.titulo}</h1>
           {c.descricao && <p className="mt-1 whitespace-pre-line text-[14px] text-tinta-2 [overflow-wrap:anywhere]">{c.descricao}</p>}
-          <p className="num mt-3 text-[32px] font-medium leading-10">{brl(c.valor)}</p>
+          <p className="num mt-3 text-[32px] font-medium leading-10 max-[359px]:text-[26px]">{brl(c.valor)}</p>
           <div className="text-[13px] text-tinta-3 [overflow-wrap:anywhere]">
             {c.nomeCliente && <p>Para {c.nomeCliente}</p>}
             {aberta && <p>Vale até {dia(c.expiraEm)}</p>}

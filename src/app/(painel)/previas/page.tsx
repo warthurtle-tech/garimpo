@@ -118,7 +118,7 @@ async function Lista({ f = "", q = "", n }: Busca) {
             const s = situacaoPrevia(x, agora);
             return (
               <li key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_110px_232px]">
-                <Link href={`/negocios/${x.negocio.id}#sites`} className="truncate text-[15px] font-medium hover:underline">
+                <Link href={`/negocios/${x.negocio.id}#sites`} className="toque truncate text-[15px] font-medium hover:underline">
                   {x.negocio.nome}
                 </Link>
                 <span className={`selo lg:row-span-2 lg:justify-self-start ${s.classe}`}>{s.texto}</span>

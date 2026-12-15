@@ -21,6 +21,6 @@ export function situacaoCobranca(c: CobrancaCrua, agora = new Date()): Situacao 
   if (c.status === "PAGA") return { texto: "Paga", classe: "selo-ok" };
   if (c.status === "CANCELADA") return { texto: "Cancelada", classe: "" };
   if (c.status === "EXPIRADA" || c.expiraEm <= agora) return { texto: "Vencida", classe: "selo-erro" };
-  if (c.status === "PENDENTE") return { texto: "Pagamento em análise", classe: "selo-info" };
+  if (c.status === "PENDENTE") return { texto: "Em análise", classe: "selo-info" };
   return { texto: "Aberta", classe: "" };
 }

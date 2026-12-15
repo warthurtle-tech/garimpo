@@ -42,8 +42,17 @@ export function Menu({ nomeSistema, usuario, grupos, naoLidas, sair }: { nomeSis
         alternar();
       }
     };
+    // Faixa que rola de lado: o navegador não traz para a vista o item que já aparece pela metade.
+    const foco = (e: FocusEvent) => {
+      const alvo = e.target as HTMLElement;
+      if (alvo.closest?.(".abas,[data-faixa]") && alvo.matches(":focus-visible")) alvo.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
     window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
+    document.addEventListener("focusin", foco);
+    return () => {
+      window.removeEventListener("keydown", tecla);
+      document.removeEventListener("focusin", foco);
+    };
   }, [alternar]);
 
   const rodape = (

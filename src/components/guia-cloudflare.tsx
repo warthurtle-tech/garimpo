@@ -35,7 +35,7 @@ export function GuiaTokenCloudflare({ dobrado }: { dobrado: boolean }) {
   if (!dobrado) return <Passos />;
   return (
     <details>
-      <summary className="w-fit cursor-pointer text-[14px] text-tinta-2">Como criar o token</summary>
+      <summary className="toque w-fit cursor-pointer text-[14px] text-tinta-2">Como criar o token</summary>
       <div className="mt-3">
         <Passos />
       </div>

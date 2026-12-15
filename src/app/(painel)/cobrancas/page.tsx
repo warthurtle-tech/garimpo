@@ -108,7 +108,7 @@ function Grupo({ titulo, lista, base, agora }: { titulo: string; lista: Cobranca
           return (
             <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_160px_110px_150px]">
               {c.negocio ? (
-                <Link href={`/negocios/${c.negocio.id}`} className="text-[15px] font-medium [overflow-wrap:anywhere] hover:underline">
+                <Link href={`/negocios/${c.negocio.id}`} className="toque text-[15px] font-medium [overflow-wrap:anywhere] hover:underline">
                   {quem}
                 </Link>
               ) : (

@@ -1,6 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 /** Topo de toda tela: o nome dela, as ações dela e, quando ajuda, uma linha do que ela faz. */
 export function Cabecalho({ titulo, sub, acoes, voltar }: { titulo: ReactNode; sub?: ReactNode; acoes?: ReactNode; voltar?: { href: string; texto: string } }) {
@@ -15,7 +15,7 @@ export function Cabecalho({ titulo, sub, acoes, voltar }: { titulo: ReactNode; s
         {/* Sem a linha de apoio, as ações só descem quando não cabem ao lado da maior palavra do título. */}
         <div className={`min-w-0 flex-1 ${sub ? "basis-[280px]" : "basis-[min-content]"}`}>
           <h1 className="text-[24px] leading-9 wrap-break-word">{titulo}</h1>
-          {sub && <p className="mt-0.5 max-w-[68ch] text-[14px] text-tinta-3">{sub}</p>}
+          {sub && <p className="mt-0.5 max-w-[640px] text-[14px] text-tinta-3">{sub}</p>}
         </div>
         {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </div>
@@ -91,18 +91,23 @@ export type ItemNumero = { rotulo: string; valor: ReactNode; apoio?: ReactNode; 
 /** Números de destaque numa faixa só, separados por uma linha fina. Com `href`, o número leva à tela dele. */
 export function Numeros({ itens, className = "" }: { itens: ItemNumero[]; className?: string }) {
   const colunas = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "lg:grid-cols-4" }[itens.length] ?? "lg:grid-cols-4";
+  // O valor mais comprido manda no tamanho de todos: senão o maior número da faixa ficaria com a menor letra.
+  const letras = Math.max(1, ...itens.map((i) => (typeof i.valor === "string" || typeof i.valor === "number" ? String(i.valor).length : 1)));
+  // Valor de milhões no celular mais estreito: um por linha, para não quebrar no meio.
+  const empilha = letras > 13;
   return (
-    <dl className={`caixa grid grid-cols-2 gap-px overflow-hidden bg-linha ${colunas} ${className}`}>
+    <dl className={`caixa grid grid-cols-2 gap-px overflow-hidden bg-linha ${empilha ? "max-[359px]:grid-cols-1" : ""} ${colunas} ${className}`} style={{ "--letras": letras } as CSSProperties}>
       {itens.map((i, n) => {
         const miolo = (
           <>
             <dt className="text-[13px] text-tinta-3">{i.rotulo}</dt>
-            <dd className="num mt-1 text-[22px] font-medium leading-8 [overflow-wrap:anywhere]">{i.valor}</dd>
+            <dd className="num num-destaque mt-1 font-medium leading-8">{i.valor}</dd>
             {i.apoio && <dd className="text-[13px] text-tinta-3">{i.apoio}</dd>}
           </>
         );
         // Número ímpar no celular: o último ocupa a linha toda, sem buraco.
-        const classe = `bg-superficie px-4 py-3.5 sm:px-5 ${itens.length % 2 && n === itens.length - 1 ? "max-sm:col-span-2" : ""}`;
+        const sozinho = itens.length % 2 && n === itens.length - 1 ? (empilha ? "min-[360px]:max-sm:col-span-2" : "max-sm:col-span-2") : "";
+        const classe = `@container bg-superficie px-4 py-3.5 sm:px-5 ${sozinho}`;
         return i.href ? (
           <Link key={i.rotulo} href={i.href} className={`linha-clicavel block focus-visible:outline-offset-[-2px] ${classe}`}>
             {miolo}

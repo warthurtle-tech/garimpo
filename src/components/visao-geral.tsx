@@ -131,7 +131,7 @@ export async function PainelVisaoGeral() {
                 {restam.length > 0 && (
                   <li className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-3 text-[13px] sm:px-5">
                     {restam.map((r) => (
-                      <Link key={r.texto} href={r.href} className="link">
+                      <Link key={r.texto} href={r.href} className="link toque">
                         Mais {r.n} {r.texto}
                       </Link>
                     ))}

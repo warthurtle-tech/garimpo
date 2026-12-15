@@ -125,7 +125,8 @@ export async function ligarNaEsteira() {
   const soltos = await db.achado.findMany({ where: { negocioId: null }, select: { id: true, placeId: true, telefone: true }, take: 2000, orderBy: { ultimaVez: "desc" } });
   if (!soltos.length) return;
   const negocios = await db.negocio.findMany({
-    where: { OR: [{ placeId: { in: soltos.map((s) => s.placeId).filter((x): x is string => !!x) } }, { telefone: { not: null } }] },
+    // Sem lista de ids aqui: passando de mil lugares, o SQLite recusa a consulta e a tela Oportunidades cai.
+    where: { OR: [{ placeId: { not: null } }, { telefone: { not: null } }] },
     select: { id: true, placeId: true, telefone: true, whatsapp: true },
   });
   const porPlace = new Map(negocios.filter((n) => n.placeId).map((n) => [n.placeId!, n.id]));

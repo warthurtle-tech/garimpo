@@ -213,7 +213,7 @@ export function Escrever({
               <Trash2 className="h-5 w-5" strokeWidth={1.8} />
             </button>
             <div className="flex h-10 min-w-0 flex-1 items-center gap-3 rounded-[20px] border border-linha-forte px-4 pointer-coarse:h-11">
-              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-erro" aria-hidden />
+              <span className="ponto bg-erro" aria-hidden />
               <span className="num w-10 shrink-0 text-[14px]">{mmss(g.segundos)}</span>
               <Ondas nivel={g.nivel} />
             </div>

@@ -75,7 +75,7 @@ export default async function Modelo({ params }: { params: Promise<{ id: string 
                 <input type="checkbox" name="ativo" defaultChecked={m.ativo} className="caixinha" /> Oferecer este modelo ao gerar uma prévia
               </label>
               <details>
-                <summary className="w-fit text-[14px] text-tinta-2 hover:text-tinta">Editar o código da página</summary>
+                <summary className="toque w-fit text-[14px] text-tinta-2 hover:text-tinta">Editar o código da página</summary>
                 <div className="mt-3">
                   <textarea name="html" defaultValue={m.html} rows={16} className="campo font-mono text-[13px]" spellCheck={false} aria-label="Código da página" />
                   <p className="mt-3 text-[13px] text-tinta-3">

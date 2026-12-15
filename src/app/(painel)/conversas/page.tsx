@@ -36,6 +36,9 @@ const NOME_ESTADO: Record<string, string> = {
   conectado: "WhatsApp",
 };
 
+/** Para caber ao lado do título nos celulares mais estreitos. */
+const NOME_CURTO: Record<string, string> = { fora_do_ar: "Fora do ar", desconectado: "Desconectado", reconectando: "Reconectando" };
+
 const NOME_IA: Record<string, string> = { anthropic: "Claude", openai: "ChatGPT", google: "Gemini", xai: "Grok", deepseek: "DeepSeek", openrouter: "OpenRouter", compativel: "IA própria" };
 
 const TIPOS = ["MENSAGEM_ENVIADA", "RESPOSTA_RECEBIDA"];
@@ -276,7 +279,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
                   </Link>
                 </h2>
                 <p className="flex items-center gap-2 text-[13px] text-tinta-3">
-                  <span className="num truncate">{numeroLegivel(conversa.whatsapp) || "Sem número"}</span>
+                  <span className="num truncate max-[359px]:hidden">{numeroLegivel(conversa.whatsapp) || "Sem número"}</span>
                   <SeloEtapa etapa={conversa.etapa} nome={NOME_ETAPA[conversa.etapa as Etapa] ?? conversa.etapa} />
                 </p>
               </div>
@@ -437,7 +440,15 @@ function AjustesWhatsapp({ s, conectado }: { s: Awaited<ReturnType<typeof situac
       botao={`btn btn-sm ${conectado ? "btn-fantasma" : "bg-erro-suave text-erro"}`}
       rotulo={
         <>
-          <span className={`ponto ${conectado ? "bg-ok" : "bg-erro"}`} aria-hidden /> {NOME_ESTADO[s.estado]}
+          <span className={`ponto ${conectado ? "bg-ok" : "bg-erro"}`} aria-hidden />
+          {NOME_CURTO[s.estado] ? (
+            <>
+              <span className="max-[359px]:hidden">{NOME_ESTADO[s.estado]}</span>
+              <span className="min-[360px]:hidden">{NOME_CURTO[s.estado]}</span>
+            </>
+          ) : (
+            NOME_ESTADO[s.estado]
+          )}
           {conectado && <span className="sr-only">conectado</span>}
         </>
       }

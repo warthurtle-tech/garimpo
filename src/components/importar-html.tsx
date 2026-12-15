@@ -33,7 +33,7 @@ export function ImportarHtml() {
         <input type="file" accept=".html,.htm,text/html" className="sr-only" onChange={(e) => void ler(e.target.files?.[0])} />
       </label>
       <details className="mt-3 text-[14px]" open={!arquivo && html.length > 0}>
-        <summary className="w-fit text-tinta-2 hover:text-tinta">Colar o código em vez do arquivo</summary>
+        <summary className="toque w-fit text-tinta-2 hover:text-tinta">Colar o código em vez do arquivo</summary>
         <textarea name="html" value={html} onChange={(e) => setHtml(e.target.value)} rows={10} className="campo mt-2 font-mono text-[13px]" placeholder="<!doctype html>…" spellCheck={false} aria-label="Código da página" />
       </details>
     </div>

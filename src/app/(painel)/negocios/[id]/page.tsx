@@ -9,7 +9,7 @@ import { botNaConversa } from "@/acoes/bot";
 import { AcoesPrevia } from "@/components/acoes-previa";
 import { BriefingSite } from "@/components/briefing";
 import { CampoCidade } from "@/components/campo-cidade";
-import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
+import { Confirmar, Copiar, Enviar, Form, TextoLongo } from "@/components/cliente";
 import { Gaveta } from "@/components/gaveta";
 import { CamposPrevia } from "@/components/gerar-previa";
 import { MenuAcoes } from "@/components/menu-acoes";
@@ -25,6 +25,7 @@ import { retomarFila } from "@/lib/sites/fila";
 import { situacaoSites } from "@/lib/sites/montador";
 import { cobrancaAberta, situacaoCobranca, situacaoPrevia } from "@/lib/situacao";
 import { numeroLegivel } from "@/lib/telefone";
+import { enderecoCurto } from "@/lib/texto";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const n = await db.negocio.findUnique({ where: { id: (await params).id }, select: { nome: true } });
@@ -236,7 +237,7 @@ export default async function Negocio({ params, searchParams }: { params: Promis
               {vivas.length > 0 && <Previas lista={vivas} nome={n.nome} base={base} pages={!!pages} agora={agora} />}
               {descartadas.length > 0 && (
                 <details className={vivas.length ? "mt-5" : ""}>
-                  <summary className="w-fit text-[13px] text-tinta-3 hover:text-tinta">
+                  <summary className="toque w-fit text-[13px] text-tinta-3 hover:text-tinta">
                     {descartadas.length === 1 ? "1 prévia descartada" : `${descartadas.length} prévias descartadas`}
                   </summary>
                   <div className="mt-4">
@@ -269,7 +270,7 @@ export default async function Negocio({ params, searchParams }: { params: Promis
                 </Dado>
               )}
               {n.endereco && <Dado rotulo="Endereço">{n.linkMaps ? <Fora href={n.linkMaps}>{n.endereco}</Fora> : n.endereco}</Dado>}
-              <Dado rotulo="Site">{n.site ? <Fora href={n.site}>{n.site.replace(/^https?:\/\/(www\.)?|\/$/g, "")}</Fora> : "Não tem"}</Dado>
+              <Dado rotulo="Site">{n.site ? <Fora href={n.site}>{enderecoCurto(n.site)}</Fora> : "Não tem"}</Dado>
               {n.instagram && <Dado rotulo="Instagram">{perfil ? <Fora href={`https://www.instagram.com/${perfil}/`}>@{perfil}</Fora> : n.instagram}</Dado>}
               {n.valorFechado ? (
                 <Dado rotulo="Fechou por">
@@ -277,14 +278,14 @@ export default async function Negocio({ params, searchParams }: { params: Promis
                 </Dado>
               ) : null}
             </dl>
-            {n.observacoes && <p className="mt-3 whitespace-pre-line border-t border-linha pt-3 text-[14px] text-tinta-2 [overflow-wrap:anywhere]">{n.observacoes}</p>}
+            {n.observacoes && <TextoLongo texto={n.observacoes} className="mt-3 border-t border-linha pt-3 text-[14px] text-tinta-2" />}
           </Caixa>
 
           <Caixa
             titulo="Conversa"
             acoes={
               mensagens.length > 0 && (
-                <Link href={conversa} className="link text-[13px]">
+                <Link href={conversa} className="link toque text-[13px]">
                   Ver {mensagens.length === 1 ? "a mensagem" : `as ${mensagens.length} mensagens`}
                 </Link>
               )
@@ -338,7 +339,7 @@ export default async function Negocio({ params, searchParams }: { params: Promis
         <Caixa titulo="Histórico" corpo="">
           <Form acao={anotar.bind(null, n.id)} limparAoSalvar className="border-b border-linha p-4 sm:px-5">
             <div className="flex gap-2">
-              <input name="texto" className="campo" placeholder="Escrever uma nota" aria-label="Nota" />
+              <input name="texto" className="campo" placeholder="Nova nota" aria-label="Nota" />
               <Enviar className="btn btn-linha h-10">Anotar</Enviar>
             </div>
           </Form>

@@ -6,6 +6,56 @@
 @import "@fontsource/ibm-plex-mono/500.css";
 
 /*
+ * Letra reserva com as medidas da nossa: na primeira visita, em internet lenta,
+ * o texto aparece com ela e não pula de lugar quando a nossa chega. Os números
+ * foram medidos nas próprias fontes; se trocar a fonte, meça de novo.
+ */
+@font-face {
+  font-family: "Instrument Sans reserva";
+  font-weight: 400;
+  src: local("Arial"), local("Roboto");
+  size-adjust: 100.8%;
+  ascent-override: 96.3%;
+  descent-override: 24.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Instrument Sans reserva";
+  font-weight: 500;
+  src: local("Arial"), local("Roboto");
+  size-adjust: 102.1%;
+  ascent-override: 95%;
+  descent-override: 24.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Instrument Sans reserva";
+  font-weight: 600 700;
+  src: local("Arial Bold"), local("Roboto Bold");
+  size-adjust: 96.8%;
+  ascent-override: 100.2%;
+  descent-override: 25.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Bricolage Grotesque reserva";
+  font-weight: 600;
+  src: local("Arial Bold"), local("Roboto Bold");
+  size-adjust: 98.1%;
+  ascent-override: 94.8%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "IBM Plex Mono reserva";
+  src: local("Courier New");
+  size-adjust: 100%;
+  ascent-override: 102.5%;
+  descent-override: 27.5%;
+  line-gap-override: 0%;
+}
+
+/*
  * Garimpo: base visual.
  *
  * Interface calma: fundo neutro, cartão com borda de 1px e sem sombra, um botão
@@ -123,9 +173,9 @@
   --color-info: var(--info);
   --color-info-suave: var(--info-suave);
   --color-foco: var(--foco);
-  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Instrument Sans Variable", ui-sans-serif, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: "Instrument Sans Variable", "Instrument Sans reserva", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque reserva", "Instrument Sans Variable", ui-sans-serif, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Mono reserva", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 
 @layer base {
@@ -208,6 +258,11 @@
   /* Número que muda ou fica em coluna: algarismos da mesma largura. */
   .num {
     font-variant-numeric: tabular-nums;
+  }
+  /* Número de destaque: 22px, ou menos quando o valor é comprido demais para caber inteiro na linha. */
+  .num-destaque {
+    font-size: clamp(14px, calc(100cqi / (var(--letras) * 0.56)), 22px);
+    white-space: nowrap;
   }
   .rotulo {
     font-size: 13px;
@@ -641,6 +696,11 @@
 
   /* Dedo: alvo maior, e letra de 16px para o iPhone não dar zoom no campo. */
   @media (pointer: coarse) {
+    /* Link de texto: a área de toque cresce para 44px sem mexer no espaço da tela. */
+    .toque {
+      padding-block: 11px;
+      margin-block: -11px;
+    }
     .btn {
       height: 44px;
     }

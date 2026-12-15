@@ -122,7 +122,7 @@ export function MapaCalor({ html, cliques }: { html: string; cliques: Clique[] }
           Muitos
         </span>
       </div>
-      <div ref={caixa} className="relative max-h-[70dvh] overflow-y-auto overflow-x-hidden rounded-lg border border-linha bg-rebaixo">
+      <div ref={caixa} tabIndex={0} role="region" aria-label="Mapa dos cliques na página" className="relative max-h-[70dvh] overflow-y-auto overflow-x-hidden rounded-lg border border-linha bg-rebaixo">
         <div className="relative mx-auto" style={{ width: v.largura * escala, height: altura * escala }}>
           <div inert className="absolute left-0 top-0 origin-top-left" style={{ width: v.largura, height: altura, transform: `scale(${escala})` }}>
             <iframe ref={quadro} title="Prévia" srcDoc={doc} sandbox="allow-scripts" className="pointer-events-none block border-0 bg-white" style={{ width: v.largura, height: altura }} />

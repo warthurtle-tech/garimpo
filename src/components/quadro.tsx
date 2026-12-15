@@ -108,7 +108,7 @@ export function Quadro({ cartoes, sites }: { cartoes: Cartao[]; sites: SituacaoS
         </div>
       ) : (
         <div className="mb-3 flex items-center gap-3 lg:px-10">
-          <nav aria-label="Etapas" className="-mx-4 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:-ml-2.5 lg:pl-0 lg:pr-8 lg:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)]">
+          <nav aria-label="Etapas" data-faixa className="-mx-4 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:-ml-2.5 lg:pl-0 lg:pr-8 lg:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)]">
             {ETAPAS.map((e) => {
               const n = lista.filter((c) => c.etapa === e.id).length;
               return (
@@ -117,7 +117,7 @@ export function Quadro({ cartoes, sites }: { cartoes: Cartao[]; sites: SituacaoS
                   type="button"
                   onClick={() => irPara(e.id)}
                   aria-current={aberta === e.id ? "true" : undefined}
-                  className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] text-tinta-2 hover:text-tinta pointer-coarse:h-10 pointer-coarse:px-3 max-lg:aria-[current]:bg-realce max-lg:aria-[current]:font-medium max-lg:aria-[current]:text-tinta`}
+                  className={`flex h-8 shrink-0 scroll-mx-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] text-tinta-2 hover:text-tinta pointer-coarse:h-10 pointer-coarse:px-3 max-lg:aria-[current]:bg-realce max-lg:aria-[current]:font-medium max-lg:aria-[current]:text-tinta`}
                 >
                   {e.nome} <span className="num text-tinta-3">{n}</span>
                 </button>
