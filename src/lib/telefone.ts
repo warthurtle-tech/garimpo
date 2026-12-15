@@ -8,6 +8,17 @@ export function normalizarNumero(raw: string | null | undefined): string | null 
   return /^\d{11,15}$/.test(d) ? d : null;
 }
 
+/** Números digitados numa caixa, um por linha: "54 99999-9999" é um só. `ruim` é o primeiro que não deu para entender. */
+export function lerNumeros(texto: string): { numeros: string[]; ruim: string | null } {
+  const itens = texto
+    .split(/[\n,;]+/)
+    // Vários na mesma linha, separados por espaço.
+    .flatMap((l) => (l.replace(/\D/g, "").length > 15 ? l.trim().split(/\s+/) : [l]))
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return { numeros: [...new Set(itens.map(normalizarNumero).filter((x) => x !== null))], ruim: itens.find((x) => !normalizarNumero(x)) ?? null };
+}
+
 /** O mesmo celular brasileiro com e sem o nono dígito (o WhatsApp ainda usa os dois). */
 export function variantes(raw: string | null | undefined): string[] {
   const d = normalizarNumero(raw);

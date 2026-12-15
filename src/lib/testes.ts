@@ -51,7 +51,9 @@ export async function testarIntegracao(g: GrupoId, p: string, emailDoUsuario: st
       return { ok: true, mensagem: `E-mail de teste enviado para ${emailDoUsuario}.` };
     }
   } catch (e) {
-    return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };
+    // A internet e o Node avisam em inglês: aqui a falha de rede vira uma frase só.
+    const rede = e instanceof Error && (e.message === "fetch failed" || e.name === "TimeoutError" || e.name === "AbortError");
+    return { ok: false, mensagem: rede ? "Sem resposta de lá. Confira a internet e tente de novo." : e instanceof Error ? e.message : String(e) };
   }
-  return { ok: false, mensagem: "Sem teste para este provedor." };
+  return { ok: false, mensagem: "Este provedor não tem teste." };
 }

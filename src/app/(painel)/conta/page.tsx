@@ -1,176 +1,165 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { novoUsuario, removerUsuario, salvarConta, salvarOQueVende, salvarSistema, trocarSenha } from "@/acoes/material";
 import { Confirmar, Enviar, Form } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
-import { Icone } from "@/components/icones";
-import { Avatar, Cabecalho, Campo } from "@/components/ui";
+import { Cabecalho, Campo, Linha } from "@/components/ui";
 import { configGeral, configOferta } from "@/lib/config";
+import { db, ehSqlite } from "@/lib/db";
 import { FORA_DO_MENU } from "@/lib/fora-do-menu";
 import { TIPOS_OFERTA } from "@/lib/oferta";
-import { db, ehSqlite } from "@/lib/db";
 import { exigirUsuario } from "@/lib/sessao";
 
-export const metadata = { title: "Conta e sistema" };
+export const metadata = { title: "Conta" };
 
 export default async function Conta() {
   const eu = await exigirUsuario();
   const [geral, usuarios, oferta] = await Promise.all([configGeral(), db.usuario.findMany({ orderBy: { criadoEm: "asc" }, select: { id: true, nome: true, email: true } }), configOferta()]);
   const tipoOferta = TIPOS_OFERTA.find((x) => x.id === oferta.tipo) ?? TIPOS_OFERTA[0];
   return (
-    <div className="max-w-[860px]">
-      <Cabecalho titulo="Conta e sistema" />
+    <div className="max-w-[720px]">
+      <Cabecalho titulo="Conta" />
 
-      <section className="caixa mb-8 flex items-center gap-4 p-5">
-        <Avatar nome={eu.nome} tamanho={56} />
-        <div className="min-w-0">
-          <p className="display text-[20px]">{eu.nome}</p>
-          <p className="truncate text-[14px] text-tinta-3">{eu.email}</p>
-        </div>
-      </section>
-
-      <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-tinta-3">Você</h2>
-      <div className="flex flex-col gap-3">
-        <Expansivel icone="usuario" titulo="Nome e e-mail" resumo={`${eu.nome} · ${eu.email}`}>
-          <Form acao={salvarConta} fecharAoSalvar className="grid gap-4 sm:grid-cols-2">
-            <Campo rotulo="Nome">
-              <input name="nome" defaultValue={eu.nome} className="campo" />
-            </Campo>
-            <Campo rotulo="E-mail de acesso">
-              <input name="email" type="email" defaultValue={eu.email} className="campo" />
-            </Campo>
-            <div className="sm:col-span-2">
-              <Enviar>Salvar</Enviar>
+      <Grupo titulo="Você">
+        <Expansivel dentro titulo="Nome e e-mail" resumo={`${eu.nome}, ${eu.email}`}>
+          <Form acao={salvarConta} fecharAoSalvar className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo rotulo="Nome">
+                <input name="nome" defaultValue={eu.nome} className="campo" maxLength={80} autoComplete="name" required />
+              </Campo>
+              <Campo rotulo="E-mail para entrar">
+                <input name="email" type="email" defaultValue={eu.email} className="campo" autoComplete="email" required />
+              </Campo>
             </div>
+            <Enviar className="btn btn-acao self-start">Salvar</Enviar>
           </Form>
         </Expansivel>
-        <Expansivel icone="cadeado" titulo="Senha" resumo="Trocar a senha derruba as outras sessões abertas." acao="Trocar">
-          <Form acao={trocarSenha} limparAoSalvar className="grid gap-4 sm:grid-cols-2">
-            <Campo rotulo="Senha atual">
-              <input name="atual" type="password" className="campo" autoComplete="current-password" />
-            </Campo>
-            <Campo rotulo="Senha nova" dica="8 caracteres ou mais.">
-              <input name="nova" type="password" className="campo" autoComplete="new-password" minLength={8} />
-            </Campo>
-            <div className="sm:col-span-2">
-              <Enviar>Trocar senha</Enviar>
+        <Expansivel dentro titulo="Senha" resumo="Ao trocar, os outros aparelhos saem da conta." acao="Trocar">
+          <Form acao={trocarSenha} limparAoSalvar className="flex flex-col gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo rotulo="Senha atual">
+                <input name="atual" type="password" className="campo" autoComplete="current-password" required />
+              </Campo>
+              <Campo rotulo="Senha nova" dica="8 caracteres ou mais.">
+                <input name="nova" type="password" className="campo" autoComplete="new-password" minLength={8} required />
+              </Campo>
             </div>
+            <Enviar className="btn btn-acao self-start">Trocar senha</Enviar>
           </Form>
         </Expansivel>
-      </div>
+      </Grupo>
 
-      <h2 className="mb-3 mt-10 text-[13px] font-semibold uppercase tracking-[0.08em] text-tinta-3">Sistema</h2>
-      <div className="flex flex-col gap-3">
-        <Expansivel icone="alvo" titulo="O que você vende" resumo={oferta.descricao ? `${tipoOferta.nome} · ${oferta.descricao.slice(0, 70)}` : tipoOferta.nome}>
-          <Form acao={salvarOQueVende} fecharAoSalvar className="flex flex-col gap-4">
-            <p className="text-[14px] text-tinta-3">O Garimpo serve para vender qualquer coisa para negócios locais. Isso muda o que conta como lead quente no mapa e o que a IA fala nas conversas.</p>
-            <fieldset className="grid gap-2 sm:grid-cols-2">
-              <legend className="mb-2 text-[13px] font-medium">Ramo</legend>
-              {TIPOS_OFERTA.map((x) => (
-                <label key={x.id} className="flex cursor-pointer items-start gap-2.5 rounded-[12px] border border-linha p-3 has-[:checked]:border-acao has-[:checked]:bg-rebaixo">
-                  <input type="radio" name="tipo" value={x.id} defaultChecked={x.id === oferta.tipo} className="mt-1 accent-[var(--acao)]" />
-                  <span className="min-w-0">
-                    <span className="block text-[14px] font-medium">{x.nome}</span>
-                    <span className="block text-[12px] text-tinta-3">Lead quente: {x.quente}.</span>
-                  </span>
-                </label>
-              ))}
+      <Grupo titulo="Sistema">
+        <Expansivel dentro titulo="O que você vende" resumo={oferta.descricao ? `${tipoOferta.nome}. ${oferta.descricao.slice(0, 90)}${oferta.descricao.length > 90 ? "…" : ""}` : tipoOferta.nome}>
+          <Form acao={salvarOQueVende} fecharAoSalvar className="flex flex-col gap-5">
+            <fieldset>
+              <legend className="text-[14px] font-medium">Ramo</legend>
+              <p className="text-[13px] text-tinta-3">Muda quem aparece com mais chance no mapa e o que a IA fala nas conversas.</p>
+              <div className="mt-2 grid sm:grid-cols-2 sm:gap-x-5">
+                {TIPOS_OFERTA.map((x) => (
+                  <label key={x.id} className="flex cursor-pointer items-start gap-2.5 py-2">
+                    <input type="radio" name="tipo" value={x.id} defaultChecked={x.id === oferta.tipo} className="caixinha mt-0.5" />
+                    <span className="min-w-0">
+                      <span className="block text-[14px]">{x.nome}</span>
+                      <span className="block text-[13px] text-tinta-3">Mais chance: {x.quente}.</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
             </fieldset>
-            <Campo rotulo="O que você vende, do seu jeito" dica="Vai para a IA: preço, prazo, o que está incluso. Ela não inventa nada além disso.">
-              <textarea name="descricao" rows={3} maxLength={1200} defaultValue={oferta.descricao} className="campo" placeholder={tipoOferta.exemplo} />
+            <Campo rotulo="O que você vende, do seu jeito" dica="Preço, prazo e o que está incluso. A IA lê isto e não inventa nada além.">
+              <textarea name="descricao" rows={4} maxLength={1200} defaultValue={oferta.descricao} className="campo" placeholder={tipoOferta.exemplo} />
             </Campo>
-            <Campo rotulo="Para quem" dica="Que tipo de negócio você quer achar.">
+            <Campo rotulo="Para quem (opcional)">
               <input name="publico" maxLength={400} defaultValue={oferta.publico} className="campo" placeholder="Ex.: clínicas, academias e restaurantes da minha cidade" />
             </Campo>
-            <div>
-              <Enviar>Salvar</Enviar>
-            </div>
+            <Enviar className="btn btn-acao self-start">Salvar</Enviar>
           </Form>
         </Expansivel>
-        <Expansivel icone="brilho" titulo="Nome e endereço" resumo={`${geral.nomeSistema} · ${geral.appUrl || "endereço descoberto sozinho"}`}>
+        <Expansivel dentro titulo="Nome e endereço" resumo={`${geral.nomeSistema}, ${geral.appUrl || "endereço descoberto sozinho"}`}>
           <Form acao={salvarSistema} fecharAoSalvar className="flex flex-col gap-4">
-            <Campo rotulo="Nome do sistema" dica="Aparece no menu, na tela de entrada e nos e-mails.">
-              <input name="nomeSistema" defaultValue={geral.nomeSistema} className="campo" />
+            <Campo rotulo="Nome do sistema" dica="Aparece no menu, na tela de entrar e nos e-mails.">
+              <input name="nomeSistema" defaultValue={geral.nomeSistema} className="campo" maxLength={40} />
             </Campo>
-            <Campo rotulo="Endereço público" dica="Onde o sistema está no ar. Vai nos links de prévia, pagamento e webhooks.">
-              <input name="appUrl" defaultValue={geral.appUrl} className="campo num text-[14px]" placeholder="https://garimpo.seudominio.com" />
+            <Campo rotulo="Endereço público" dica="Vai nos links de prévia e de pagamento. Vazio, o Garimpo descobre sozinho.">
+              <input name="appUrl" type="url" inputMode="url" defaultValue={geral.appUrl} className="campo" placeholder="https://garimpo.seudominio.com" autoCapitalize="none" spellCheck={false} />
             </Campo>
-            <Campo rotulo="Prévia fica no ar por (dias)">
-              <input name="validade" type="number" min={1} max={365} defaultValue={geral.validadePreviaDias} className="campo num w-32" />
+            <Campo rotulo="Quantos dias a prévia fica no ar">
+              <input name="validade" type="number" inputMode="numeric" min={1} max={365} defaultValue={geral.validadePreviaDias} className="campo num max-w-[120px]" />
             </Campo>
-            <div>
-              <Enviar>Salvar</Enviar>
-            </div>
+            <Enviar className="btn btn-acao self-start">Salvar</Enviar>
           </Form>
         </Expansivel>
-        <div className="caixa flex items-center gap-3.5 px-5 py-4">
-          <span className="icone-chip icone-chip-sm">
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-              <ellipse cx="12" cy="5" rx="8" ry="3" />
-              <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
-            </svg>
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="display text-[16px]">Banco de dados</p>
-            <p className="text-[13px] text-tinta-3">{ehSqlite() ? "SQLite local, na pasta dados/." : "Postgres."} Para trocar, mude a DATABASE_URL no .env e rode npm run db.</p>
-          </div>
-        </div>
-      </div>
+        <Linha
+          titulo="Banco de dados"
+          texto={
+            <>
+              {ehSqlite() ? "SQLite, na pasta " : "Postgres. "}
+              {ehSqlite() && <code className="cod">dados</code>}
+              {ehSqlite() && ". "}
+              Para trocar, mude <code className="cod">DATABASE_URL</code> no arquivo <code className="cod">.env</code> e rode <code className="cod">npm run db</code>.
+            </>
+          }
+        />
+      </Grupo>
 
-      <div className="mb-3 mt-10 flex items-center justify-between">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-tinta-3">Quem entra no painel</h2>
-        <Gaveta rotulo="Adicionar pessoa" botao="btn btn-linha btn-sm" icone="mais" titulo="Adicionar pessoa" descricao="Ela entra com este e-mail e senha e vê tudo.">
-          <Form acao={novoUsuario} fecharAoSalvar className="flex flex-col gap-4">
-            <Campo rotulo="Nome">
-              <input name="nome" className="campo" />
-            </Campo>
-            <Campo rotulo="E-mail">
-              <input name="email" type="email" className="campo" />
-            </Campo>
-            <Campo rotulo="Senha inicial">
-              <input name="senha" type="password" className="campo" autoComplete="new-password" />
-            </Campo>
-            <Enviar className="btn btn-acao btn-lg">Adicionar</Enviar>
-          </Form>
-        </Gaveta>
-      </div>
-      <ul className="caixa divide-y divide-linha">
+      <Grupo
+        titulo="Quem entra no painel"
+        acao={
+          <Gaveta rotulo="Adicionar pessoa" botao="btn btn-linha btn-sm" titulo="Adicionar pessoa" descricao="Entra com este e-mail e senha e vê tudo.">
+            <Form acao={novoUsuario} fecharAoSalvar className="flex flex-col gap-4">
+              <Campo rotulo="Nome">
+                <input name="nome" className="campo" maxLength={80} autoComplete="off" required />
+              </Campo>
+              <Campo rotulo="E-mail">
+                <input name="email" type="email" className="campo" autoComplete="off" required />
+              </Campo>
+              <Campo rotulo="Senha inicial" dica="8 caracteres ou mais. A pessoa pode trocar depois, nesta mesma tela.">
+                <input name="senha" type="password" className="campo" autoComplete="new-password" minLength={8} required />
+              </Campo>
+              <Enviar className="btn btn-acao btn-lg">Adicionar pessoa</Enviar>
+            </Form>
+          </Gaveta>
+        }
+      >
         {usuarios.map((u) => (
-          <li key={u.id} className="flex items-center gap-3.5 px-5 py-3.5">
-            <Avatar nome={u.nome} tamanho={36} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{u.nome}</span>
-              <span className="block truncate text-[13px] text-tinta-3">{u.email}</span>
-            </span>
-            {u.id === eu.id ? (
-              <span className="selo">você</span>
-            ) : (
+          <Linha key={u.id} titulo={u.nome} selo={u.id === eu.id ? <span className="selo">Você</span> : null} texto={u.email}>
+            {u.id !== eu.id && (
               <form action={removerUsuario.bind(null, u.id)}>
-                <Confirmar titulo="Remover esta pessoa?" aviso="Ela perde o acesso ao Garimpo." sim="Remover pessoa">Remover</Confirmar>
+                <Confirmar titulo={`Remover ${u.nome} do painel?`} aviso="A pessoa sai na hora e perde o acesso. O que ela fez continua aqui." sim="Remover" className="btn btn-perigo btn-sm">
+                  Remover
+                </Confirmar>
               </form>
             )}
-          </li>
+          </Linha>
         ))}
-      </ul>
+      </Grupo>
 
-      <h2 className="mb-3 mt-10 text-[13px] font-semibold uppercase tracking-[0.08em] text-tinta-3">Fora do menu</h2>
-      <ul className="caixa divide-y divide-linha">
+      <Grupo titulo="Outras telas">
         {FORA_DO_MENU.map((x) => (
-          <li key={x.href}>
-            <Link href={x.href} className="flex items-center gap-3.5 px-5 py-3.5 hover:bg-rebaixo">
-              <span className="icone-chip icone-chip-sm">
-                <Icone nome={x.icone} className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{x.nome}</span>
-                <span className="block text-[13px] text-tinta-3">{x.texto}</span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-tinta-3" aria-hidden />
-            </Link>
-          </li>
+          <Link key={x.href} href={x.href} className="linha-clicavel flex min-h-[60px] items-center gap-4 px-4 py-3 focus-visible:outline-offset-[-2px] sm:px-5">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-medium">{x.nome}</span>
+              <span className="block text-[13px] text-tinta-3">{x.texto}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-tinta-3" aria-hidden />
+          </Link>
         ))}
-      </ul>
+      </Grupo>
     </div>
+  );
+}
+
+function Grupo({ titulo, acao, children }: { titulo: string; acao?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="mb-8">
+      <div className="mb-2.5 flex min-h-8 items-center justify-between gap-3">
+        <h2 className="text-[15px]">{titulo}</h2>
+        {acao}
+      </div>
+      <div className="caixa lista">{children}</div>
+    </section>
   );
 }

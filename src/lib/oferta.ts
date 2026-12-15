@@ -16,13 +16,13 @@ export type Oferta = {
 export const OFERTA_PADRAO: Oferta = { tipo: "site", descricao: "", publico: "" };
 
 export const TIPOS_OFERTA: { id: TipoOferta; nome: string; exemplo: string; quente: string }[] = [
-  { id: "site", nome: "Site e landing page", exemplo: "Site de 1 página com WhatsApp, entregue em 3 dias", quente: "não ter site (ou só Instagram) pesa mais" },
-  { id: "marketing", nome: "Marketing digital e tráfego", exemplo: "Gestão de anúncios no Google e Instagram", quente: "bem avaliado e com muitas avaliações pesa mais" },
-  { id: "social", nome: "Social media e conteúdo", exemplo: "Posts e vídeos curtos todo mês", quente: "ativo nas redes (ou só Instagram) e bem avaliado pesa mais" },
-  { id: "sistema", nome: "Sistema, app ou automação", exemplo: "Agenda online, cardápio digital, atendimento automático", quente: "movimento (muitas avaliações) pesa mais" },
-  { id: "produto", nome: "Produto (revenda, insumo, equipamento)", exemplo: "Embalagens, insumos, máquinas de cartão", quente: "movimento e contato direto pesam mais" },
-  { id: "servico", nome: "Serviço (contabilidade, consultoria, manutenção…)", exemplo: "Contabilidade para pequenos negócios", quente: "contato direto e movimento pesam mais" },
-  { id: "outro", nome: "Outra coisa", exemplo: "Descreva abaixo", quente: "contato direto e boas avaliações pesam mais" },
+  { id: "site", nome: "Site e landing page", exemplo: "Site de 1 página com WhatsApp, entregue em 3 dias", quente: "quem não tem site ou só tem Instagram" },
+  { id: "marketing", nome: "Marketing digital e tráfego", exemplo: "Gestão de anúncios no Google e Instagram", quente: "quem tem muitas avaliações boas" },
+  { id: "social", nome: "Social media e conteúdo", exemplo: "Posts e vídeos curtos todo mês", quente: "quem já usa as redes e é bem avaliado" },
+  { id: "sistema", nome: "Sistema, app ou automação", exemplo: "Agenda online, cardápio digital, atendimento automático", quente: "quem tem movimento, com muitas avaliações" },
+  { id: "produto", nome: "Produto", exemplo: "Embalagens, insumos, máquinas de cartão", quente: "quem tem movimento e contato direto" },
+  { id: "servico", nome: "Serviço", exemplo: "Contabilidade para pequenos negócios", quente: "quem tem contato direto e movimento" },
+  { id: "outro", nome: "Outra coisa", exemplo: "Conte o que é, quanto custa e em quanto tempo entrega", quente: "quem tem contato direto e boas avaliações" },
 ];
 
 /** Quanto o site entra na chance: só quem vende site/presença liga para "não ter site". */

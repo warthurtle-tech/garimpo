@@ -80,7 +80,7 @@ export default async function Skills() {
                   <span className="icone-chip h-11 w-11 rounded-[14px]">
                     <Icone nome={iconeDaSkill(s.slug, s.descricao)} className="h-5 w-5" />
                   </span>
-                  <Interruptor ligado={s.ativa} acao={alternarSkill.bind(null, s.id, !s.ativa)} rotulo={`Ligar ${nome}`} />
+                  <Interruptor ligado={s.ativa} acao={alternarSkill.bind(null, s.id)} rotulo={`Ligar ${nome}`} />
                 </div>
                 <Link href={`/skills/${s.slug}`} className="mt-5 block after:absolute after:inset-0 after:content-['']">
                   {numero && <span className="num text-[12px] text-tinta-3">{numero}</span>}

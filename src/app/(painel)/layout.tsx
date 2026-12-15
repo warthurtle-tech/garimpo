@@ -57,7 +57,7 @@ export default async function LayoutPainel({ children }: { children: React.React
         { href: "/conexoes", nome: "Conexões", icone: "conexoes", aviso: resumo.whatsapp?.ativo ? undefined : "WhatsApp desligado" },
         { href: "/conta", nome: "Conta", icone: "conta" },
         { href: "/chaves", nome: "API e chaves", icone: "chaves" },
-        { href: "/skills", nome: "Skills dos agentes", icone: "skills" },
+        { href: "/skills", nome: "Skills", icone: "skills" },
         { href: "/obrigado", nome: "Obrigado e novidades", icone: "estrela" },
         { href: "/pedagio", nome: "Pedágio", icone: "pedagio" },
       ],

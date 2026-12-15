@@ -98,11 +98,13 @@ export async function novoItemLista(_: Resultado, f: FormData): Promise<Resultad
     try {
       new RegExp(r.data.termo, "iu");
     } catch {
-      return { ok: false, mensagem: "Expressão regular inválida." };
+      return { ok: false, mensagem: "Expressão regular inválida. Confira parênteses e colchetes." };
     }
   }
+  // Palavra e frase são conferidas do mesmo jeito: o tipo sai do próprio texto.
+  const tipo = r.data.tipo === "PALAVRA" || r.data.tipo === "FRASE" ? (/\s/.test(r.data.termo) ? "FRASE" : "PALAVRA") : r.data.tipo;
   try {
-    await db.itemListaNegra.create({ data: { termo: r.data.termo, tipo: r.data.tipo, substituicao: r.data.substituicao || null, motivo: r.data.motivo || null } });
+    await db.itemListaNegra.create({ data: { termo: r.data.termo, tipo, substituicao: (tipo !== "REGRA" && r.data.substituicao) || null, motivo: r.data.motivo || null } });
   } catch {
     return { ok: false, mensagem: "Esse termo já está na lista." };
   }
@@ -200,14 +202,16 @@ export async function revogarChave(id: string) {
 
 // ------------------------------------------------------------ conta
 
+const nomePessoa = z.string().trim().min(2, "Escreva o nome.").max(80, "Nome com até 80 letras.");
+
 export async function salvarConta(_: Resultado, f: FormData): Promise<Resultado> {
   const u = await exigirUsuario();
-  const r = z.object({ nome: z.string().trim().min(2).max(80), email: z.string().trim().toLowerCase().email("E-mail inválido.") }).safeParse(Object.fromEntries(f));
+  const r = z.object({ nome: nomePessoa, email: z.string().trim().toLowerCase().email("E-mail inválido.") }).safeParse(Object.fromEntries(f));
   if (!r.success) return { ok: false, mensagem: r.error.issues[0].message };
   try {
     await db.usuario.update({ where: { id: u.id }, data: r.data });
   } catch {
-    return { ok: false, mensagem: "Esse e-mail já é de outro usuário." };
+    return { ok: false, mensagem: "Esse e-mail já é de outra pessoa do painel." };
   }
   revalidatePath("/", "layout");
   return { ok: true, mensagem: "Conta salva." };
@@ -222,7 +226,7 @@ export async function trocarSenha(_: Resultado, f: FormData): Promise<Resultado>
   if (!(await conferirSenha(atual, reg.senhaHash))) return { ok: false, mensagem: "A senha atual não confere." };
   const novo = await db.usuario.update({ where: { id: u.id }, data: { senhaHash: await hashSenha(nova), versaoSessao: { increment: 1 } } });
   await abrirSessao(novo.id, novo.versaoSessao);
-  return { ok: true, mensagem: "Senha trocada. As outras sessões saíram." };
+  return { ok: true, mensagem: "Senha trocada. Os outros aparelhos saíram da conta." };
 }
 
 export async function salvarSistema(_: Resultado, f: FormData): Promise<Resultado> {
@@ -245,7 +249,7 @@ export async function salvarOQueVende(_: Resultado, f: FormData): Promise<Result
 
 export async function novoUsuario(_: Resultado, f: FormData): Promise<Resultado> {
   await exigirUsuario();
-  const r = z.object({ nome: z.string().trim().min(2).max(80), email: z.string().trim().toLowerCase().email("E-mail inválido."), senha: z.string().min(8, "Senha com 8 caracteres ou mais.") }).safeParse(Object.fromEntries(f));
+  const r = z.object({ nome: nomePessoa, email: z.string().trim().toLowerCase().email("E-mail inválido."), senha: z.string().min(8, "A senha precisa de 8 caracteres ou mais.") }).safeParse(Object.fromEntries(f));
   if (!r.success) return { ok: false, mensagem: r.error.issues[0].message };
   try {
     await db.usuario.create({ data: { nome: r.data.nome, email: r.data.email, senhaHash: await hashSenha(r.data.senha) } });
@@ -253,7 +257,7 @@ export async function novoUsuario(_: Resultado, f: FormData): Promise<Resultado>
     return { ok: false, mensagem: "Esse e-mail já tem conta." };
   }
   revalidatePath("/conta");
-  return { ok: true, mensagem: "Usuário criado." };
+  return { ok: true, mensagem: "Pessoa adicionada." };
 }
 
 export async function removerUsuario(id: string) {

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { Resultado } from "@/components/cliente";
 import { lerPrecos, PRECOS_PADRAO, salvarPrecos, type Precos } from "@/lib/custos";
 import { exigirUsuario } from "@/lib/sessao";
+import { lerNumeros } from "@/lib/telefone";
 import { salvarTrava, type IdTrava, type Travas } from "@/lib/travas";
 
 const IDS: IdTrava[] = ["pausa", "modoTeste", "limiteDia", "espacamento", "horario", "iaPorConversa", "iaPorDia", "iaAtraso", "teto"];
@@ -22,10 +23,24 @@ export async function ajustarTrava(id: IdTrava, _: Resultado, f: FormData): Prom
   if (!IDS.includes(id)) return { ok: false, mensagem: "Trava desconhecida." };
   const n = (k: string) => Number(String(f.get(k) ?? "").replace(",", "."));
   const dados: Record<string, unknown> = {};
-  if (id === "modoTeste") dados.numeros = String(f.get("numeros") ?? "").split(/[\s,;]+/).filter(Boolean);
+  if (id === "modoTeste") {
+    const { numeros, ruim } = lerNumeros(String(f.get("numeros") ?? ""));
+    if (ruim) return { ok: false, mensagem: `Não entendi o número "${ruim}". Use DDD e número, um por linha.` };
+    dados.numeros = numeros;
+  }
   if (id === "limiteDia" || id === "iaPorConversa" || id === "iaPorDia") dados.valor = n("valor");
-  if (id === "espacamento" || id === "iaAtraso") Object.assign(dados, { minSeg: n("minSeg"), maxSeg: n("maxSeg") });
-  if (id === "horario") Object.assign(dados, { inicio: String(f.get("inicio")), fim: String(f.get("fim")), dias: f.getAll("dias").map(Number) });
+  if (id === "espacamento" || id === "iaAtraso") {
+    // O intervalo entre primeiras mensagens vem da tela em minutos.
+    const [min, max] = f.has("minMin") ? [n("minMin") * 60, n("maxMin") * 60] : [n("minSeg"), n("maxSeg")];
+    if (max < min) return { ok: false, mensagem: "O máximo não pode ser menor que o mínimo." };
+    Object.assign(dados, { minSeg: min, maxSeg: max });
+  }
+  if (id === "horario") {
+    const [inicio, fim, dias] = [String(f.get("inicio")), String(f.get("fim")), f.getAll("dias").map(Number)];
+    if (!dias.length) return { ok: false, mensagem: "Escolha pelo menos um dia." };
+    if (inicio === fim) return { ok: false, mensagem: "O começo e o fim não podem ser iguais." };
+    Object.assign(dados, { inicio, fim, dias });
+  }
   if (id === "teto") dados.reaisDia = n("reaisDia");
   await salvarTrava(id, dados as Partial<Travas[typeof id]>);
   revalidatePath("/", "layout");

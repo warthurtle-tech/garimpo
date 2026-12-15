@@ -35,11 +35,12 @@ async function http<T>(url: string, init: RequestInit & { timeoutMs?: number } =
   let r: Response;
   try {
     r = await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeoutMs ?? 20_000), cache: "no-store" });
-  } catch (e) {
-    throw new WhatsappIndisponivel(`Sem resposta de ${new URL(url).host}: ${e instanceof Error ? e.message : e}`);
+  } catch {
+    throw new WhatsappIndisponivel(`O programa do WhatsApp não respondeu em ${new URL(url).host}. Confira se ele está ligado e se o endereço está certo.`);
   }
   const texto = await r.text();
   if (r.status === 409) throw new WhatsappIndisponivel("WhatsApp desconectado");
+  if (r.status === 401 || r.status === 403) throw new Error(`O WhatsApp recusou a chave (${r.status}). Confira em Conexões, WhatsApp.`);
   if (!r.ok) throw new Error(`${new URL(url).host} respondeu ${r.status}: ${texto.slice(0, 240)}`);
   return (texto ? JSON.parse(texto) : {}) as T;
 }

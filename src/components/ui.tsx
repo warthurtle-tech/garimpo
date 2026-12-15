@@ -39,6 +39,22 @@ export function Caixa({ titulo, sub, acoes, children, className = "", corpo = "p
   );
 }
 
+/** Linha de um grupo de ajustes (`caixa lista`): o que é, como está agora e o controle à direita. */
+export function Linha({ titulo, selo, texto, children }: { titulo: ReactNode; selo?: ReactNode; texto?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-[60px] items-center gap-4 px-4 py-3 sm:px-5">
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-medium [overflow-wrap:anywhere]">
+          {titulo}
+          {selo}
+        </p>
+        {texto && <p className="text-[13px] text-tinta-3 [overflow-wrap:anywhere]">{texto}</p>}
+      </div>
+      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
 /** Lista ainda sem nada: por que está assim e o próximo passo. Com `dentro`, sem borda (já está num cartão). */
 export function Vazio({ titulo, texto, acao, dentro = false }: { titulo: string; texto?: ReactNode; acao?: ReactNode; dentro?: boolean }) {
   return (

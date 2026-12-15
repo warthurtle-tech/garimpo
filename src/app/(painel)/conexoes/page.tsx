@@ -1,8 +1,8 @@
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { Atualizar } from "@/components/cliente";
-import { Icone, type NomeIcone } from "@/components/icones";
 import { ClonarVoz } from "@/components/clonar-voz";
 import { Integracao } from "@/components/integracao";
 import { QuemMonta } from "@/components/montador";
@@ -11,30 +11,123 @@ import { GRUPOS, type GrupoId } from "@/lib/catalogo";
 import { enderecoPublico, resumoIntegracoes } from "@/lib/config";
 import { db } from "@/lib/db";
 import { configSites, lerMontador, soltarParados } from "@/lib/sites/montador";
+import { numeroLegivel } from "@/lib/telefone";
 import { vozGratisNoAr } from "@/lib/voz";
 import { enderecosWebhook } from "@/lib/webhooks";
+import { situacaoWhatsapp } from "@/lib/whatsapp";
 
 export const metadata = { title: "Conexões" };
 
-const ICONE: Record<GrupoId, NomeIcone> = { checkout: "cartao", whatsapp: "mensagem", rastro: "rastro", email: "email", ia: "brilho", transcricao: "conversas", voz: "robo", publicacao: "link", instagram: "previas" };
+/** Primeiro o que o bot precisa para trabalhar; no fim, o que quase ninguém troca. */
+const ORDEM: GrupoId[] = ["whatsapp", "ia", "checkout", "rastro", "publicacao", "instagram", "transcricao", "voz", "email"];
+const LISTA = ORDEM.map((id) => GRUPOS.find((x) => x.id === id)!);
 
-/** Só no grupo IA: quem monta os sites dos leads. */
-async function SitesPelaIa() {
-  await soltarParados();
-  const [cfg, montador, naFila, endereco] = await Promise.all([configSites(), lerMontador(), db.briefing.count({ where: { siteStatus: "na_fila", siteIa: { not: "api" } } }), enderecoPublico()]);
+export default async function Conexoes({ searchParams }: { searchParams: Promise<{ g?: string; p?: string }> }) {
+  const { g, p } = await searchParams;
+  const aberto = LISTA.find((x) => x.id === g);
+  // No monitor a lista fica ao lado e sempre há um grupo aberto; no celular, sem escolha, só a lista.
+  const atual = aberto ?? LISTA[0];
+  const [resumo, webhooks] = await Promise.all([resumoIntegracoes(), enderecosWebhook()]);
+  // Sem serviço de transcrição, o Gemini da IA transcreve (lib/voz).
+  const geminiTranscreve = !resumo.transcricao?.ativo && resumo.ia?.ativo === "google";
+  const nomeEmUso = (id: GrupoId) => {
+    if (id === "transcricao" && geminiTranscreve) return "Gemini, o mesmo da IA";
+    const grupo = LISTA.find((x) => x.id === id)!;
+    const ligados = id === "rastro" ? grupo.provedores.filter((x) => resumo.rastro?.provedores[x.id]) : grupo.provedores.filter((x) => x.id === resumo[id]?.ativo);
+    return ligados.map((x) => x.nome).join(", ") || null;
+  };
+
   return (
     <>
-      {cfg.por === "assinaturas" && <Atualizar segundos={10} />}
-      <QuemMonta cfg={cfg} montador={montador} naFila={naFila} endereco={endereco} />
-      <h2 className="mb-1 mt-10 text-[20px]">IA com chave</h2>
-      <p className="mb-4 max-w-[70ch] text-[14px] text-tinta-3">Conversa com os leads no WhatsApp: precisa responder a qualquer hora, então não passa pelas assinaturas.</p>
+      <div className={aberto ? "max-lg:sr-only" : ""}>
+        <Cabecalho titulo="Conexões" sub="As chaves ficam cifradas no seu banco. A tela só mostra o final delas." />
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,720px)]">
+        <nav className={`caixa lista lg:sticky lg:top-5 ${aberto ? "max-lg:hidden" : ""}`} aria-label="O que conectar">
+          {LISTA.map((x) => {
+            const nome = nomeEmUso(x.id);
+            return (
+              <Link
+                key={x.id}
+                href={`/conexoes?g=${x.id}`}
+                aria-current={x.id === aberto?.id ? "page" : undefined}
+                className={`linha-clicavel block px-4 py-2.5 focus-visible:outline-offset-[-2px] ${x.id === atual.id ? "lg:bg-realce" : ""}`}
+              >
+                <span className="block text-[14px] font-medium">{x.nome}</span>
+                <span className="flex items-center gap-1.5 text-[13px] text-tinta-3">
+                  {x.id === "voz" && resumo.voz?.ativo === "local" ? (
+                    <Suspense fallback="Conferindo…">
+                      <EstadoVozGratis nome={nome!} />
+                    </Suspense>
+                  ) : (
+                    <Estado ok={!!nome} texto={nome ?? "Não ligado"} />
+                  )}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <section className={aberto ? "" : "max-lg:hidden"} aria-labelledby="grupo">
+          <Link href="/conexoes" className="-ml-1 mb-1 inline-flex h-9 items-center gap-1 text-[14px] text-tinta-3 hover:text-tinta lg:hidden">
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Conexões
+          </Link>
+          <h2 id="grupo" className="text-[20px] leading-8">
+            {atual.nome}
+          </h2>
+          {atual.id === "ia" ? (
+            <>
+              <Titulo texto="Conversas no WhatsApp" sub="Precisa de uma IA com chave, que responde a qualquer hora." />
+              <Integracao grupoId="ia" resumo={resumo.ia} escolhido={p} webhooks={webhooks} />
+              <Suspense fallback={<p className="mt-8 text-[14px] text-tinta-3">Conferindo o montador de sites…</p>}>
+                <SitesPelaIa />
+              </Suspense>
+            </>
+          ) : (
+            <>
+              <p className="mb-4 text-[14px] text-tinta-3">{atual.pergunta}</p>
+              {atual.id === "whatsapp" && resumo.whatsapp?.ativo && (
+                <Suspense fallback={<Nota>Conferindo o WhatsApp…</Nota>}>
+                  <NotaWhatsapp />
+                </Suspense>
+              )}
+              {atual.id === "transcricao" && geminiTranscreve && <Nota>O Gemini que você já usa na IA transcreve os áudios. Ligue um destes só se quiser trocar.</Nota>}
+              {atual.id === "voz" && resumo.voz?.ativo === "local" && (
+                <Suspense fallback={null}>
+                  <NotaVozGratis />
+                </Suspense>
+              )}
+              <Integracao grupoId={atual.id} resumo={resumo[atual.id]} escolhido={p} webhooks={webhooks} />
+              {atual.id === "voz" && resumo.voz?.provedores.elevenlabs?.chave?.preenchido && (
+                <div className="mt-4">
+                  <ClonarVoz />
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </div>
     </>
   );
 }
 
+const Titulo = ({ texto, sub }: { texto: string; sub: string }) => (
+  <div className="mb-2.5 mt-3">
+    <h3 className="text-[15px]">{texto}</h3>
+    <p className="text-[13px] text-tinta-3">{sub}</p>
+  </div>
+);
+
+const Nota = ({ children, cor }: { children: ReactNode; cor?: string }) => (
+  <div className="caixa mb-4 flex items-center gap-3 px-4 py-3 text-[14px] text-tinta-2 sm:px-5">
+    {cor && <span className={`ponto ${cor}`} aria-hidden />}
+    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 [overflow-wrap:anywhere]">{children}</div>
+  </div>
+);
+
 const Estado = ({ ok, texto }: { ok: boolean; texto: string }) => (
   <>
-    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ok ? "bg-ok" : "bg-alerta"}`} />
+    <span className={`ponto ${ok ? "bg-ok" : ""}`} aria-hidden />
     <span className="truncate">{texto}</span>
   </>
 );
@@ -42,71 +135,39 @@ const Estado = ({ ok, texto }: { ok: boolean; texto: string }) => (
 /** Pergunta ao serviço se ele está rodando. Em Suspense: serviço parado demora a responder e não pode segurar a tela. */
 async function EstadoVozGratis({ nome }: { nome: string }) {
   const ok = await vozGratisNoAr();
-  return <Estado ok={ok} texto={ok ? nome : "serviço parado"} />;
+  return <Estado ok={ok} texto={ok ? nome : "Voz grátis, parada"} />;
 }
-
-const Nota = ({ children }: { children: ReactNode }) => <p className="mb-6 max-w-[80ch] rounded-[14px] border border-linha bg-rebaixo/60 px-5 py-4 text-[14px] text-tinta-2">{children}</p>;
 
 async function NotaVozGratis() {
   if (await vozGratisNoAr()) return null;
-  return <Nota>O serviço da voz grátis está parado. O bot conversa só por texto, então ele não faz falta: só serve para você mandar áudio com voz de computador.</Nota>;
+  return <Nota cor="bg-alerta">O programa da voz grátis está parado. Só faz falta para mandar áudio com voz de computador: o bot conversa por texto.</Nota>;
 }
 
-export default async function Conexoes({ searchParams }: { searchParams: Promise<{ g?: string; p?: string }> }) {
-  const { g, p } = await searchParams;
-  const grupoId = (GRUPOS.some((x) => x.id === g) ? g : "checkout") as GrupoId;
-  const [resumo, webhooks] = await Promise.all([resumoIntegracoes(), enderecosWebhook()]);
-  // Sem serviço de transcrição, o Gemini da IA transcreve (lib/voz).
-  const geminiTranscreve = !resumo.transcricao?.ativo && resumo.ia?.ativo === "google";
+/** A chave salva não quer dizer que o número está conectado: aqui vale o que o WhatsApp responde agora. */
+async function NotaWhatsapp() {
+  const s = await situacaoWhatsapp();
+  if (s.estado === "conectado") return <Nota cor="bg-ok">{s.numero ? `Conectado: ${numeroLegivel(s.numero)}.` : "Conectado."}</Nota>;
+  if (s.estado === "fora_do_ar") return <Nota cor="bg-erro">{s.detalhe ?? "O programa do WhatsApp não respondeu."}</Nota>;
+  return (
+    <Nota cor={s.estado === "reconectando" ? "bg-alerta" : "bg-erro"}>
+      {s.estado === "reconectando" ? "Reconectando. Costuma levar menos de um minuto." : "Desconectado. Leia o QR code com o celular, em Conversas."}
+      {s.estado !== "reconectando" && (
+        <Link href="/conversas" className="btn btn-linha btn-sm">
+          Abrir Conversas
+        </Link>
+      )}
+    </Nota>
+  );
+}
+
+/** Quem monta os sites dos leads: as assinaturas do dono ou a IA com chave. */
+async function SitesPelaIa() {
+  await soltarParados();
+  const [cfg, montador, naFila, endereco] = await Promise.all([configSites(), lerMontador(), db.briefing.count({ where: { siteStatus: "na_fila", siteIa: { not: "api" } } }), enderecoPublico()]);
   return (
     <>
-      <Cabecalho titulo="Conexões" sub="Pagamento, WhatsApp, busca, e-mail, IA, transcrição de áudio e voz: cada um conecta o que quiser. As chaves ficam cifradas no seu banco; a tela só mostra o final delas." />
-      <nav className="escalonado mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Grupos">
-        {GRUPOS.map((x) => {
-          const sel = x.id === grupoId;
-          const emUso = resumo[x.id]?.ativo;
-          const nomeEmUso = x.id === "transcricao" && geminiTranscreve ? "Gemini (da IA)" : x.provedores.find((pp) => pp.id === emUso)?.nome;
-          const estado = <Estado ok={!!nomeEmUso} texto={nomeEmUso ?? "não ligado"} />;
-          return (
-            <Link
-              key={x.id}
-              href={`/conexoes?g=${x.id}`}
-              aria-current={sel ? "page" : undefined}
-              title={`${x.nome}: ${nomeEmUso ?? "não ligado"}`}
-              className={`caixa caixa-viva hachura flex min-w-0 flex-col gap-3 p-4 ${sel ? "border-tinta bg-tinta text-fundo hover:border-tinta" : ""}`}
-            >
-              <span className={`icone-chip h-9 w-9 ${sel ? "bg-white/10 text-fundo" : ""}`}>
-                <Icone nome={ICONE[x.id]} className="h-[18px] w-[18px]" />
-              </span>
-              <span className="min-w-0">
-                <span className="display block truncate text-[16px]">{x.nome}</span>
-                <span className={`mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] ${sel ? "text-fundo/70" : "text-tinta-3"}`}>
-                  {x.id === "voz" && emUso === "local" ? (
-                    <Suspense fallback={<span className="truncate">conferindo…</span>}>
-                      <EstadoVozGratis nome={nomeEmUso!} />
-                    </Suspense>
-                  ) : (
-                    estado
-                  )}
-                </span>
-              </span>
-            </Link>
-          );
-        })}
-      </nav>
-      {grupoId === "ia" && <SitesPelaIa />}
-      {grupoId === "transcricao" && geminiTranscreve && <Nota>Os áudios que chegam já são transcritos pelo Gemini de Conexões → IA. Ligue um destes só se quiser trocar.</Nota>}
-      {grupoId === "voz" && resumo.voz?.ativo === "local" && (
-        <Suspense fallback={null}>
-          <NotaVozGratis />
-        </Suspense>
-      )}
-      <Integracao grupoId={grupoId} resumo={resumo[grupoId]} escolhido={p} hrefDe={(id) => `/conexoes?g=${grupoId}&p=${id}`} webhooks={webhooks} />
-      {grupoId === "voz" && (p ?? resumo.voz?.ativo) === "elevenlabs" && (
-        <div className="mt-6">
-          <ClonarVoz temElevenlabs={!!resumo.voz?.provedores.elevenlabs?.chave?.preenchido} />
-        </div>
-      )}
+      {cfg.por === "assinaturas" && <Atualizar segundos={10} />}
+      <QuemMonta cfg={cfg} montador={montador} naFila={naFila} endereco={endereco} />
     </>
   );
 }

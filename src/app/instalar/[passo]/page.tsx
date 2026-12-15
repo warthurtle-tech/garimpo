@@ -68,7 +68,7 @@ export default async function Passo({ params, searchParams }: { params: Promise<
               Cole as chaves, salve e o sistema testa na hora. Dá para trocar tudo depois em Conexões.
             </p>
             <div className="mt-7">
-              <Integracao grupoId={passo as GrupoId} resumo={resumo[passo]} escolhido={p} hrefDe={(id) => `/instalar/${passo}?p=${id}`} proximo={proximo} webhooks={webhooks} aberto />
+              <Integracao grupoId={passo as GrupoId} resumo={resumo[passo]} escolhido={p} proximo={proximo} webhooks={webhooks} />
             </div>
             <div className="mt-6 flex justify-end">
               <Link href={proximo} className="btn btn-fantasma">

@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
-type Item = { id: string; termo: string; tipo: string; substituicao: string | null };
+import { Campo } from "@/components/ui";
+
+type Item = { id: string; termo: string; tipo: string; substituicao: string | null; motivo: string | null };
 
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /** Cola um texto e vê, na hora, o que a lista negra pega (mesma regra do servidor). */
 export function Testador({ itens }: { itens: Item[] }) {
-  const [texto, setTexto] = useState("Olá! Espero que esteja bem. Tenho uma solução inovadora para alavancar o seu negócio — imperdível.");
+  const [texto, setTexto] = useState("");
   const achados = useMemo(() => {
     const marcas: { ini: number; fim: number; item: Item }[] = [];
     const alvo = semAcento(texto);
@@ -29,12 +31,12 @@ export function Testador({ itens }: { itens: Item[] }) {
     return marcas.sort((a, b) => a.ini - b.ini).filter((m, k, l) => k === 0 || m.ini >= l[k - 1].fim);
   }, [texto, itens]);
 
-  const pedacos: React.ReactNode[] = [];
+  const pedacos: ReactNode[] = [];
   let cursor = 0;
   achados.forEach((m, k) => {
-    if (m.ini > cursor) pedacos.push(texto.slice(cursor, m.ini));
+    pedacos.push(texto.slice(cursor, m.ini));
     pedacos.push(
-      <mark key={k} className="rounded-[4px] bg-erro-suave px-0.5 text-erro underline decoration-erro/60 decoration-wavy underline-offset-4" title={m.item.substituicao ? `Troque por "${m.item.substituicao}"` : "Proibido"}>
+      <mark key={k} className="rounded-[4px] bg-erro-suave px-0.5 text-erro">
         {texto.slice(m.ini, m.fim)}
       </mark>,
     );
@@ -43,29 +45,30 @@ export function Testador({ itens }: { itens: Item[] }) {
   pedacos.push(texto.slice(cursor));
 
   return (
-    <div className="grid gap-0 overflow-hidden rounded-[16px] border border-linha bg-superficie shadow-[var(--sombra)] lg:grid-cols-2">
-      <label className="flex flex-col border-b border-linha p-5 lg:border-b-0 lg:border-r">
-        <span className="mb-2 text-[13px] font-semibold text-tinta-2">Cole a mensagem que um agente escreveu</span>
-        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} className="flex-1 resize-none bg-transparent text-[16px] leading-relaxed outline-none" spellCheck={false} />
-      </label>
-      <div className="flex flex-col bg-rebaixo/40 p-5">
-        <span className="mb-2 flex items-center justify-between text-[13px] font-semibold text-tinta-2">
-          Como o sistema enxerga
-          <span className={`selo ${achados.length ? "selo-erro" : "selo-ok"}`}>{achados.length ? `${achados.length} ${achados.length === 1 ? "bloqueio" : "bloqueios"}` : "pode enviar"}</span>
-        </span>
-        <p className="flex-1 whitespace-pre-wrap break-words text-[16px] leading-relaxed">{pedacos}</p>
-        {achados.some((a) => a.item.substituicao !== null) && (
-          <ul className="mt-4 flex flex-wrap gap-2 text-[13px]">
-            {achados
-              .filter((a) => a.item.substituicao !== null)
-              .map((a, k) => (
-                <li key={k} className="rounded-full border border-linha bg-superficie px-3 py-1">
-                  <s className="text-tinta-3">{texto.slice(a.ini, a.fim)}</s> → <b className="font-semibold">{a.item.substituicao}</b>
-                </li>
-              ))}
-          </ul>
-        )}
-      </div>
+    <div className="flex flex-col gap-5">
+      <Campo rotulo="Mensagem" dica="Só testa: nada é enviado.">
+        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} className="campo" placeholder="Escreva ou cole aqui" />
+      </Campo>
+      {texto.trim() && (
+        <section aria-live="polite">
+          <p className={`selo ${achados.length ? "selo-erro" : "selo-ok"}`}>{achados.length ? (achados.length === 1 ? "1 termo proibido" : `${achados.length} termos proibidos`) : "Pode sair"}</p>
+          {achados.length > 0 && (
+            <>
+              <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere]">{pedacos}</p>
+              <ul className="caixa lista mt-4">
+                {achados.map((a, k) => (
+                  <li key={k} className="px-4 py-2.5 [overflow-wrap:anywhere]">
+                    <p className="text-[14px]">{texto.slice(a.ini, a.fim)}</p>
+                    {(a.item.substituicao !== null || a.item.motivo) && (
+                      <p className="text-[13px] text-tinta-3">{[a.item.substituicao !== null && (a.item.substituicao ? `Troque por "${a.item.substituicao}".` : "Tire do texto."), a.item.motivo].filter(Boolean).join(" ")}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
     </div>
   );
 }

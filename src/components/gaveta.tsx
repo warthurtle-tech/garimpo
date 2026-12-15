@@ -96,25 +96,37 @@ export function Gaveta({
 }
 
 /**
- * Linha que abre no lugar: mostra o resumo e, no clique, o formulário.
+ * Linha que abre no lugar: mostra como está e, no clique, os campos.
+ * Sozinha é um cartão; com `dentro`, é uma linha de um grupo (`caixa lista`).
  */
 export function Expansivel({
   icone,
+  marca,
   titulo,
+  selo,
   resumo,
   children,
   aberto: abertoInicial = false,
   acao = "Editar",
   ancora,
+  dentro = false,
+  controle,
 }: {
   icone?: NomeIcone;
+  /** No lugar do ícone: o logo de um provedor, por exemplo. */
+  marca?: ReactNode;
   titulo: ReactNode;
+  /** Ao lado do título: "Em uso", por exemplo. */
+  selo?: ReactNode;
   resumo?: ReactNode;
   children: ReactNode;
   aberto?: boolean;
   acao?: string;
   /** Nome no endereço: um link para #ancora já chega com a linha aberta. */
   ancora?: string;
+  dentro?: boolean;
+  /** À direita, fora do botão que abre: um interruptor, por exemplo. */
+  controle?: ReactNode;
 }) {
   const [aberto, setAberto] = useState(abertoInicial);
   const id = useId();
@@ -131,27 +143,33 @@ export function Expansivel({
     return () => window.removeEventListener("hashchange", ver);
   }, [ancora]);
   return (
-    <section id={ancora} className="caixa scroll-mt-20">
-      <button
-        type="button"
-        onClick={() => setAberto((a) => !a)}
-        aria-expanded={aberto}
-        aria-controls={id}
-        className="linha-clicavel flex min-h-[60px] w-full items-center gap-3 rounded-[11px] px-4 py-3 text-left focus-visible:outline-offset-[-2px] sm:px-5"
-      >
-        {icone && <Icone nome={icone} className="h-[18px] w-[18px] shrink-0 text-tinta-3" />}
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-medium">{titulo}</span>
-          {resumo && <span className="block truncate text-[13px] text-tinta-3">{resumo}</span>}
-        </span>
-        <span className="flex shrink-0 items-center gap-1 text-[13px] text-tinta-3">
-          <span className="hidden sm:inline">{aberto ? "Fechar" : acao}</span>
-          <ChevronDown className={`h-4 w-4 transition-transform duration-200 ease-[var(--curva)] ${aberto ? "rotate-180" : ""}`} aria-hidden />
-        </span>
-      </button>
+    <section id={ancora} className={dentro ? "scroll-mt-20" : "caixa scroll-mt-20"}>
+      <div className={`flex items-center ${controle ? "linha-clicavel" : ""}`}>
+        <button
+          type="button"
+          onClick={() => setAberto((a) => !a)}
+          aria-expanded={aberto}
+          aria-controls={id}
+          className={`flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left focus-visible:outline-offset-[-2px] sm:pl-5 ${controle ? "pr-3" : "linha-clicavel pr-4 sm:pr-5"} ${dentro ? "" : "rounded-[11px]"}`}
+        >
+          {marca ?? (icone && <Icone nome={icone} className="h-[18px] w-[18px] shrink-0 text-tinta-3" />)}
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-medium">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{titulo}</span>
+              {selo}
+            </span>
+            {resumo && <span className={`text-[13px] text-tinta-3 [overflow-wrap:anywhere] ${dentro ? "block" : "line-clamp-2"}`}>{resumo}</span>}
+          </span>
+          <span className="flex shrink-0 items-center gap-1 text-[13px] text-tinta-3">
+            <span className="hidden sm:inline">{aberto ? "Fechar" : acao}</span>
+            <ChevronDown className={`h-4 w-4 transition-transform duration-200 ease-[var(--curva)] ${aberto ? "rotate-180" : ""}`} aria-hidden />
+          </span>
+        </button>
+        {controle && <div className="flex shrink-0 items-center pr-4 sm:pr-5">{controle}</div>}
+      </div>
       <div id={id} className="expande" data-aberto={aberto}>
         <div className="min-h-0 overflow-hidden" inert={!aberto}>
-          <div className="px-4 pb-5 pt-1 sm:px-5">
+          <div className="px-4 pb-5 pt-2 sm:px-5">
             <Fechavel.Provider value={() => setAberto(false)}>{children}</Fechavel.Provider>
           </div>
         </div>
