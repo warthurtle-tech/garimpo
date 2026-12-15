@@ -111,10 +111,11 @@ export async function resumoIntegracoes() {
     r[g.id] = { ativo: ativos.find((a) => a.chave === `ativo.${g.id}`)?.valor ?? null, provedores: {} };
     if (!g.multiplo && linhas.some((l) => l.chave === `integracao.${g.id}.${g.provedores[0].id}`)) r[g.id].ativo = g.provedores[0].id;
   }
-  for (const [g, p] of [["rastro", "rastro"], ["whatsapp", "baileys"], ["voz", "local"]] as [GrupoId, string][]) {
+  for (const [g, p] of [["rastro", "rastro"], ["whatsapp", "evolution"], ["whatsapp", "baileys"], ["voz", "local"]] as [GrupoId, string][]) {
     const amb = doAmbiente(g, p);
     if (!amb || linhas.some((l) => l.chave === `integracao.${g}.${p}`)) continue;
-    r[g].provedores[p] = { url: { id: "url", preenchido: true, mostra: String(amb.url) }, token: { id: "token", preenchido: true, mostra: `••••${String(amb.token).slice(-4)} (.env)` }, ...(amb.voz ? { voz: { id: "voz", preenchido: true, mostra: String(amb.voz) } } : {}) };
+    const campos = (provedor(g, p)?.campos ?? []).filter((c) => amb[c.id]);
+    r[g].provedores[p] = Object.fromEntries(campos.map((c) => [c.id, { id: c.id, preenchido: true, mostra: c.secreto ? `••••${String(amb[c.id]).slice(-4)} (.env)` : String(amb[c.id]) }]));
     if (!r[g].ativo) r[g].ativo = p;
   }
   for (const l of linhas) {
