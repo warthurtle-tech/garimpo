@@ -1,19 +1,63 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 
 import { moverCartao } from "@/acoes/operacao";
+import { gerarSitesEmLote, type RespostaSite } from "@/acoes/sites";
+import { Icone } from "@/components/icones";
 import { Avatar } from "@/components/ui";
+import type { StatusSite } from "@/lib/briefing";
 import { ETAPAS } from "@/lib/etapas";
 
-export type Cartao = { id: string; nome: string; cidade: string | null; etapa: string; ultimo: string | null; quando: string; valor: string | null; alerta: string | null };
+export type Cartao = { id: string; nome: string; cidade: string | null; etapa: string; ultimo: string | null; quando: string; valor: string | null; alerta: string | null; briefing: { revisado: boolean; site: StatusSite; erro: string | null } | null };
+
+const criando = (c: Cartao) => c.briefing?.site === "na_fila" || c.briefing?.site === "gerando";
+/** Dá para pedir o site: tem briefing e não está sendo criado agora. */
+const podeGerar = (c: Cartao) => !!c.briefing && !criando(c);
+
+function SeloBriefing({ c }: { c: Cartao }) {
+  if (!c.briefing) return null;
+  const { site, revisado, erro } = c.briefing;
+  const [classe, rotulo] = site === "na_fila" ? ["selo-info", "Site na fila"] : site === "gerando" ? ["selo-info", "Criando site…"] : site === "pronto" ? ["selo-ok", "Site pronto"] : site === "erro" ? ["selo-erro", "Site não saiu"] : revisado ? ["selo-ok", "Briefing pronto"] : ["", "Briefing a conferir"];
+  return (
+    <span className={`selo mt-1.5 ${classe}`} title={site === "erro" ? (erro ?? undefined) : undefined}>
+      {rotulo}
+    </span>
+  );
+}
 
 /** Esteira: arrasta o cartão entre colunas (no celular, troca pela lista de etapas). */
 export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
   const [, iniciar] = useTransition();
   const [lista, mover] = useOptimistic(cartoes, (atual, { id, etapa }: { id: string; etapa: string }) => atual.map((c) => (c.id === id ? { ...c, etapa } : c)));
   const [sobre, setSobre] = useState<string | null>(null);
+  // Seleção para gerar sites em lote
+  const router = useRouter();
+  const [selecionando, setSelecionando] = useState(false);
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [retorno, setRetorno] = useState<RespostaSite | null>(null);
+  const [pedindo, pedir] = useTransition();
+  const aptos = lista.filter(podeGerar);
+  const escolhidos = aptos.filter((c) => marcados.has(c.id));
+  const marcar = (id: string) =>
+    setMarcados((m) => {
+      const n = new Set(m);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+  const sair = () => {
+    setSelecionando(false);
+    setMarcados(new Set());
+  };
+  const gerar = () =>
+    pedir(async () => {
+      const r = await gerarSitesEmLote(escolhidos.map((c) => c.id)).catch((): RespostaSite => ({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." }));
+      setRetorno(r);
+      if (r.ok) sair();
+      router.refresh();
+    });
   const COR: Record<string, string> = { ENCONTRADO: "var(--tinta-3)", PREVIA_PRONTA: "var(--info)", CONTATADO: "var(--alerta)", RESPONDEU: "var(--acao)", BRIEFING: "var(--acao)", PREVIA_ENVIADA: "var(--info)", NEGOCIANDO: "var(--alerta)", FECHADO: "var(--ok)", PRODUCAO: "var(--ok)", ENTREGUE: "var(--ok)", DESCARTADO: "var(--erro)" };
 
   const soltar = (id: string, etapa: string) => {
@@ -25,6 +69,39 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
   };
 
   return (
+    <>
+    <div className="mb-4 flex min-h-[38px] flex-wrap items-center gap-2 text-[14px]">
+      {selecionando ? (
+        <>
+          <button type="button" className="btn btn-acao btn-sm" onClick={gerar} disabled={!escolhidos.length || pedindo}>
+            {pedindo ? "Enviando…" : escolhidos.length ? `Gerar ${escolhidos.length} ${escolhidos.length === 1 ? "site" : "sites"}` : "Gerar sites"}
+          </button>
+          <button type="button" className="btn btn-linha btn-sm" onClick={() => setMarcados(new Set(escolhidos.length === aptos.length ? [] : aptos.map((c) => c.id)))} disabled={!aptos.length || pedindo}>
+            {aptos.length > 0 && escolhidos.length === aptos.length ? "Desmarcar todos" : `Marcar todos com briefing (${aptos.length})`}
+          </button>
+          <button type="button" className="btn btn-fantasma btn-sm" onClick={sair} disabled={pedindo}>
+            Cancelar
+          </button>
+          <span className="text-[13px] text-tinta-3">Só dá para marcar quem tem briefing. Cada site é uma chamada à IA, com custo em Custos.</span>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-linha btn-sm"
+          onClick={() => {
+            setRetorno(null);
+            setSelecionando(true);
+          }}
+        >
+          <Icone nome="brilho" className="h-3.5 w-3.5" /> Gerar sites em lote
+        </button>
+      )}
+      {retorno?.mensagem && (
+        <span role={retorno.ok ? "status" : "alert"} className={retorno.ok ? "text-ok" : "text-erro"}>
+          {retorno.mensagem}
+        </span>
+      )}
+    </div>
     <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-8 sm:px-8">
       <div className="escalonado grid min-w-[1080px] grid-cols-6 gap-3">
         {ETAPAS.map((e) => {
@@ -56,12 +133,18 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
                 {daqui.map((c) => (
                   <li
                     key={c.id}
-                    draggable
+                    draggable={!selecionando}
                     onDragStart={(ev) => ev.dataTransfer.setData("text/plain", c.id)}
                     className="group cursor-grab rounded-[12px] border border-linha bg-superficie p-3 shadow-[var(--sombra)] transition-shadow hover:shadow-[var(--sombra-alta)] active:cursor-grabbing"
                   >
                     <div className="flex items-start gap-2.5">
-                      <Avatar nome={c.nome} tamanho={28} />
+                      {selecionando ? (
+                        <label className="grid h-7 w-7 shrink-0 place-items-center" title={podeGerar(c) ? undefined : c.briefing ? "O site já está sendo criado" : "Sem briefing: abra o card e preencha"}>
+                          <input type="checkbox" checked={marcados.has(c.id) && podeGerar(c)} disabled={!podeGerar(c) || pedindo} onChange={() => marcar(c.id)} aria-label={`Gerar site de ${c.nome}`} className="h-[18px] w-[18px] accent-[var(--acao)] disabled:opacity-30" />
+                        </label>
+                      ) : (
+                        <Avatar nome={c.nome} tamanho={28} />
+                      )}
                       <div className="min-w-0">
                         <Link href={`/negocios/${c.id}`} className="block text-[14px] font-semibold leading-snug hover:underline">
                           {c.nome}
@@ -70,6 +153,7 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
                       </div>
                     </div>
                     {c.valor && <p className="num mt-1 text-[13px] text-ok">{c.valor}</p>}
+                    <SeloBriefing c={c} />
                     {c.alerta && <p className="mt-1 text-[12px] text-alerta">{c.alerta}</p>}
                     {c.ultimo && <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-tinta-2">{c.ultimo}</p>}
                     <div className="mt-2 flex items-center justify-between gap-2">
@@ -95,5 +179,6 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
         })}
       </div>
     </div>
+    </>
   );
 }

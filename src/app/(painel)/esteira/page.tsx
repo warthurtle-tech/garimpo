@@ -2,18 +2,23 @@ import { CampoCidade } from "@/components/campo-cidade";
 import Link from "next/link";
 
 import { novoNegocio } from "@/acoes/operacao";
-import { Enviar, Form } from "@/components/cliente";
+import { Atualizar, Enviar, Form } from "@/components/cliente";
 import { Gaveta } from "@/components/gaveta";
 import { Icone } from "@/components/icones";
 import { Quadro, type Cartao } from "@/components/quadro";
 import { Cabecalho, Campo, quando, Vazio } from "@/components/ui";
 import { db } from "@/lib/db";
+import type { StatusSite } from "@/lib/briefing";
 import { brl, NOME_MOTIVO, type Motivo } from "@/lib/etapas";
+import { retomarFila } from "@/lib/sites/fila";
 
 export const metadata = { title: "Esteira" };
+// Os sites pedidos em lote são montados depois da resposta (só conta em hospedagem com limite de tempo).
+export const maxDuration = 300;
 
 export default async function Esteira({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
+  await retomarFila();
   const negocios = await db.negocio.findMany({
     where: q ? { OR: [{ nome: { contains: q } }, { cidade: { contains: q } }, { categoria: { contains: q } }] } : {},
     orderBy: [{ etapaEm: "desc" }],
@@ -30,6 +35,7 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
       semWhatsapp: true,
       conversaPausada: true,
       whatsapp: true,
+      briefing: { select: { revisadoEm: true, siteStatus: true, siteErro: true } },
       eventos: { orderBy: { criadoEm: "desc" }, take: 1, where: { tipo: { in: ["MENSAGEM_ENVIADA", "RESPOSTA_RECEBIDA", "NOTA"] } }, select: { texto: true } },
     },
   });
@@ -40,11 +46,14 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
     etapa: n.etapa,
     ultimo: n.eventos[0]?.texto ?? null,
     quando: quando(n.etapaEm ?? n.criadoEm),
+    briefing: n.briefing ? { revisado: !!n.briefing.revisadoEm, site: n.briefing.siteStatus as StatusSite, erro: n.briefing.siteErro } : null,
     valor: n.valorFechado ? brl(n.valorFechado) : null,
     alerta: n.etapa === "DESCARTADO" ? (NOME_MOTIVO[n.motivoDescarte as Motivo] ?? null) : !n.whatsapp ? "Sem WhatsApp cadastrado" : n.semWhatsapp ? "Número sem WhatsApp" : n.conversaPausada ? "Conversa parada" : null,
   }));
+  const criando = cartoes.some((c) => c.briefing?.site === "na_fila" || c.briefing?.site === "gerando");
   return (
     <>
+      {criando && <Atualizar segundos={6} />}
       <Cabecalho
         sobre="Operação"
         titulo="Esteira"

@@ -5,19 +5,25 @@ import { notFound } from "next/navigation";
 
 import { anotar, apagarNegocio, criarPrevia, editarNegocio, mudarEtapa, novaCobranca, publicarPreviaNoPages, statusPrevia } from "@/acoes/operacao";
 import { botNaConversa } from "@/acoes/bot";
+import { BriefingSite } from "@/components/briefing";
 import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
 import { CamposPrevia } from "@/components/gerar-previa";
 import { Icone } from "@/components/icones";
 import { Avatar, Campo, dataHora, quando, SeloEtapa } from "@/components/ui";
 import { ativo, enderecoPublico } from "@/lib/config";
+import { BRIEFING_VAZIO, CAMPOS_BRIEFING, lerFotos, sugestaoBriefing, type StatusSite, type TextosBriefing } from "@/lib/briefing";
 import { configPages } from "@/lib/cloudflare-pages";
 import { db } from "@/lib/db";
 import { AGENTES, brl, ETAPAS, MOTIVOS, NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
+import { iaLigada } from "@/lib/ia/modelo";
 import { marcacoes, VARIAVEIS } from "@/lib/modelos";
+import { retomarFila } from "@/lib/sites/fila";
 import { numeroLegivel } from "@/lib/telefone";
 
 export const metadata = { title: "Negócio" };
+// Montar um site com a IA passa de um minuto (só conta em hospedagem com limite de tempo).
+export const maxDuration = 300;
 
 export default async function Negocio({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -25,19 +31,23 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
     where: { id },
     include: {
       eventos: { orderBy: { criadoEm: "desc" } },
-      previas: { orderBy: { criadoEm: "desc" }, include: { modelo: { select: { nome: true } } } },
+      previas: { orderBy: { criadoEm: "desc" }, omit: { html: true }, include: { modelo: { select: { nome: true } } } },
       cobrancas: { orderBy: { criadoEm: "desc" } },
       bot: true,
+      briefing: true,
     },
   });
   if (!n) notFound();
-  const [modelos, base, checkout, pages] = await Promise.all([db.modelo.findMany({ where: { ativo: true }, orderBy: { atualizadoEm: "desc" }, select: { id: true, nome: true, html: true } }), enderecoPublico(), ativo("checkout"), configPages()]);
+  const [modelos, base, checkout, pages, ia] = await Promise.all([db.modelo.findMany({ where: { ativo: true }, orderBy: { atualizadoEm: "desc" }, select: { id: true, nome: true, html: true } }), enderecoPublico(), ativo("checkout"), configPages(), iaLigada(), retomarFila()]);
   const pagesLigado = !!pages;
   const padrao = new Set<string>(VARIAVEIS.map((v) => v.id));
   const listaModelos = modelos.map((m) => ({ id: m.id, nome: m.nome, extras: marcacoes(m.html).filter((v) => !padrao.has(v)) }));
   const mensagens = n.eventos.filter((e) => e.tipo === "MENSAGEM_ENVIADA" || e.tipo === "RESPOSTA_RECEBIDA");
   const ultimas = mensagens.slice(0, 3).reverse();
   const etapaIdx = ordemEtapa(n.etapa);
+  // Lead sem briefing ainda: a tela mostra a sugestão; só vai para o banco quando salvar ou gerar.
+  const b = n.briefing;
+  const textosBriefing: TextosBriefing = b ? { ...BRIEFING_VAZIO, ...Object.fromEntries(CAMPOS_BRIEFING.map((c) => [c.id, b[c.id]])) } : sugestaoBriefing({ ...n, fichaBot: n.bot?.ficha });
 
   return (
     <>
@@ -175,6 +185,19 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
             </div>
           </section>
 
+          <BriefingSite
+            negocioId={n.id}
+            textos={textosBriefing}
+            fotos={lerFotos(b?.midia)}
+            paleta={b?.paleta ?? ""}
+            revisado={!!b?.revisadoEm}
+            aberto={!n.previas.length && !!b}
+            status={(b?.siteStatus ?? "") as StatusSite}
+            erro={b?.siteErro ?? null}
+            avisoFotos={b?.midiaAviso ?? null}
+            temIa={!!ia}
+          />
+
           {/* prévias */}
           <section>
             <h2 className="mb-3 text-[17px]">Prévias</h2>
@@ -231,7 +254,7 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
                 })}
               </ul>
             ) : (
-              <p className="caixa px-5 py-6 text-[14px] text-tinta-3">Nenhuma prévia. Use “Gerar prévia” lá em cima.</p>
+              <p className="caixa px-5 py-6 text-[14px] text-tinta-3">Nenhuma prévia. Use “Gerar site” no briefing, ou “Gerar prévia” lá em cima para partir de um modelo.</p>
             )}
           </section>
 

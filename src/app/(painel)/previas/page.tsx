@@ -7,19 +7,20 @@ import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { marcacoes } from "@/lib/modelos";
 import { garantirModelosProntos } from "@/lib/semente";
+import { SLUG_MODELO_IA } from "@/lib/sites/gerar";
 
 export const metadata = { title: "Prévias e modelos" };
 
 export default async function Previas() {
   await garantirModelosProntos();
   const [modelos, previas, base] = await Promise.all([
-    db.modelo.findMany({ orderBy: { atualizadoEm: "desc" }, include: { _count: { select: { previas: true } } } }),
-    db.previa.findMany({ orderBy: { criadoEm: "desc" }, take: 40, include: { negocio: { select: { id: true, nome: true } }, modelo: { select: { nome: true } } } }),
+    db.modelo.findMany({ where: { slug: { not: SLUG_MODELO_IA } }, orderBy: { atualizadoEm: "desc" }, include: { _count: { select: { previas: true } } } }),
+    db.previa.findMany({ orderBy: { criadoEm: "desc" }, take: 40, omit: { html: true }, include: { negocio: { select: { id: true, nome: true } }, modelo: { select: { nome: true } } } }),
     enderecoPublico(),
   ]);
   return (
     <>
-      <Cabecalho sobre="Material" titulo="Prévias e modelos" sub="Qualquer página HTML vira modelo. Cada prévia é o modelo preenchido com os dados de um negócio, num link próprio." acoes={<Link href="/previas/modelos/novo" className="btn btn-acao"><Icone nome="upload" /> Importar modelo</Link>} />
+      <Cabecalho sobre="Material" titulo="Prévias e modelos" sub="Qualquer página HTML vira modelo. Cada prévia é o modelo preenchido com os dados de um negócio, ou um site montado pela IA a partir do briefing, num link próprio." acoes={<Link href="/previas/modelos/novo" className="btn btn-acao"><Icone nome="upload" /> Importar modelo</Link>} />
 
       <h2 className="mb-4 text-[19px]">Modelos</h2>
       {modelos.length ? (
