@@ -15,7 +15,8 @@ const slugDe = (nome: string) =>
     .replace(/^-|-$/g, "")
     .slice(0, 40) || "previa";
 
-export async function gerarPrevia(negocioId: string, modeloId: string, valores: Record<string, string>, autor: Autor) {
+/** Cria a prévia do modelo para o negócio. Com html, a página é só dele (site montado pela IA) e o modelo serve de rótulo. */
+export async function gerarPrevia(negocioId: string, modeloId: string, valores: Record<string, string>, autor: Autor, html?: string) {
   const [n, m, geral] = await Promise.all([
     db.negocio.findUnique({ where: { id: negocioId }, select: { id: true, nome: true } }),
     db.modelo.findUnique({ where: { id: modeloId }, select: { id: true, nome: true } }),
@@ -30,10 +31,11 @@ export async function gerarPrevia(negocioId: string, modeloId: string, valores: 
       modeloId: m.id,
       negocioId: n.id,
       valores: JSON.stringify(valores ?? {}),
+      html: html ?? null,
       expiraEm: new Date(Date.now() + Math.max(1, geral.validadePreviaDias) * 86_400_000),
     },
   });
-  await registrarEvento({ negocioId: n.id, ...autor, tipo: "PREVIA_GERADA", texto: `Prévia gerada com o modelo "${m.nome}"` });
+  await registrarEvento({ negocioId: n.id, ...autor, tipo: "PREVIA_GERADA", texto: html ? "Site montado pela IA a partir do briefing" : `Prévia gerada com o modelo "${m.nome}"` });
   await avancarEtapa(n.id, "PREVIA_PRONTA", autor);
   // Cloudflare Pages com "publicar sozinho": a prévia já nasce no ar lá (falha não impede a prévia local).
   try {
@@ -54,8 +56,21 @@ export async function linkDaPrevia(slug: string, req?: Request) {
   return p?.linkPublico || `${await enderecoPublico(req)}/p/${slug}`;
 }
 
-/** HTML final da prévia (null se não existe; "expirada" depois do prazo). */
-export async function renderizarPrevia(slug: string, contarVisita = false): Promise<string | null | "expirada"> {
+/** Variáveis de foto de um site da IA: {{logo}}, {{foto_1}}… (o valor guardado é o nome do arquivo). */
+const RE_FOTO = /^(logo|foto_\d+)$/;
+export function arquivosDaPrevia(valores: string): string[] {
+  try {
+    return Object.entries(JSON.parse(valores) as Record<string, string>).filter(([k]) => RE_FOTO.test(k)).map(([, v]) => v);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * HTML final da prévia (null se não existe; "expirada" depois do prazo).
+ * baseFotos: de onde as fotos do site saem (no Cloudflare, da pasta ao lado do index.html).
+ */
+export async function renderizarPrevia(slug: string, contarVisita = false, baseFotos = `/p/${slug}/foto/`): Promise<string | null | "expirada"> {
   const p = await db.previa.findUnique({ where: { slug }, include: { modelo: true, negocio: true } });
   if (!p || p.status === "DESCARTADA") return null;
   if (p.expiraEm < new Date()) return "expirada";
@@ -66,6 +81,7 @@ export async function renderizarPrevia(slug: string, contarVisita = false): Prom
   } catch {
     /* valores inválidos: só os do negócio */
   }
+  if (p.html) for (const k of Object.keys(extra)) if (RE_FOTO.test(k)) extra[k] = `${baseFotos}${extra[k]}`;
   let trocas: Troca[] = [];
   try {
     trocas = JSON.parse(p.modelo.trocas);
@@ -74,5 +90,5 @@ export async function renderizarPrevia(slug: string, contarVisita = false): Prom
   }
   const base = valoresDoNegocio(p.negocio);
   const valores = { ...base, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== "")) };
-  return preencher(aplicarTrocas(p.modelo.html, trocas), valores);
+  return p.html ? preencher(p.html, valores) : preencher(aplicarTrocas(p.modelo.html, trocas), valores);
 }

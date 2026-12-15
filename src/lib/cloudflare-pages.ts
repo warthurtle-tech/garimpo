@@ -4,8 +4,9 @@ import { blake3Hex } from "@/lib/blake3";
 import { enderecoPublico, integracao } from "@/lib/config";
 import { db } from "@/lib/db";
 import { paginaSimples } from "@/lib/html-seguro";
-import { renderizarPrevia } from "@/lib/previas";
+import { arquivosDaPrevia, renderizarPrevia } from "@/lib/previas";
 import { comRastreio, scriptRastreio } from "@/lib/rastreamento";
+import { lerFoto } from "@/lib/sites/fotos";
 
 /**
  * Prévias no Cloudflare Pages (upload direto, o mesmo caminho do `wrangler pages deploy`):
@@ -129,16 +130,22 @@ async function pixelDeVisita(slug: string) {
 export async function publicarPrevia(previaId: string): Promise<{ link: string }> {
   const cfg = await configPages();
   if (!cfg) throw new CloudflareErro("Ligue o Cloudflare Pages em Conexões → Publicação.");
-  const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, negocio: { select: { nome: true } } } });
+  const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, html: true, valores: true, negocioId: true, negocio: { select: { nome: true } } } });
   if (!p) throw new CloudflareErro("Prévia não encontrada.");
-  const html = await renderizarPrevia(p.slug, false);
+  // Site da IA: as fotos sobem junto, numa pasta ao lado da página.
+  const html = await renderizarPrevia(p.slug, false, p.html ? "foto/" : undefined);
+  const fotos: Arquivo[] = [];
+  for (const nome of new Set(p.html ? arquivosDaPrevia(p.valores) : [])) {
+    const conteudo = await lerFoto(p.negocioId, nome);
+    if (conteudo) fotos.push({ caminho: `foto/${nome}`, conteudo, tipo: "image/webp" });
+  }
   if (html === null || html === "expirada") throw new CloudflareErro("Essa prévia está expirada ou descartada: gere outra para publicar.");
   const pixel = await pixelDeVisita(p.slug);
   const final = pixel ? comRastreio(html, pixel) : html;
   const link = await publicar(
     cfg,
     branchDoSlug(p.slug),
-    [{ caminho: "index.html", conteudo: final, tipo: "text/html" }],
+    [{ caminho: "index.html", conteudo: final, tipo: "text/html" }, ...fotos],
     `Prévia de ${p.negocio.nome}`,
     "/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: strict-origin-when-cross-origin\n",
   );
