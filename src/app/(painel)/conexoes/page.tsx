@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
 
 import { Atualizar } from "@/components/cliente";
 import { Icone, type NomeIcone } from "@/components/icones";
@@ -10,6 +11,7 @@ import { GRUPOS, type GrupoId } from "@/lib/catalogo";
 import { enderecoPublico, resumoIntegracoes } from "@/lib/config";
 import { db } from "@/lib/db";
 import { configSites, lerMontador, soltarParados } from "@/lib/sites/montador";
+import { vozGratisNoAr } from "@/lib/voz";
 import { enderecosWebhook } from "@/lib/webhooks";
 
 export const metadata = { title: "Conexões" };
@@ -30,10 +32,32 @@ async function SitesPelaIa() {
   );
 }
 
+const Estado = ({ ok, texto }: { ok: boolean; texto: string }) => (
+  <>
+    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ok ? "bg-ok" : "bg-alerta"}`} />
+    <span className="truncate">{texto}</span>
+  </>
+);
+
+/** Pergunta ao serviço se ele está rodando. Em Suspense: serviço parado demora a responder e não pode segurar a tela. */
+async function EstadoVozGratis({ nome }: { nome: string }) {
+  const ok = await vozGratisNoAr();
+  return <Estado ok={ok} texto={ok ? nome : "serviço parado"} />;
+}
+
+const Nota = ({ children }: { children: ReactNode }) => <p className="mb-6 max-w-[80ch] rounded-[14px] border border-linha bg-rebaixo/60 px-5 py-4 text-[14px] text-tinta-2">{children}</p>;
+
+async function NotaVozGratis() {
+  if (await vozGratisNoAr()) return null;
+  return <Nota>O serviço da voz grátis está parado. O bot conversa só por texto, então ele não faz falta: só serve para você mandar áudio com voz de computador.</Nota>;
+}
+
 export default async function Conexoes({ searchParams }: { searchParams: Promise<{ g?: string; p?: string }> }) {
   const { g, p } = await searchParams;
   const grupoId = (GRUPOS.some((x) => x.id === g) ? g : "checkout") as GrupoId;
   const [resumo, webhooks] = await Promise.all([resumoIntegracoes(), enderecosWebhook()]);
+  // Sem serviço de transcrição, o Gemini da IA transcreve (lib/voz).
+  const geminiTranscreve = !resumo.transcricao?.ativo && resumo.ia?.ativo === "google";
   return (
     <>
       <Cabecalho sobre="Sistema" titulo="Conexões" sub="Pagamento, WhatsApp, busca, e-mail, IA, transcrição de áudio e voz: cada um conecta o que quiser. As chaves ficam cifradas no seu banco; a tela só mostra o final delas." />
@@ -41,7 +65,8 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
         {GRUPOS.map((x) => {
           const sel = x.id === grupoId;
           const emUso = resumo[x.id]?.ativo;
-          const nomeEmUso = x.provedores.find((pp) => pp.id === emUso)?.nome;
+          const nomeEmUso = x.id === "transcricao" && geminiTranscreve ? "Gemini (da IA)" : x.provedores.find((pp) => pp.id === emUso)?.nome;
+          const estado = <Estado ok={!!nomeEmUso} texto={nomeEmUso ?? "não ligado"} />;
           return (
             <Link
               key={x.id}
@@ -56,8 +81,13 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
               <span className="min-w-0">
                 <span className="display block truncate text-[16px]">{x.nome}</span>
                 <span className={`mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] ${sel ? "text-fundo/70" : "text-tinta-3"}`}>
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${emUso ? "bg-ok" : "bg-alerta"}`} />
-                  <span className="truncate">{nomeEmUso ?? "não ligado"}</span>
+                  {x.id === "voz" && emUso === "local" ? (
+                    <Suspense fallback={<span className="truncate">conferindo…</span>}>
+                      <EstadoVozGratis nome={nomeEmUso!} />
+                    </Suspense>
+                  ) : (
+                    estado
+                  )}
                 </span>
               </span>
             </Link>
@@ -65,6 +95,12 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
         })}
       </nav>
       {grupoId === "ia" && <SitesPelaIa />}
+      {grupoId === "transcricao" && geminiTranscreve && <Nota>Os áudios que chegam já são transcritos pelo Gemini de Conexões → IA. Ligue um destes só se quiser trocar.</Nota>}
+      {grupoId === "voz" && resumo.voz?.ativo === "local" && (
+        <Suspense fallback={null}>
+          <NotaVozGratis />
+        </Suspense>
+      )}
       <Integracao grupoId={grupoId} resumo={resumo[grupoId]} escolhido={p} hrefDe={(id) => `/conexoes?g=${grupoId}&p=${id}`} webhooks={webhooks} />
       {grupoId === "voz" && (p ?? resumo.voz?.ativo) === "elevenlabs" && (
         <div className="mt-6">

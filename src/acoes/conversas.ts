@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { Resultado } from "@/components/cliente";
+import { configBot } from "@/lib/bot/config";
 import { avulsaParaNegocio, EnvioBloqueado, enviarAvulsa, enviarMensagem, retranscrever } from "@/lib/conversa";
 import { db } from "@/lib/db";
 import { responderAgora } from "@/lib/ia/agente";
@@ -76,6 +77,7 @@ export async function salvarIa(_: Resultado, f: FormData): Promise<Resultado> {
   await exigirUsuario();
   const n = (k: string) => Number(f.get(k));
   const modo = String(f.get("modo")) as ConfigAgente["modo"];
+  const bot = await configBot();
   const voz = String(f.get("voz")) as ConfigAgente["voz"];
   void n;
   await salvarAgente({
@@ -84,7 +86,7 @@ export async function salvarIa(_: Resultado, f: FormData): Promise<Resultado> {
     instrucoes: String(f.get("instrucoes") ?? ""),
   });
   revalidatePath("/conversas");
-  return { ok: true, mensagem: modo === "automatico" ? "IA ligada: responde sozinha dentro das travas." : modo === "rascunho" ? "IA em rascunho: escreve e você aprova." : "IA desligada." };
+  return { ok: true, mensagem: bot.ligado ? "Salvo." : modo === "automatico" ? "IA ligada: responde sozinha dentro das travas." : modo === "rascunho" ? "IA em rascunho: escreve e você aprova." : "IA desligada." };
 }
 
 // ------------------------------------------------------------------ avulsas

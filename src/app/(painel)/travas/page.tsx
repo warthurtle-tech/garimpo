@@ -7,6 +7,7 @@ import { Enviar, Form } from "@/components/cliente";
 import { Icone, type NomeIcone } from "@/components/icones";
 import { Interruptor } from "@/components/interruptor";
 import { Cabecalho, Campo } from "@/components/ui";
+import { configBot } from "@/lib/bot/config";
 import { enviosDeHoje } from "@/lib/conversa";
 import { gastoDeHojeUsd, lerPrecos } from "@/lib/custos";
 import { db } from "@/lib/db";
@@ -16,6 +17,8 @@ import { dentroDoHorario, lerTravas, type IdTrava } from "@/lib/travas";
 export const metadata = { title: "Travas" };
 
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+/** Só valem para a resposta automática antiga, que não roda com o bot ligado. */
+const DA_IA_ANTIGA: IdTrava[] = ["iaPorConversa", "iaPorDia", "iaAtraso"];
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function Cartao({ id, ligado, titulo, texto, icone, agora, children }: { id: IdTrava; ligado: boolean; titulo: string; texto: string; icone: NomeIcone; agora?: ReactNode; children?: ReactNode }) {
@@ -55,15 +58,17 @@ function Fixa({ titulo, texto }: { titulo: string; texto: string }) {
 }
 
 export default async function PaginaTravas() {
-  const [t, hoje, iaHoje, usd, precos] = await Promise.all([
+  const [t, hoje, iaHoje, usd, precos, bot] = await Promise.all([
     lerTravas(),
     enviosDeHoje(),
     db.evento.count({ where: { porIa: true, tipo: "MENSAGEM_ENVIADA", criadoEm: { gte: inicioDoDia() } } }),
     gastoDeHojeUsd(),
     lerPrecos(),
+    configBot(),
   ]);
   const gastoReais = usd * precos.dolar;
-  const ligadas = Object.values(t).filter((x) => x.ligado).length;
+  const naTela = (Object.keys(t) as IdTrava[]).filter((id) => !bot.ligado || !DA_IA_ANTIGA.includes(id));
+  const ligadas = naTela.filter((id) => t[id].ligado).length;
   const noHorario = dentroDoHorario(t.horario);
 
   return (
@@ -71,12 +76,29 @@ export default async function PaginaTravas() {
       <Cabecalho
         sobre="Operação"
         titulo="Travas"
-        sub={`Cada trava liga, desliga e se ajusta sozinha. Valem para os agentes pela API e para a IA; você enviando pelo painel só passa pela lista negra e pelo modo teste. ${ligadas} de ${Object.keys(t).length} ligadas.`}
+        sub={`Cada trava liga, desliga e se ajusta sozinha. Valem para os agentes pela API e para a IA; você enviando pelo painel só passa pela lista negra e pelo modo teste. ${ligadas} de ${naTela.length} ligadas.`}
       />
+
+      {bot.ligado && (
+        <div className="mb-8 rounded-[14px] border border-linha bg-rebaixo/60 px-5 py-4 text-[14px] text-tinta-2">
+          <p className="font-semibold">O que segura o bot</p>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5">
+            <li>Sempre: modo teste e teto de gasto. A lista negra faz o bot reescrever a mensagem antes de mandar.</li>
+            <li>Só na primeira mensagem para gente nova: pausar, limite por dia, intervalo e horário.</li>
+            <li>
+              Para ele parar de responder, desligue em{" "}
+              <Link href="/bot" className="link">
+                Bot
+              </Link>
+              . Pausar os robôs não para as respostas dele.
+            </li>
+          </ul>
+        </div>
+      )}
 
       <h2 className="mb-3 text-[17px]">Envio</h2>
       <div className="escalonado mb-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Cartao id="pausa" ligado={t.pausa.ligado} icone="escudo" titulo="Pausar os robôs" texto="Agentes e IA não enviam nada. A IA vira rascunho para você aprovar." agora={t.pausa.ligado ? "Pausado: nada sai sozinho." : "Rodando."} />
+        <Cartao id="pausa" ligado={t.pausa.ligado} icone="escudo" titulo="Pausar os robôs" texto={bot.ligado ? "Segura a primeira mensagem para gente nova e os agentes pela API." : "Agentes e IA não enviam nada. A IA vira rascunho para você aprovar."} agora={!t.pausa.ligado ? "Rodando." : bot.ligado ? "Pausado para gente nova. O bot continua respondendo." : "Pausado: nada sai sozinho."} />
         <Cartao id="modoTeste" ligado={t.modoTeste.ligado} icone="alvo" titulo="Modo teste" texto="Só sai mensagem para os números abaixo. Vale até para você no painel." agora={t.modoTeste.ligado ? `${t.modoTeste.numeros.length} ${t.modoTeste.numeros.length === 1 ? "número" : "números"} liberados.` : "Desligado: envia para qualquer lead."}>
           <Campo rotulo="Números de teste" dica="Um por linha, com DDD.">
             <textarea name="numeros" rows={3} className="campo num text-[14px]" defaultValue={t.modoTeste.numeros.join("\n")} />
@@ -125,29 +147,33 @@ export default async function PaginaTravas() {
         </Cartao>
       </div>
 
-      <h2 className="mb-3 text-[17px]">IA nas conversas</h2>
-      <div className="escalonado mb-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Cartao id="iaPorConversa" ligado={t.iaPorConversa.ligado} icone="conversas" titulo="Mensagens da IA por conversa" texto="Depois disso, no mesmo dia, a IA para e avisa você naquela conversa." agora={`Até ${t.iaPorConversa.valor} por conversa por dia.`}>
-          <Campo rotulo="Por conversa, por dia">
-            <input name="valor" type="number" min={1} max={50} defaultValue={t.iaPorConversa.valor} className="campo num" />
-          </Campo>
-        </Cartao>
-        <Cartao id="iaPorDia" ligado={t.iaPorDia.ligado} icone="robo" titulo="Mensagens da IA por dia" texto="Total da IA no dia, somando todas as conversas." agora={`${iaHoje} de ${t.iaPorDia.valor} hoje.`}>
-          <Campo rotulo="Total por dia">
-            <input name="valor" type="number" min={1} max={1000} defaultValue={t.iaPorDia.valor} className="campo num" />
-          </Campo>
-        </Cartao>
-        <Cartao id="iaAtraso" ligado={t.iaAtraso.ligado} icone="relogio" titulo="Espera antes de responder" texto="A IA espera um tempo aleatório, como gente. Desligada, responde em ~3 s." agora={`Entre ${t.iaAtraso.minSeg} e ${t.iaAtraso.maxSeg} s.`}>
-          <div className="grid grid-cols-2 gap-3">
-            <Campo rotulo="Mínimo (s)">
-              <input name="minSeg" type="number" min={5} defaultValue={t.iaAtraso.minSeg} className="campo num" />
-            </Campo>
-            <Campo rotulo="Máximo (s)">
-              <input name="maxSeg" type="number" min={5} defaultValue={t.iaAtraso.maxSeg} className="campo num" />
-            </Campo>
+      {!bot.ligado && (
+        <>
+          <h2 className="mb-3 text-[17px]">IA nas conversas</h2>
+          <div className="escalonado mb-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <Cartao id="iaPorConversa" ligado={t.iaPorConversa.ligado} icone="conversas" titulo="Mensagens da IA por conversa" texto="Depois disso, no mesmo dia, a IA para e avisa você naquela conversa." agora={`Até ${t.iaPorConversa.valor} por conversa por dia.`}>
+              <Campo rotulo="Por conversa, por dia">
+                <input name="valor" type="number" min={1} max={50} defaultValue={t.iaPorConversa.valor} className="campo num" />
+              </Campo>
+            </Cartao>
+            <Cartao id="iaPorDia" ligado={t.iaPorDia.ligado} icone="robo" titulo="Mensagens da IA por dia" texto="Total da IA no dia, somando todas as conversas." agora={`${iaHoje} de ${t.iaPorDia.valor} hoje.`}>
+              <Campo rotulo="Total por dia">
+                <input name="valor" type="number" min={1} max={1000} defaultValue={t.iaPorDia.valor} className="campo num" />
+              </Campo>
+            </Cartao>
+            <Cartao id="iaAtraso" ligado={t.iaAtraso.ligado} icone="relogio" titulo="Espera antes de responder" texto="A IA espera um tempo aleatório, como gente. Desligada, responde em ~3 s." agora={`Entre ${t.iaAtraso.minSeg} e ${t.iaAtraso.maxSeg} s.`}>
+              <div className="grid grid-cols-2 gap-3">
+                <Campo rotulo="Mínimo (s)">
+                  <input name="minSeg" type="number" min={5} defaultValue={t.iaAtraso.minSeg} className="campo num" />
+                </Campo>
+                <Campo rotulo="Máximo (s)">
+                  <input name="maxSeg" type="number" min={5} defaultValue={t.iaAtraso.maxSeg} className="campo num" />
+                </Campo>
+              </div>
+            </Cartao>
           </div>
-        </Cartao>
-      </div>
+        </>
+      )}
 
       <h2 className="mb-3 text-[17px]">Dinheiro</h2>
       <div className="escalonado mb-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">

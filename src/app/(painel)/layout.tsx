@@ -4,6 +4,7 @@ import { BarraTopo } from "@/components/barra-topo";
 import { Menu } from "@/components/menu";
 import { configGeral, resumoIntegracoes } from "@/lib/config";
 import { db } from "@/lib/db";
+import { FORA_DO_MENU } from "@/lib/fora-do-menu";
 import { exigirUsuario, fecharSessao } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
@@ -66,9 +67,10 @@ export default async function LayoutPainel({ children }: { children: React.React
       ],
     },
   ];
+  const noMenu = grupos.map((g) => ({ ...g, itens: g.itens.filter((i) => !FORA_DO_MENU.some((f) => f.href === i.href)) })).filter((g) => g.itens.length);
   return (
     <div className="min-h-[100svh]">
-      <Menu nomeSistema={geral.nomeSistema} usuario={usuario.nome} email={usuario.email} grupos={grupos} sair={sair} conexoes={{ checkout: !!resumo.checkout?.ativo, whatsapp: !!resumo.whatsapp?.ativo, rastro: !!resumo.rastro?.ativo, email: !!resumo.email?.ativo }} />
+      <Menu nomeSistema={geral.nomeSistema} usuario={usuario.nome} email={usuario.email} grupos={noMenu} sair={sair} conexoes={{ checkout: !!resumo.checkout?.ativo, whatsapp: !!resumo.whatsapp?.ativo, rastro: !!resumo.rastro?.ativo, email: !!resumo.email?.ativo }} />
       <div className="conteudo-painel">
         <main className="mx-auto w-full max-w-[1240px] px-4 pb-24 pt-5 sm:px-10 sm:pt-6">
           <BarraTopo naoLidas={naoLidas} telas={grupos.flatMap((g) => g.itens.map((i) => ({ href: i.href, nome: i.nome })))} />

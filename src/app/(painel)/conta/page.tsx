@@ -1,8 +1,13 @@
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
+
 import { novoUsuario, removerUsuario, salvarConta, salvarOQueVende, salvarSistema, trocarSenha } from "@/acoes/material";
 import { Confirmar, Enviar, Form } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
+import { Icone } from "@/components/icones";
 import { Avatar, Cabecalho, Campo } from "@/components/ui";
 import { configGeral, configOferta } from "@/lib/config";
+import { FORA_DO_MENU } from "@/lib/fora-do-menu";
 import { TIPOS_OFERTA } from "@/lib/oferta";
 import { db, ehSqlite } from "@/lib/db";
 import { exigirUsuario } from "@/lib/sessao";
@@ -145,6 +150,24 @@ export default async function Conta() {
                 <Confirmar>Remover</Confirmar>
               </form>
             )}
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="mb-3 mt-10 text-[13px] font-semibold uppercase tracking-[0.08em] text-tinta-3">Fora do menu</h2>
+      <ul className="caixa divide-y divide-linha">
+        {FORA_DO_MENU.map((x) => (
+          <li key={x.href}>
+            <Link href={x.href} className="flex items-center gap-3.5 px-5 py-3.5 hover:bg-rebaixo">
+              <span className="icone-chip icone-chip-sm">
+                <Icone nome={x.icone} className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{x.nome}</span>
+                <span className="block text-[13px] text-tinta-3">{x.texto}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-tinta-3" aria-hidden />
+            </Link>
           </li>
         ))}
       </ul>

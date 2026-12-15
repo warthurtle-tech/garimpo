@@ -215,6 +215,12 @@ export async function clonarVoz(nome: string, amostras: { dados: Buffer; mime: s
 }
 
 export const vozLigada = async () => (await ativo("voz"))?.id ?? null;
+/** A voz grátis é um serviço à parte: estar configurada não quer dizer que está rodando. */
+export async function vozGratisNoAr(): Promise<boolean> {
+  const url = t((await integracao("voz", "local"))?.url).replace(/\/+$/, "");
+  if (!url) return false;
+  return fetch(`${url}/saude`, { signal: AbortSignal.timeout(2500), cache: "no-store" }).then((r) => r.ok, () => false);
+}
 export const transcricaoLigada = async () => (await ativo("transcricao"))?.id ?? null;
 
 // ------------------------------------------------------------------ testes de Conexões

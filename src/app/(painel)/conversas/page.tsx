@@ -10,6 +10,7 @@ import { Icone } from "@/components/icones";
 import { Avatar, Campo, SeloEtapa } from "@/components/ui";
 import { hora, Linha, mesmoDia, Selo, type MsgTela } from "@/components/whatsapp";
 import { Rascunho } from "@/components/whatsapp-cliente";
+import { configBot } from "@/lib/bot/config";
 import { configConversa, enderecoPublico } from "@/lib/config";
 import { enviosDeHoje, situacaoEnvio } from "@/lib/conversa";
 import { db } from "@/lib/db";
@@ -61,7 +62,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
   if (selecionado) await db.evento.updateMany({ where: { negocioId: selecionado, tipo: "RESPOSTA_RECEBIDA", lidaEm: null }, data: { lidaEm: new Date() } });
   if (avulsaId) await db.conversaAvulsa.updateMany({ where: { id: avulsaId }, data: { naoLidas: 0 } });
 
-  const [s, cfg, hoje, ultimas, naoLidas, rascunhos, iaHoje, agente, ia, voz, transcricao, avulsas, totalAvulsas] = await Promise.all([
+  const [s, cfg, hoje, ultimas, naoLidas, rascunhos, iaHoje, agente, ia, voz, transcricao, avulsas, totalAvulsas, bot] = await Promise.all([
     situacaoWhatsapp(),
     configConversa(),
     enviosDeHoje(),
@@ -81,7 +82,10 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
     transcricaoLigada(),
     todas ? db.conversaAvulsa.findMany({ orderBy: { ultimaEm: "desc" }, take: 150, include: { mensagens: { orderBy: { criadoEm: "desc" }, take: 1 } } }) : Promise.resolve([]),
     db.conversaAvulsa.count(),
+    configBot(),
   ]);
+  // Sem serviço de transcrição, o Gemini da IA transcreve (lib/voz).
+  const semTranscricao = !transcricao && ia !== "google";
   const lidasPorNegocio = new Map(naoLidas.map((x) => [x.negocioId, x._count._all]));
   const comRascunho = new Set(rascunhos.map((x) => x.negocioId));
   const comIa = new Set((await db.evento.findMany({ where: { porIa: true, negocioId: { in: ultimas.map((u) => u.negocioId) } }, select: { negocioId: true }, distinct: ["negocioId"] })).map((x) => x.negocioId));
@@ -216,7 +220,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
             rotulo={
               <span className="flex items-center gap-1.5">
                 <Sparkles className="h-4 w-4" />
-                IA{agente.modo !== "desligado" && ia ? <span className={`h-2 w-2 rounded-full ${agente.modo === "automatico" ? "bg-ok" : "bg-alerta"}`} /> : null}
+                IA{!bot.ligado && agente.modo !== "desligado" && ia ? <span className={`h-2 w-2 rounded-full ${agente.modo === "automatico" ? "bg-ok" : "bg-alerta"}`} /> : null}
               </span>
             }
             icone={null}
@@ -234,22 +238,33 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
               </div>
             ) : (
               <Form acao={salvarIa} fecharAoSalvar className="flex flex-col gap-5">
-                <fieldset className="grid gap-2">
-                  <legend className="mb-2 text-[13px] font-semibold text-tinta-2">Quando um lead responde</legend>
-                  {[
-                    { id: "desligado", t: "Desligada", d: "Só o ✨ na caixa de mensagem, quando você pedir." },
-                    { id: "rascunho", t: "Rascunho", d: "A IA escreve e você aprova com um toque." },
-                    { id: "automatico", t: "Automática", d: "Responde sozinha, 24 h, dentro das travas e da lista negra." },
-                  ].map((o) => (
-                    <label key={o.id} className="flex items-start gap-3 rounded-xl border border-linha p-3.5 text-[14px] has-[:checked]:border-acao has-[:checked]:bg-acao-suave">
-                      <input type="radio" name="modo" value={o.id} defaultChecked={agente.modo === o.id} className="mt-1 accent-[var(--acao)]" />
-                      <span>
-                        <span className="font-semibold">{o.t}</span>
-                        <span className="block text-[13px] text-tinta-3">{o.d}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
+                {bot.ligado ? (
+                  <p className="rounded-xl border border-linha p-3.5 text-[14px] text-tinta-2">
+                    Quem responde os leads é o{" "}
+                    <Link href="/bot" className="link">
+                      Bot
+                    </Link>
+                    . Aqui fica só a IA do ✨, que escreve quando você pede.
+                    <input type="hidden" name="modo" value={agente.modo} />
+                  </p>
+                ) : (
+                  <fieldset className="grid gap-2">
+                    <legend className="mb-2 text-[13px] font-semibold text-tinta-2">Quando um lead responde</legend>
+                    {[
+                      { id: "desligado", t: "Desligada", d: "Só o ✨ na caixa de mensagem, quando você pedir." },
+                      { id: "rascunho", t: "Rascunho", d: "A IA escreve e você aprova com um toque." },
+                      { id: "automatico", t: "Automática", d: "Responde sozinha, 24 h, dentro das travas e da lista negra." },
+                    ].map((o) => (
+                      <label key={o.id} className="flex items-start gap-3 rounded-xl border border-linha p-3.5 text-[14px] has-[:checked]:border-acao has-[:checked]:bg-acao-suave">
+                        <input type="radio" name="modo" value={o.id} defaultChecked={agente.modo === o.id} className="mt-1 accent-[var(--acao)]" />
+                        <span>
+                          <span className="font-semibold">{o.t}</span>
+                          <span className="block text-[13px] text-tinta-3">{o.d}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
                 <Campo rotulo="O que você vende e como a IA deve agir" dica="Preço, prazo, o que pode prometer, para onde levar a conversa. As skills ativas e a lista negra entram sozinhas.">
                   <textarea name="instrucoes" rows={5} className="campo text-[14px]" defaultValue={agente.instrucoes} placeholder="Ex.: Faço site com agendamento para clínicas por R$ 1.200, no ar em 7 dias. Leve para uma ligação de 10 min. Não dê desconto." />
                 </Campo>
@@ -260,14 +275,18 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
                     <option value="sempre">Sempre</option>
                   </select>
                 </Campo>
-                <p className="text-[13px] text-tinta-3">
-                  Limites por conversa e por dia, espera antes de responder, horário e teto de gasto ficam em{" "}
-                  <Link href="/travas" className="link">
-                    Travas
-                  </Link>
-                  .
-                </p>
-                <p className="text-[13px] text-tinta-3">A IA nunca responde resposta automática, conversa parada nem quem pediu para parar. Pedido de pessoa ou de fechar vem para você.</p>
+                {!bot.ligado && (
+                  <>
+                    <p className="text-[13px] text-tinta-3">
+                      Limites por conversa e por dia, espera antes de responder, horário e teto de gasto ficam em{" "}
+                      <Link href="/travas" className="link">
+                        Travas
+                      </Link>
+                      .
+                    </p>
+                    <p className="text-[13px] text-tinta-3">A IA nunca responde resposta automática, conversa parada nem quem pediu para parar. Pedido de pessoa ou de fechar vem para você.</p>
+                  </>
+                )}
                 <Enviar className="btn btn-acao btn-lg">Salvar</Enviar>
               </Form>
             )}
@@ -275,12 +294,12 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
         </div>
       </header>
 
-      {(cfg.pausado || cfg.somenteTeste || (!transcricao && conectado)) && (
+      {(cfg.pausado || cfg.somenteTeste || (semTranscricao && conectado)) && (
         <p className={`mb-4 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-tinta-3 ${aberta ? "hidden lg:flex" : "flex"}`}>
           <Icone nome="escudo" className="h-4 w-4 text-alerta" />
-          {cfg.pausado && <span>Agentes pausados.</span>}
+          {cfg.pausado && <span>{bot.ligado ? "Pausado só para gente nova: o bot segue respondendo." : "Agentes pausados."}</span>}
           {cfg.somenteTeste && <span>Modo teste: só envia para {cfg.numerosTeste.length ? `${cfg.numerosTeste.length} ${cfg.numerosTeste.length === 1 ? "número" : "números"} de teste` : "números de teste (nenhum cadastrado)"}.</span>}
-          {!transcricao && (
+          {semTranscricao && (
             <Link href="/conexoes?g=transcricao" className="link">
               Áudios chegam sem texto: ligar transcrição
             </Link>
