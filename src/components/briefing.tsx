@@ -22,6 +22,8 @@ type Props = {
   erro: string | null;
   avisoFotos: string | null;
   temIa: boolean;
+  /** Há um site pronto esperando aprovação, logo abaixo em Prévias. */
+  aprovar: boolean;
 };
 
 /** Briefing do site no card do lead: textos, logo e fotos, e o botão que monta o site. */
@@ -107,6 +109,8 @@ export function BriefingSite(p: Props) {
     <span className="selo selo-info">{p.status === "na_fila" ? "na fila" : "criando o site…"}</span>
   ) : p.status === "erro" ? (
     <span className="selo selo-erro">não saiu</span>
+  ) : p.aprovar ? (
+    <span className="selo selo-alerta">para aprovar</span>
   ) : p.status === "pronto" ? (
     <span className="selo selo-ok">site pronto</span>
   ) : p.revisado ? (
@@ -140,6 +144,7 @@ export function BriefingSite(p: Props) {
       </header>
 
       {criando && <p className="border-t border-linha px-5 py-3 text-[13px] text-tinta-2">A IA está montando a página. Costuma levar de 1 a 3 minutos; pode sair daqui, ela aparece em Prévias quando ficar pronta.</p>}
+      {p.aprovar && !criando && <p className="border-t border-linha px-5 py-3 text-[13px] text-tinta-2">Confira o site em Prévias, aqui embaixo, e aprove. Só depois disso o lead vai para “Prévia pronta” e o link pode ser enviado.</p>}
       {p.status === "erro" && p.erro && !fazendo && (
         <p role="alert" className="border-t border-linha px-5 py-3 text-[13px] text-erro">
           {p.erro}

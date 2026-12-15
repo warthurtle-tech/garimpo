@@ -134,7 +134,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
   const conversa = selecionado
     ? await db.negocio.findUnique({
         where: { id: selecionado },
-        include: { eventos: { where: { tipo: { in: [...TIPOS, "NOTA", "RASCUNHO_IA"] } }, orderBy: { criadoEm: "asc" } }, previas: { where: { status: { not: "DESCARTADA" } }, orderBy: { criadoEm: "desc" }, take: 1 } },
+        include: { eventos: { where: { tipo: { in: [...TIPOS, "NOTA", "RASCUNHO_IA"] } }, orderBy: { criadoEm: "asc" } }, previas: { where: { status: { not: "DESCARTADA" }, aConferir: false }, orderBy: { criadoEm: "desc" }, take: 1 } },
       })
     : null;
   const avulsa = !conversa && avulsaId ? await db.conversaAvulsa.findUnique({ where: { id: avulsaId }, include: { mensagens: { orderBy: { criadoEm: "asc" }, take: 500 } } }) : null;

@@ -11,7 +11,7 @@ export const GET = rota(async (req) => {
   const negocioId = new URL(req.url).searchParams.get("negocioId");
   const base = await enderecoPublico(req);
   const ps = await db.previa.findMany({ where: negocioId ? { negocioId } : {}, orderBy: { criadoEm: "desc" }, take: 100 });
-  return ok({ previas: ps.map((p) => ({ ...p, valores: JSON.parse(p.valores), link: p.linkPublico || `${base}/p/${p.slug}` })) });
+  return ok({ previas: ps.map((p) => ({ ...p, valores: JSON.parse(p.valores), link: p.aConferir ? null : p.linkPublico || `${base}/p/${p.slug}` })) });
 });
 
 export const POST = rota(async (req, quem) => {

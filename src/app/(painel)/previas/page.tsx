@@ -73,7 +73,7 @@ export default async function Previas() {
                   </td>
                   <td className="text-tinta-2">{p.modelo.nome}</td>
                   <td>
-                    <span className={`selo ${p.status === "APROVADA" ? "selo-ok" : p.status === "ENVIADA" ? "selo-info" : p.status === "DESCARTADA" || p.expiraEm < new Date() ? "selo-erro" : ""}`}>{p.expiraEm < new Date() ? "vencida" : p.status.toLowerCase()}</span>
+                    <span className={`selo ${p.aConferir && p.status !== "DESCARTADA" ? "selo-alerta" : p.status === "APROVADA" ? "selo-ok" : p.status === "ENVIADA" ? "selo-info" : p.status === "DESCARTADA" || p.expiraEm < new Date() ? "selo-erro" : ""}`}>{p.aConferir && p.status !== "DESCARTADA" ? "para aprovar" : p.expiraEm < new Date() ? "vencida" : p.status.toLowerCase()}</span>
                   </td>
                   <td className="num">{p.visitas}</td>
                   <td className="text-tinta-3">{quando(p.criadoEm)}</td>
@@ -82,7 +82,7 @@ export default async function Previas() {
                       <a href={`/p/${p.slug}`} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm">
                         Abrir
                       </a>
-                      <Copiar texto={p.linkPublico || `${base}/p/${p.slug}`} rotulo={p.linkPublico ? "Link (Cloudflare)" : "Link"} />
+                      {!p.aConferir && <Copiar texto={p.linkPublico || `${base}/p/${p.slug}`} rotulo={p.linkPublico ? "Link (Cloudflare)" : "Link"} />}
                     </span>
                   </td>
                 </tr>

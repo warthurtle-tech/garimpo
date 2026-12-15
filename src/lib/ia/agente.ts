@@ -66,7 +66,7 @@ async function responder(negocioId: string, o: { eventoId?: string; veioDeAudio?
     where: { id: negocioId },
     include: {
       eventos: { where: { tipo: { in: ["MENSAGEM_ENVIADA", "RESPOSTA_RECEBIDA", "NOTA"] } }, orderBy: { criadoEm: "desc" }, take: 40 },
-      previas: { where: { status: { not: "DESCARTADA" } }, orderBy: { criadoEm: "desc" }, take: 1 },
+      previas: { where: { status: { not: "DESCARTADA" }, aConferir: false }, orderBy: { criadoEm: "desc" }, take: 1 },
     },
   });
   if (!n) return { feito: "ignorado", mensagem: "Negócio não encontrado." };

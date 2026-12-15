@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 
 import { anotar, apagarNegocio, criarPrevia, editarNegocio, mudarEtapa, novaCobranca, publicarPreviaNoPages, statusPrevia } from "@/acoes/operacao";
 import { botNaConversa } from "@/acoes/bot";
+import { AprovarSite } from "@/components/aprovar-site";
 import { BriefingSite } from "@/components/briefing";
 import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
@@ -196,6 +197,7 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
             erro={b?.siteErro ?? null}
             avisoFotos={b?.midiaAviso ?? null}
             temIa={!!ia}
+            aprovar={n.previas.some((p) => p.aConferir && p.status !== "DESCARTADA")}
           />
 
           {/* prévias */}
@@ -205,7 +207,8 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
               <ul className="escalonado grid gap-4 sm:grid-cols-2">
                 {n.previas.map((p) => {
                   const link = p.linkPublico || `${base}/p/${p.slug}`;
-                  const vencida = p.expiraEm < new Date();
+                  const aprovar = p.aConferir && p.status !== "DESCARTADA";
+                  const vencida = !aprovar && p.expiraEm < new Date();
                   return (
                     <li key={p.id} className="caixa overflow-hidden">
                       <div className="relative h-[150px] overflow-hidden border-b border-linha bg-white">
@@ -214,7 +217,7 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
                       <div className="p-4">
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-[14px] font-semibold">{p.modelo.nome}</p>
-                          <span className={`selo ${p.status === "APROVADA" ? "selo-ok" : p.status === "ENVIADA" ? "selo-info" : p.status === "DESCARTADA" || vencida ? "selo-erro" : ""}`}>{vencida ? "vencida" : p.status.toLowerCase()}</span>
+                          <span className={`selo ${aprovar ? "selo-alerta" : p.status === "APROVADA" ? "selo-ok" : p.status === "ENVIADA" ? "selo-info" : p.status === "DESCARTADA" || vencida ? "selo-erro" : ""}`}>{aprovar ? "para aprovar" : vencida ? "vencida" : p.status.toLowerCase()}</span>
                         </div>
                         {p.linkPublico && (
                           <a href={p.linkPublico} target="_blank" rel="noreferrer" className="link mt-1 block truncate text-[12px]">
@@ -226,18 +229,19 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
                           {p.vistaEm && ` · última ${quando(p.vistaEm)}`}
                         </p>
                         <div className="mt-3 flex flex-wrap gap-1.5">
+                          {aprovar && <AprovarSite previaId={p.id} nome={n.nome} />}
                           <a href={`/p/${p.slug}`} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm">
                             <ExternalLink className="h-3.5 w-3.5" /> Abrir
                           </a>
-                          <Copiar texto={link} rotulo="Copiar link" />
-                          {pagesLigado && p.status !== "DESCARTADA" && !vencida && (
+                          {!aprovar && <Copiar texto={link} rotulo="Copiar link" />}
+                          {pagesLigado && !aprovar && p.status !== "DESCARTADA" && !vencida && (
                             <Form acao={publicarPreviaNoPages.bind(null, p.id)} className="contents">
                               <Enviar className="btn btn-linha btn-sm" pendente="Publicando…">
                                 <Cloud className="h-3.5 w-3.5" /> {p.linkPublico ? "Atualizar no Cloudflare" : "Publicar no Cloudflare"}
                               </Enviar>
                             </Form>
                           )}
-                          {p.status === "RASCUNHO" && (
+                          {p.status === "RASCUNHO" && !aprovar && (
                             <form action={statusPrevia.bind(null, p.id, "ENVIADA")}>
                               <button className="btn btn-fantasma btn-sm">Enviada</button>
                             </form>

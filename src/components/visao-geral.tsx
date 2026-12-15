@@ -81,7 +81,7 @@ export async function PainelVisaoGeral({ nome, aba: abaPedida, n: negocioPedido 
           categoria: true,
           whatsapp: true,
           site: true,
-          previas: { where: { status: { not: "DESCARTADA" } }, orderBy: { criadoEm: "desc" }, take: 1, select: { id: true, slug: true, linkPublico: true, visitas: true } },
+          previas: { where: { status: { not: "DESCARTADA" }, aConferir: false }, orderBy: { criadoEm: "desc" }, take: 1, select: { id: true, slug: true, linkPublico: true, visitas: true } },
           eventos: { orderBy: { criadoEm: "desc" }, take: 1, select: { texto: true, criadoEm: true } },
         },
       })

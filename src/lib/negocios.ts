@@ -69,11 +69,21 @@ export async function avancarEtapa(id: string, para: Etapa, autor: Autor, c: Cli
   return true;
 }
 
-/** Mover à mão (arrastar na esteira, API): vai para qualquer etapa. */
+/** Não dá para mover agora, com o motivo pronto para a tela. */
+export class EtapaTravada extends Error {}
+
+/**
+ * Mover à mão (arrastar na esteira, API): vai para qualquer etapa. Só "Prévia pronta"
+ * trava enquanto a única prévia for um site esperando aprovação, porque de lá o bot chama o lead.
+ */
 export async function moverEtapa(id: string, para: Etapa, autor: Autor, opcoes: { valorFechado?: number | null; motivo?: Motivo | null } = {}, c: Cliente = db) {
   const n = await c.negocio.findUnique({ where: { id }, select: { etapa: true, contatadoEm: true } });
   if (!n) return false;
   if (n.etapa === para && para !== "FECHADO") return false;
+  if (para === "PREVIA_PRONTA") {
+    const previas = await c.previa.findMany({ where: { negocioId: id, status: { not: "DESCARTADA" } }, select: { aConferir: true } });
+    if (previas.length && previas.every((p) => p.aConferir)) throw new EtapaTravada("O site deste lead espera aprovação. Confira e clique em Aprovar.");
+  }
   const extra: Prisma.NegocioUpdateInput = {};
   if (para === "FECHADO" && opcoes.valorFechado !== undefined) extra.valorFechado = opcoes.valorFechado;
   if (para !== "DESCARTADO" && ordemEtapa(para) >= ordemEtapa("CONTATADO") && !n.contatadoEm) extra.contatadoEm = new Date();

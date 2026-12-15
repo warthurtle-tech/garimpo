@@ -150,6 +150,8 @@ model Previa {
   valores   String   @default("{}")
   /// Site montado pela IA: o HTML próprio desta prévia (null = usa o do modelo).
   html      String?
+  /// Site da IA esperando a aprovação de alguém: ninguém recebe o link e o lead não vai para "Prévia pronta".
+  aConferir Boolean  @default(false)
   /// RASCUNHO | ENVIADA | APROVADA | DESCARTADA
   status    String   @default("RASCUNHO")
   visitas   Int      @default(0)

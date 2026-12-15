@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 export const PATCH = rota<{ id: string }>(async (req, _, { id }) => {
   const { status, publicar } = await corpo(req, z.object({ status: z.enum(["RASCUNHO", "ENVIADA", "APROVADA", "DESCARTADA"]).optional(), publicar: z.boolean().optional() }));
   if (!status && publicar === undefined) throw new ErroApi(400, "parametros_invalidos", "Mande status e/ou publicar.");
+  // Aprovar um site da IA é com uma pessoa, no painel: por aqui só dá para descartar.
+  if (status !== "DESCARTADA" && (await db.previa.findUnique({ where: { id }, select: { aConferir: true } }))?.aConferir) throw new ErroApi(409, "site_a_conferir", "Este site da IA espera aprovação no painel.");
   let p = status ? await db.previa.update({ where: { id }, data: { status } }).catch(() => null) : await db.previa.findUnique({ where: { id } });
   if (!p) throw new ErroApi(404, "nao_encontrado", "Prévia não encontrada.");
   try {

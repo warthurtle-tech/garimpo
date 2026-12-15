@@ -10,7 +10,7 @@ import { salvarConversa } from "@/lib/config";
 import { EnvioBloqueado, enviarMensagem } from "@/lib/conversa";
 import { db } from "@/lib/db";
 import { ehEtapa, ehMotivo } from "@/lib/etapas";
-import { criarNegocio, moverEtapa, registrarEvento } from "@/lib/negocios";
+import { criarNegocio, EtapaTravada, moverEtapa, registrarEvento } from "@/lib/negocios";
 import { gerarPrevia } from "@/lib/previas";
 import { apagarBuscaDaMemoria, guardarBusca, ligarAchado } from "@/lib/achados";
 import { buscarPorNome, buscarPorTipo, FONTES_RASTRO, NOME_FONTE, type Lugar, type ProvedorRastroId, type ResultadoRastro } from "@/lib/rastro";
@@ -319,18 +319,29 @@ export async function mudarEtapa(id: string, _: Resultado, f: FormData): Promise
   const valor = texto(f, "valor");
   const centavos = valor ? Math.round(Number(valor.replace(/\./g, "").replace(",", ".")) * 100) : undefined;
   if (centavos !== undefined && !Number.isFinite(centavos)) return { ok: false, mensagem: "Valor inválido." };
-  await moverEtapa(id, etapa, autor, { valorFechado: etapa === "FECHADO" ? (centavos ?? null) : undefined, motivo: ehMotivo(motivo) ? motivo : null });
+  try {
+    await moverEtapa(id, etapa, autor, { valorFechado: etapa === "FECHADO" ? (centavos ?? null) : undefined, motivo: ehMotivo(motivo) ? motivo : null });
+  } catch (e) {
+    if (e instanceof EtapaTravada) return falha(e);
+    throw e;
+  }
   revalidatePath("/esteira");
   revalidatePath(`/negocios/${id}`);
   return { ok: true };
 }
 
 /** Arrastar na esteira. */
-export async function moverCartao(id: string, etapa: string) {
+export async function moverCartao(id: string, etapa: string): Promise<Resultado> {
   const autor = await eu();
-  if (!ehEtapa(etapa)) return;
-  await moverEtapa(id, etapa, autor, etapa === "DESCARTADO" ? { motivo: "outro" } : {});
+  if (!ehEtapa(etapa)) return { ok: false, mensagem: "Etapa inválida." };
+  try {
+    await moverEtapa(id, etapa, autor, etapa === "DESCARTADO" ? { motivo: "outro" } : {});
+  } catch (e) {
+    if (e instanceof EtapaTravada) return falha(e);
+    throw e;
+  }
   revalidatePath("/esteira");
+  return { ok: true };
 }
 
 export async function anotar(id: string, _: Resultado, f: FormData): Promise<Resultado> {
@@ -433,6 +444,7 @@ export async function criarPrevia(negocioId: string, _: Resultado, f: FormData):
 export async function statusPrevia(id: string, status: string) {
   await exigirUsuario();
   if (!["RASCUNHO", "ENVIADA", "APROVADA", "DESCARTADA"].includes(status)) return;
+  if (status !== "DESCARTADA" && (await db.previa.findUnique({ where: { id }, select: { aConferir: true } }))?.aConferir) return;
   const p = await db.previa.update({ where: { id }, data: { status } });
   // Descartada sai do ar no Cloudflare também.
   if (status === "DESCARTADA" && p.linkPublico) await tirarPreviaDoAr(id).catch(() => null);

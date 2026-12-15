@@ -15,7 +15,23 @@ const slugDe = (nome: string) =>
     .replace(/^-|-$/g, "")
     .slice(0, 40) || "previa";
 
-/** Cria a prévia do modelo para o negócio. Com html, a página é só dele (site montado pela IA) e o modelo serve de rótulo. */
+/** Cloudflare Pages com "publicar sozinho": a prévia já vai para o ar lá (falha não impede a prévia local). */
+async function publicarSozinho(previaId: string, negocioId: string, autor: Autor): Promise<string | null> {
+  try {
+    const cf = await import("@/lib/cloudflare-pages");
+    if ((await cf.configPages())?.automatico) return (await cf.publicarPrevia(previaId)).link;
+  } catch (e) {
+    await registrarEvento({ negocioId, ...autor, tipo: "NOTA", texto: `Não publiquei a prévia no Cloudflare: ${e instanceof Error ? e.message : String(e)}` }).catch(() => null);
+  }
+  return null;
+}
+
+const validade = (dias: number) => new Date(Date.now() + Math.max(1, dias) * 86_400_000);
+
+/**
+ * Cria a prévia do modelo para o negócio. Com html, a página é só dele (site montado
+ * pela IA), o modelo serve de rótulo e ela fica esperando aprovação (aprovarSite).
+ */
 export async function gerarPrevia(negocioId: string, modeloId: string, valores: Record<string, string>, autor: Autor, html?: string) {
   const [n, m, geral] = await Promise.all([
     db.negocio.findUnique({ where: { id: negocioId }, select: { id: true, nome: true } }),
@@ -32,28 +48,45 @@ export async function gerarPrevia(negocioId: string, modeloId: string, valores: 
       negocioId: n.id,
       valores: JSON.stringify(valores ?? {}),
       html: html ?? null,
-      expiraEm: new Date(Date.now() + Math.max(1, geral.validadePreviaDias) * 86_400_000),
+      aConferir: !!html,
+      expiraEm: validade(geral.validadePreviaDias),
     },
   });
-  await registrarEvento({ negocioId: n.id, ...autor, tipo: "PREVIA_GERADA", texto: html ? "Site montado pela IA a partir do briefing" : `Prévia gerada com o modelo "${m.nome}"` });
+  await registrarEvento({ negocioId: n.id, ...autor, tipo: "PREVIA_GERADA", texto: html ? "Site montado pela IA a partir do briefing, esperando aprovação" : `Prévia gerada com o modelo "${m.nome}"` });
+  if (html) return previa;
   await avancarEtapa(n.id, "PREVIA_PRONTA", autor);
-  // Cloudflare Pages com "publicar sozinho": a prévia já nasce no ar lá (falha não impede a prévia local).
-  try {
-    const cf = await import("@/lib/cloudflare-pages");
-    if ((await cf.configPages())?.automatico) {
-      const { link } = await cf.publicarPrevia(previa.id);
-      return { ...previa, linkPublico: link };
-    }
-  } catch (e) {
-    await registrarEvento({ negocioId: n.id, ...autor, tipo: "NOTA", texto: `Não publiquei a prévia no Cloudflare: ${e instanceof Error ? e.message : String(e)}` }).catch(() => null);
-  }
-  return previa;
+  const link = await publicarSozinho(previa.id, n.id, autor);
+  return link ? { ...previa, linkPublico: link } : previa;
 }
 
+/**
+ * Alguém olhou o site da IA e liberou: o lead vai para "Prévia pronta" (onde o bot
+ * pode chamar), a validade começa a contar e o link passa a valer para envio.
+ * As outras versões que esperavam aprovação são descartadas.
+ */
+export async function aprovarSite(previaId: string, autor: Autor): Promise<{ negocioId: string }> {
+  const [p, geral] = await Promise.all([db.previa.findUnique({ where: { id: previaId }, select: { negocioId: true, status: true } }), configGeral()]);
+  if (!p || p.status === "DESCARTADA") throw new Error("Este site foi descartado. Gere outro.");
+  // O status volta a rascunho: antes da aprovação ninguém recebeu este link.
+  const r = await db.previa.updateMany({ where: { id: previaId, aConferir: true, status: { not: "DESCARTADA" } }, data: { aConferir: false, status: "RASCUNHO", expiraEm: validade(geral.validadePreviaDias) } });
+  if (!r.count) return { negocioId: p.negocioId };
+  await db.previa.updateMany({ where: { negocioId: p.negocioId, aConferir: true }, data: { status: "DESCARTADA" } });
+  await registrarEvento({ negocioId: p.negocioId, ...autor, tipo: "NOTA", texto: "Site aprovado." });
+  await avancarEtapa(p.negocioId, "PREVIA_PRONTA", autor);
+  await publicarSozinho(previaId, p.negocioId, autor);
+  return { negocioId: p.negocioId };
+}
+
+/** Link para mandar ao cliente. Site esperando aprovação não sai: vale a última prévia liberada, se houver. */
 export async function linkDaPrevia(slug: string, req?: Request) {
+  const campos = { slug: true, linkPublico: true, aConferir: true, negocioId: true } as const;
+  let p = await db.previa.findUnique({ where: { slug }, select: campos });
+  if (p?.aConferir) {
+    p = await db.previa.findFirst({ where: { negocioId: p.negocioId, aConferir: false, status: { not: "DESCARTADA" } }, orderBy: { criadoEm: "desc" }, select: campos });
+    if (!p) throw new Error("O site ainda espera aprovação.");
+  }
   // Publicada no Cloudflare Pages: o cliente recebe o link de lá.
-  const p = await db.previa.findUnique({ where: { slug }, select: { linkPublico: true } });
-  return p?.linkPublico || `${await enderecoPublico(req)}/p/${slug}`;
+  return p?.linkPublico || `${await enderecoPublico(req)}/p/${p?.slug ?? slug}`;
 }
 
 /** Variáveis de foto de um site da IA: {{logo}}, {{foto_1}}… (o valor guardado é o nome do arquivo). */
@@ -73,7 +106,8 @@ export function arquivosDaPrevia(valores: string): string[] {
 export async function renderizarPrevia(slug: string, contarVisita = false, baseFotos = `/p/${slug}/foto/`): Promise<string | null | "expirada"> {
   const p = await db.previa.findUnique({ where: { slug }, include: { modelo: true, negocio: true } });
   if (!p || p.status === "DESCARTADA") return null;
-  if (p.expiraEm < new Date()) return "expirada";
+  // Esperando aprovação não vence: a validade conta a partir do "Aprovar".
+  if (!p.aConferir && p.expiraEm < new Date()) return "expirada";
   if (contarVisita) await db.previa.update({ where: { id: p.id }, data: { visitas: { increment: 1 }, vistaEm: new Date() } }).catch(() => null);
   let extra: Record<string, string> = {};
   try {

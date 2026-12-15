@@ -19,7 +19,7 @@ export const GET = rota<{ id: string }>(async (req, _, { id }) => {
     negocio: { ...n, eventos: undefined, previas: undefined, cobrancas: undefined },
     conversa: n.eventos.filter((e) => e.tipo === "MENSAGEM_ENVIADA" || e.tipo === "RESPOSTA_RECEBIDA").map((e) => ({ de: e.tipo === "MENSAGEM_ENVIADA" ? "nos" : "eles", texto: e.texto, em: e.criadoEm, automatica: e.automatica })),
     historico: n.eventos,
-    previas: n.previas.map((p) => ({ ...p, link: `${base}/p/${p.slug}` })),
+    previas: n.previas.map((p) => ({ ...p, link: p.aConferir ? null : `${base}/p/${p.slug}` })),
     cobrancas: n.cobrancas.map((c) => ({ ...c, link: `${base}/pagar/${c.token}` })),
   });
 });

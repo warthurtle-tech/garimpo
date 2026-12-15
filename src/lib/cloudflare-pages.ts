@@ -130,8 +130,9 @@ async function pixelDeVisita(slug: string) {
 export async function publicarPrevia(previaId: string): Promise<{ link: string }> {
   const cfg = await configPages();
   if (!cfg) throw new CloudflareErro("Ligue o Cloudflare Pages em Conexões → Publicação.");
-  const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, html: true, valores: true, negocioId: true, negocio: { select: { nome: true } } } });
+  const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, html: true, aConferir: true, valores: true, negocioId: true, negocio: { select: { nome: true } } } });
   if (!p) throw new CloudflareErro("Prévia não encontrada.");
+  if (p.aConferir) throw new CloudflareErro("Aprove o site antes de publicar.");
   // Site da IA: as fotos sobem junto, numa pasta ao lado da página.
   const html = await renderizarPrevia(p.slug, false, p.html ? "foto/" : undefined);
   const fotos: Arquivo[] = [];

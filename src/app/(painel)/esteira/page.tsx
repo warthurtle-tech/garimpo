@@ -36,6 +36,7 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
       conversaPausada: true,
       whatsapp: true,
       briefing: { select: { revisadoEm: true, siteStatus: true, siteErro: true } },
+      previas: { where: { aConferir: true, status: { not: "DESCARTADA" } }, orderBy: { criadoEm: "desc" }, take: 1, select: { id: true, slug: true } },
       eventos: { orderBy: { criadoEm: "desc" }, take: 1, where: { tipo: { in: ["MENSAGEM_ENVIADA", "RESPOSTA_RECEBIDA", "NOTA"] } }, select: { texto: true } },
     },
   });
@@ -47,6 +48,7 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
     ultimo: n.eventos[0]?.texto ?? null,
     quando: quando(n.etapaEm ?? n.criadoEm),
     briefing: n.briefing ? { revisado: !!n.briefing.revisadoEm, site: n.briefing.siteStatus as StatusSite, erro: n.briefing.siteErro } : null,
+    aprovar: n.previas[0] ?? null,
     valor: n.valorFechado ? brl(n.valorFechado) : null,
     alerta: n.etapa === "DESCARTADO" ? (NOME_MOTIVO[n.motivoDescarte as Motivo] ?? null) : !n.whatsapp ? "Sem WhatsApp cadastrado" : n.semWhatsapp ? "Número sem WhatsApp" : n.conversaPausada ? "Conversa parada" : null,
   }));

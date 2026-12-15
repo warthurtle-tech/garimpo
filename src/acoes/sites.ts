@@ -8,6 +8,7 @@ import { CAMPOS_BRIEFING, lerFotos, type CampoBriefing, type Foto, type TextosBr
 import { conferirTeto } from "@/lib/custos";
 import { db } from "@/lib/db";
 import { iaLigada } from "@/lib/ia/modelo";
+import { aprovarSite } from "@/lib/previas";
 import { exigirUsuario } from "@/lib/sessao";
 import { garantirBriefing } from "@/lib/sites/briefings";
 import { enfileirar, rodarFila } from "@/lib/sites/fila";
@@ -79,6 +80,20 @@ export async function gerarSitesEmLote(ids: string[]): Promise<RespostaSite> {
     return { ok: true, mensagem: `${n} ${n === 1 ? "site na fila" : "sites na fila"}. Pode fechar a página: eles continuam sendo criados.` };
   } catch (e) {
     return e instanceof z.ZodError ? { ok: false, mensagem: e.issues[0].message } : falha(e);
+  }
+}
+
+/** "Aprovar" no card ou na Esteira: só depois disso o lead vai para "Prévia pronta". */
+export async function aprovarSiteDoLead(previaId: string): Promise<RespostaSite> {
+  const u = await exigirUsuario();
+  try {
+    const { negocioId } = await aprovarSite(z.string().max(60).parse(previaId), { agente: "VOCE", agenteNome: u.nome });
+    revalidatePath("/esteira");
+    revalidatePath(`/negocios/${negocioId}`);
+    revalidatePath("/previas");
+    return { ok: true, mensagem: "Site aprovado." };
+  } catch (e) {
+    return falha(e);
   }
 }
 

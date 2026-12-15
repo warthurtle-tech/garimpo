@@ -6,12 +6,13 @@ import { useOptimistic, useState, useTransition } from "react";
 
 import { moverCartao } from "@/acoes/operacao";
 import { gerarSitesEmLote, type RespostaSite } from "@/acoes/sites";
+import { AprovarSite } from "@/components/aprovar-site";
 import { Icone } from "@/components/icones";
 import { Avatar } from "@/components/ui";
 import type { StatusSite } from "@/lib/briefing";
 import { ETAPAS } from "@/lib/etapas";
 
-export type Cartao = { id: string; nome: string; cidade: string | null; etapa: string; ultimo: string | null; quando: string; valor: string | null; alerta: string | null; briefing: { revisado: boolean; site: StatusSite; erro: string | null } | null };
+export type Cartao = { id: string; nome: string; cidade: string | null; etapa: string; ultimo: string | null; quando: string; valor: string | null; alerta: string | null; briefing: { revisado: boolean; site: StatusSite; erro: string | null } | null; /** Site da IA esperando aprovação. */ aprovar: { id: string; slug: string } | null };
 
 const criando = (c: Cartao) => c.briefing?.site === "na_fila" || c.briefing?.site === "gerando";
 /** Dá para pedir o site: tem briefing e não está sendo criado agora. */
@@ -20,7 +21,7 @@ const podeGerar = (c: Cartao) => !!c.briefing && !criando(c);
 function SeloBriefing({ c }: { c: Cartao }) {
   if (!c.briefing) return null;
   const { site, revisado, erro } = c.briefing;
-  const [classe, rotulo] = site === "na_fila" ? ["selo-info", "Site na fila"] : site === "gerando" ? ["selo-info", "Criando site…"] : site === "pronto" ? ["selo-ok", "Site pronto"] : site === "erro" ? ["selo-erro", "Site não saiu"] : revisado ? ["selo-ok", "Briefing pronto"] : ["", "Briefing a conferir"];
+  const [classe, rotulo] = site === "na_fila" ? ["selo-info", "Site na fila"] : site === "gerando" ? ["selo-info", "Criando site…"] : c.aprovar ? ["selo-alerta", "Site para aprovar"] : site === "pronto" ? ["selo-ok", "Site pronto"] : site === "erro" ? ["selo-erro", "Site não saiu"] : revisado ? ["selo-ok", "Briefing pronto"] : ["", "Briefing a conferir"];
   return (
     <span className={`selo mt-1.5 ${classe}`} title={site === "erro" ? (erro ?? undefined) : undefined}>
       {rotulo}
@@ -40,6 +41,7 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
   const [retorno, setRetorno] = useState<RespostaSite | null>(null);
   const [pedindo, pedir] = useTransition();
   const aptos = lista.filter(podeGerar);
+  const paraAprovar = lista.filter((c) => c.aprovar).length;
   const escolhidos = aptos.filter((c) => marcados.has(c.id));
   const marcar = (id: string) =>
     setMarcados((m) => {
@@ -64,7 +66,8 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
     if (lista.find((c) => c.id === id)?.etapa === etapa) return;
     iniciar(async () => {
       mover({ id, etapa });
-      await moverCartao(id, etapa);
+      const r = await moverCartao(id, etapa).catch(() => ({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." }));
+      setRetorno(!r || r.ok ? null : { ok: false, mensagem: r.mensagem });
     });
   };
 
@@ -95,6 +98,9 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
         >
           <Icone nome="brilho" className="h-3.5 w-3.5" /> Gerar sites em lote
         </button>
+      )}
+      {!selecionando && !retorno?.mensagem && paraAprovar > 0 && (
+        <span className="text-[13px] text-alerta">{paraAprovar === 1 ? "1 site espera sua aprovação." : `${paraAprovar} sites esperam sua aprovação.`}</span>
       )}
       {retorno?.mensagem && (
         <span role={retorno.ok ? "status" : "alert"} className={retorno.ok ? "text-ok" : "text-erro"}>
@@ -154,6 +160,14 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
                     </div>
                     {c.valor && <p className="num mt-1 text-[13px] text-ok">{c.valor}</p>}
                     <SeloBriefing c={c} />
+                    {c.aprovar && !selecionando && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <a href={`/p/${c.aprovar.slug}`} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm" aria-label={`Ver site de ${c.nome}`}>
+                          Ver
+                        </a>
+                        <AprovarSite previaId={c.aprovar.id} nome={c.nome} aoAprovar={() => setRetorno(null)} />
+                      </div>
+                    )}
                     {c.alerta && <p className="mt-1 text-[12px] text-alerta">{c.alerta}</p>}
                     {c.ultimo && <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-tinta-2">{c.ultimo}</p>}
                     <div className="mt-2 flex items-center justify-between gap-2">
