@@ -19,6 +19,7 @@ import { temSiteProprio } from "@/lib/site";
 import { apagarFotosDo } from "@/lib/sites/fotos";
 import { exigirUsuario } from "@/lib/sessao";
 import { normalizarNumero } from "@/lib/telefone";
+import { doCampo as texto } from "@/lib/texto";
 import { whatsapp } from "@/lib/whatsapp";
 import { publicarPrevia, tirarPreviaDoAr } from "@/lib/cloudflare-pages";
 
@@ -26,7 +27,6 @@ const eu = async () => {
   const u = await exigirUsuario();
   return { agente: "VOCE", agenteNome: u.nome };
 };
-const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const falha = (e: unknown): Resultado => ({ ok: false, mensagem: e instanceof Error ? e.message : String(e) });
 
 // ------------------------------------------------------------ Rastro
@@ -378,9 +378,9 @@ export async function enviarDoPainel(id: string, _: Resultado, f: FormData): Pro
   const t = texto(f, "texto");
   if (!t) return { ok: false, mensagem: "Escreva a mensagem." };
   try {
-    await enviarMensagem(id, t, autor, { manual: true, ignorarListaNegra: f.get("forcar") === "1", emAudio: f.get("audio") === "1" });
+    const r = await enviarMensagem(id, t, autor, { manual: true, ignorarListaNegra: f.get("forcar") === "1", emAudio: f.get("audio") === "1" });
     revalidatePath(`/negocios/${id}`);
-    return { ok: true, mensagem: f.get("audio") === "1" ? "Áudio enviado." : "Enviada." };
+    return { ok: true, mensagem: f.get("audio") === "1" ? "Áudio enviado." : "Enviada.", dados: { registro: r.eventoId } };
   } catch (e) {
     if (e instanceof EnvioBloqueado && e.motivo === "lista_negra") return { ok: false, mensagem: `${e.message} Reescreva ou envie mesmo assim.`, dados: { listaNegra: true } };
     return falha(e);

@@ -11,6 +11,7 @@ import { responderAgora } from "@/lib/ia/agente";
 import { salvarAgente, type ConfigAgente } from "@/lib/ia/config";
 import { ehOgg, ehWebm, webmParaOgg } from "@/lib/ogg";
 import { exigirUsuario } from "@/lib/sessao";
+import { doCampo } from "@/lib/texto";
 import { clonarVoz, falar, transcrever } from "@/lib/voz";
 
 const eu = async () => {
@@ -40,7 +41,7 @@ export async function decidirRascunho(eventoId: string, acao: "enviar" | "descar
     revalidatePath("/conversas");
     return { ok: true };
   }
-  const texto = String(f.get("texto") ?? r.texto).trim();
+  const texto = f.has("texto") ? doCampo(f, "texto") : r.texto.trim();
   try {
     await enviarMensagem(r.negocioId, texto, { ...autor, agenteNome: `${autor.agenteNome} (rascunho da IA)` }, { manual: true, porIa: texto === r.texto, tokens: r.tokens, emAudio: f.get("audio") === "1" });
     await db.evento.delete({ where: { id: eventoId } });
@@ -93,12 +94,12 @@ export async function salvarIa(_: Resultado, f: FormData): Promise<Resultado> {
 
 export async function enviarNaAvulsa(conversaId: string, _: Resultado, f: FormData): Promise<Resultado> {
   await exigirUsuario();
-  const t = String(f.get("texto") ?? "").trim();
+  const t = doCampo(f, "texto");
   if (!t) return { ok: false, mensagem: "Escreva a mensagem." };
   try {
-    await enviarAvulsa(conversaId, t, { ignorarListaNegra: f.get("forcar") === "1", emAudio: f.get("audio") === "1" });
+    const r = await enviarAvulsa(conversaId, t, { ignorarListaNegra: f.get("forcar") === "1", emAudio: f.get("audio") === "1" });
     revalidatePath("/conversas");
-    return { ok: true, mensagem: "Enviada." };
+    return { ok: true, mensagem: "Enviada.", dados: { registro: r.mensagemId } };
   } catch (e) {
     if (e instanceof EnvioBloqueado && e.motivo === "lista_negra") return { ok: false, mensagem: `${e.message} Reescreva ou envie mesmo assim.`, dados: { listaNegra: true } };
     return falha(e);
@@ -143,10 +144,11 @@ export async function enviarGravacao(alvo: { negocioId?: string; conversaId?: st
     const g = await lerGravacao(f);
     // O que você falou também vira texto (se houver Transcrição): a IA e o histórico entendem.
     const transcricao = await transcrever(g.audio, g.mime, { tipo: "transcricao", negocioId: alvo.negocioId ?? null }).catch(() => null);
-    if (alvo.negocioId) await enviarMensagem(alvo.negocioId, transcricao ?? "", autor, { manual: true, ignorarListaNegra: true, audioPronto: { ...g, transcricao } });
-    else if (alvo.conversaId) await enviarAvulsa(alvo.conversaId, "", { ignorarListaNegra: true, audioPronto: { ...g, transcricao } });
+    let registro: string | undefined;
+    if (alvo.negocioId) registro = (await enviarMensagem(alvo.negocioId, transcricao ?? "", autor, { manual: true, ignorarListaNegra: true, audioPronto: { ...g, transcricao } })).eventoId;
+    else if (alvo.conversaId) registro = (await enviarAvulsa(alvo.conversaId, "", { ignorarListaNegra: true, audioPronto: { ...g, transcricao } })).mensagemId;
     revalidatePath("/conversas");
-    return { ok: true, mensagem: "Áudio enviado." };
+    return { ok: true, mensagem: "Áudio enviado.", dados: { registro } };
   } catch (e) {
     return falha(e);
   }
@@ -155,15 +157,15 @@ export async function enviarGravacao(alvo: { negocioId?: string; conversaId?: st
 /** "Pede para a IA": você diz o que quer, ela escreve no tom da conversa e já manda (texto ou voz). */
 export async function iaEscreveEManda(negocioId: string, _: Resultado, f: FormData): Promise<Resultado> {
   const autor = await eu();
-  const instrucao = String(f.get("instrucao") ?? "").trim();
+  const instrucao = doCampo(f, "instrucao");
   const emAudio = f.get("audio") === "1";
   if (instrucao.length < 3) return { ok: false, mensagem: "Diga para a IA o que ela deve falar." };
   try {
     const r = await responderAgora(negocioId, { forcarRascunho: true, instrucao, veioDeAudio: emAudio });
     if (!r.texto) return { ok: false, mensagem: r.mensagem };
-    await enviarMensagem(negocioId, r.texto, { ...autor, agenteNome: `${autor.agenteNome} + IA` }, { manual: true, porIa: true, emAudio });
+    const e = await enviarMensagem(negocioId, r.texto, { ...autor, agenteNome: `${autor.agenteNome} + IA` }, { manual: true, porIa: true, emAudio });
     revalidatePath("/conversas");
-    return { ok: true, mensagem: emAudio ? "Áudio enviado." : "Mensagem enviada.", dados: { texto: r.texto } };
+    return { ok: true, mensagem: emAudio ? "Áudio enviado." : "Mensagem enviada.", dados: { texto: r.texto, registro: e.eventoId } };
   } catch (e) {
     if (e instanceof EnvioBloqueado && e.motivo === "lista_negra") return { ok: false, mensagem: `A IA escreveu termo da lista negra e nada saiu. ${e.message}` };
     return falha(e);

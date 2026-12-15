@@ -1,4 +1,4 @@
-import { Check, CheckCheck, Mic } from "lucide-react";
+import { Check, CheckCheck, ChevronDown, Clock, Mic } from "lucide-react";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 
@@ -15,7 +15,7 @@ const FUSO = "America/Sao_Paulo";
 
 /** *negrito*, _itálico_, ~riscado~ e links, como o WhatsApp mostra. */
 export function TextoWhatsapp({ texto }: { texto: string }) {
-  const linhas = texto.split("\n");
+  const linhas = texto.split(/\r?\n/);
   return (
     <>
       {linhas.map((linha, i) => (
@@ -62,6 +62,22 @@ export function Selo({ children }: { children: ReactNode }) {
   return <p className="mx-auto my-2.5 w-fit max-w-[85%] rounded-[8px] bg-[var(--wa-selo)] px-3 py-1 text-center text-[13px] text-[var(--wa-selo-texto)] [overflow-wrap:anywhere]">{children}</p>;
 }
 
+/** Nota do sistema no meio da conversa. Se for longa, a primeira linha resume e o resto abre no toque. */
+function Nota({ texto }: { texto: string }) {
+  const t = texto.trim();
+  const corte = t.indexOf("\n");
+  if (corte < 0) return <Selo>{t}</Selo>;
+  return (
+    <details className="group scroll-mb-4 mx-auto my-2.5 w-fit max-w-[85%] rounded-[8px] bg-[var(--wa-selo)] text-[13px] text-[var(--wa-selo-texto)] [overflow-wrap:anywhere]">
+      <summary className="flex items-center justify-center gap-1.5 px-3 py-1 pointer-coarse:min-h-11">
+        {t.slice(0, corte)}
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 group-open:rotate-180" strokeWidth={1.8} aria-hidden />
+      </summary>
+      <p className="whitespace-pre-line px-3 pb-2 pt-0.5">{t.slice(corte).trim()}</p>
+    </details>
+  );
+}
+
 export type MsgTela = {
   id: string;
   nossa: boolean;
@@ -75,7 +91,10 @@ export type MsgTela = {
   autor?: string | null;
   /** Mostra o botão "Transcrever" quando falta a transcrição (só eventos da esteira). */
   podeTranscrever?: boolean;
+  /** Ainda não saiu: relógio no lugar do ✓✓. */
+  saindo?: boolean;
 };
+export type Item = MsgTela | { id: string; nota: string; em: Date };
 
 export function Balao({ m, primeiraDoGrupo }: { m: MsgTela; primeiraDoGrupo: boolean }) {
   const audio = m.midia === "audio";
@@ -99,7 +118,7 @@ export function Balao({ m, primeiraDoGrupo }: { m: MsgTela; primeiraDoGrupo: boo
               <p className="px-1.5 pb-0.5 pt-1 text-[14px] leading-snug">
                 <TextoWhatsapp texto={m.transcricao} />
               </p>
-            ) : m.podeTranscrever && m.midiaUrl ? (
+            ) : m.saindo ? null : m.podeTranscrever && m.midiaUrl ? (
               <BotaoTranscrever eventoId={m.id} />
             ) : (
               <p className="px-1.5 text-[12px] text-[var(--wa-meta)]">
@@ -117,25 +136,32 @@ export function Balao({ m, primeiraDoGrupo }: { m: MsgTela; primeiraDoGrupo: boo
         )}
         <p className="mt-0.5 flex items-center justify-end gap-1 px-1.5 text-[11px] text-[var(--wa-meta)]">
           {hora(m.em)}
-          {m.nossa && (m.automatica ? <Check className="h-3.5 w-3.5" aria-label="enviada" /> : <CheckCheck className="h-3.5 w-3.5 text-[var(--wa-check)]" aria-label="enviada" />)}
+          {m.nossa &&
+            (m.saindo ? (
+              <Clock className="h-3 w-3" strokeWidth={2.2} aria-label="enviando" />
+            ) : m.automatica ? (
+              <Check className="h-3.5 w-3.5" aria-label="enviada" />
+            ) : (
+              <CheckCheck className="h-3.5 w-3.5 text-[var(--wa-check)]" aria-label="enviada" />
+            ))}
         </p>
       </div>
     </div>
   );
 }
 
-/** Lista de mensagens com separador de dia e agrupamento por autor. */
-export function Linha({ itens, extra }: { itens: (MsgTela | { id: string; nota: string; em: Date })[]; extra?: ReactNode }) {
+/** Lista de mensagens com separador de dia e agrupamento por autor. `antes` é o que já está logo acima dela. */
+export function Linha({ itens, extra, antes }: { itens: Item[]; extra?: ReactNode; antes?: Item }) {
   return (
     <div className="flex flex-col">
       {itens.map((x, i) => {
-        const ant = itens[i - 1];
+        const ant = itens[i - 1] ?? antes;
         const novoDia = !ant || !mesmoDia(ant.em, x.em);
         const primeira = novoDia || !ant || "nota" in ant || ("nossa" in x && "nossa" in ant && ant.nossa !== x.nossa);
         return (
           <Fragment key={x.id}>
             {novoDia && <Selo>{rotuloDia(x.em)}</Selo>}
-            {"nota" in x ? <Selo>{x.nota}</Selo> : <Balao m={x} primeiraDoGrupo={primeira} />}
+            {"nota" in x ? <Nota texto={x.nota} /> : <Balao m={x} primeiraDoGrupo={primeira} />}
           </Fragment>
         );
       })}

@@ -1,14 +1,15 @@
 "use client";
 
 import { AudioLines, ArrowDown, Headphones, Link2, LoaderCircle, Mic, Plus, SendHorizontal, Sparkles, Trash2, X } from "lucide-react";
-import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { useFormStatus } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 import { enviarGravacao, iaEscreveEManda, ouvirPrevia, sugerirComIa } from "@/acoes/conversas";
+import { chegaram, lerCaixa, mandar, mudarCaixa, useCaixa, type Falha, type Modo } from "@/components/caixa-mensagem";
 import type { Resultado } from "@/components/cliente";
 import { mmss, Ondas, useGravador } from "@/components/gravador";
 import { MenuAcoes } from "@/components/menu-acoes";
+import { Linha, type Item } from "@/components/whatsapp";
 
 /**
  * Mantém a conversa na última mensagem. Se você subiu para ler o que é antigo,
@@ -36,17 +37,27 @@ export function RolarFim({ chave }: { chave: string }) {
     const a = area();
     if (!a) return;
     let noFim = true;
+    let altura = a.clientHeight;
     const ver = () => {
+      // A área acabou de mudar de tamanho: isso não é você rolando.
+      if (a.clientHeight !== altura) return;
       noFim = a.scrollHeight - a.scrollTop - a.clientHeight < 40;
       if (noFim) setNova(false);
     };
-    // Teclado abriu ou a caixa de escrever cresceu: a última mensagem continua à vista.
-    const tamanho = new ResizeObserver(() => noFim && descer());
+    // Teclado abriu, entrou um aviso ou a caixa de escrever cresceu: a última mensagem continua à vista.
+    const tamanho = new ResizeObserver(() => {
+      altura = a.clientHeight;
+      if (noFim) descer();
+    });
+    // Abriu uma nota: ela aparece inteira, sem você precisar rolar.
+    const abriu = ({ target }: Event) => target instanceof HTMLDetailsElement && target.open && target.scrollIntoView({ block: "nearest" });
     ver();
     a.addEventListener("scroll", ver, { passive: true });
+    a.addEventListener("toggle", abriu, true);
     tamanho.observe(a);
     return () => {
       a.removeEventListener("scroll", ver);
+      a.removeEventListener("toggle", abriu, true);
       tamanho.disconnect();
     };
   }, []);
@@ -68,10 +79,25 @@ export function BaixarConta() {
   return null;
 }
 
-type Modo = "escrever" | "ia";
-
-/** O que foi digitado e não enviado fica guardado nesta aba, por conversa. */
-const chaveTexto = (id: string) => `garimpo:digitando:${id}`;
+/** O que você mandou aparece na conversa na hora, com um relógio, até o WhatsApp soltar. */
+export function Saindo({ conversa, autor, antes, registros }: { conversa: string; autor: string | null; antes?: Item; registros: string[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const vista = useRef(0);
+  const saindo = useCaixa(conversa).saindo.filter((x) => !x.registro || !registros.includes(x.registro));
+  const ultima = saindo.at(-1)?.id ?? 0;
+  useEffect(() => chegaram(conversa, registros), [conversa, registros]);
+  // Mandou: a conversa desce até ela, mesmo se você estava lendo o começo.
+  useLayoutEffect(() => {
+    const a = ref.current?.closest("[data-mensagens]");
+    if (a && ultima > vista.current) a.scrollTop = a.scrollHeight;
+    vista.current = Math.max(vista.current, ultima);
+  }, [ultima]);
+  return (
+    <div ref={ref}>
+      <Linha antes={antes} itens={saindo.map((x) => ({ id: String(x.id), nossa: true, texto: x.texto, em: x.em, autor, midia: x.audio ? "audio" : null, midiaUrl: x.audio, saindo: !x.registro }))} />
+    </div>
+  );
+}
 
 /**
  * Caixa de mensagem. No centro, escrever e mandar; com o campo vazio, gravar um
@@ -95,48 +121,34 @@ export function Escrever({
   temIa?: boolean;
 }) {
   const podeIa = temIa && !!negocioId;
-  const guarda = chaveTexto(negocioId ?? conversaId ?? "");
-  const [modo, setModo] = useState<Modo>("escrever");
-  const [rEscrever, enviar] = useActionState(acao, null);
-  const [rIa, pedirIa] = useActionState(negocioId ? iaEscreveEManda.bind(null, negocioId) : async () => null, null);
-  const [texto, setTexto] = useState("");
+  const conversa = negocioId ?? conversaId ?? "";
+  const { texto, modo, erro } = useCaixa(conversa);
   const [comoVoz, setComoVoz] = useState(false);
-  const [erro, setErro] = useState<{ texto: string; listaNegra?: boolean } | null>(null);
   const [ouvir, setOuvir] = useState<string | null>(null);
-  const [ocupado, iniciar] = useTransition();
-  const form = useRef<HTMLFormElement>(null);
+  const [sugerindo, pedirSugestao] = useTransition();
+  const [gerando, gerarVoz] = useTransition();
+  const mandouEm = useRef(0);
   const area = useRef<HTMLTextAreaElement>(null);
   const router = useRouter();
   const g = useGravador();
-  const r = modo === "ia" ? rIa : rEscrever;
   const vazio = !texto.trim();
 
-  useEffect(() => {
-    const t = sessionStorage.getItem(guarda);
-    if (t) setTexto(t);
-  }, [guarda]);
-  const escrever = (t: string) => {
-    setTexto(t);
-    try {
-      if (t) sessionStorage.setItem(guarda, t);
-      else sessionStorage.removeItem(guarda);
-    } catch {
-      /* sem armazenamento */
-    }
-  };
+  const escrever = (t: string) => mudarCaixa(conversa, { texto: t });
+  const setModo = (m: Modo) => mudarCaixa(conversa, { modo: m });
+  const setErro = (t: string | null) => mudarCaixa(conversa, { erro: t ? { texto: t } : null });
   const focar = () => requestAnimationFrame(() => area.current?.focus());
 
-  useEffect(() => {
-    if (!r) return;
-    if (r.ok) {
-      escrever("");
-      setErro(null);
-      setOuvir(null);
-      setModo("escrever");
-      router.refresh();
-    } else setErro({ texto: r.mensagem ?? "Não saiu. Tente de novo.", listaNegra: r.dados?.listaNegra === true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [r]);
+  function enviar(forcar = false) {
+    const c = lerCaixa(conversa);
+    if (!c.texto.trim()) return;
+    const f = new FormData();
+    f.set(c.modo === "ia" ? "instrucao" : "texto", c.texto);
+    if (comoVoz) f.set("audio", "1");
+    if (forcar) f.set("forcar", "1");
+    mandouEm.current = Date.now();
+    setOuvir(null);
+    mandar(conversa, c, () => (c.modo === "ia" && negocioId ? iaEscreveEManda(negocioId, null, f) : acao(null, f)), () => router.refresh());
+  }
   useLayoutEffect(() => {
     const a = area.current;
     if (!a) return;
@@ -149,24 +161,22 @@ export function Escrever({
     if (!b) return;
     const f = new FormData();
     f.append("gravacao", new File([b], `voz.${b.type.includes("ogg") ? "ogg" : b.type.includes("mp4") ? "m4a" : "webm"}`, { type: b.type }));
-    iniciar(async () => {
-      setErro(null);
-      const res = await enviarGravacao({ negocioId, conversaId }, null, f);
-      if (res?.ok) router.refresh();
-      else setErro({ texto: res?.mensagem ?? "O áudio não saiu. Grave de novo." });
+    mandar(conversa, { texto: "", modo: "escrever", audio: URL.createObjectURL(b) }, () => enviarGravacao({ negocioId, conversaId }, null, f), () => router.refresh());
+  }
+
+  function sugerir() {
+    setErro(null);
+    pedirSugestao(async () => {
+      const s = await sugerirComIa(negocioId!).catch(() => null);
+      const jaEscrito = lerCaixa(conversa).texto.trim();
+      if (s?.ok && typeof s.dados?.texto === "string") escrever(jaEscrito ? `${jaEscrito}\n${s.dados.texto}` : s.dados.texto);
+      else setErro(s?.mensagem ?? "A IA não respondeu. Tente de novo.");
+      focar();
     });
   }
 
-  const sugerir = () =>
-    iniciar(async () => {
-      setErro(null);
-      const s = await sugerirComIa(negocioId!).catch(() => null);
-      if (s?.ok && typeof s.dados?.texto === "string") escrever(s.dados.texto);
-      else setErro({ texto: s?.mensagem ?? "A IA não respondeu. Tente de novo." });
-      focar();
-    });
-
-  const falha = erro ?? (g.erro ? { texto: g.erro, listaNegra: false } : null);
+  const falha: Falha | null = erro ?? (g.erro ? { texto: g.erro } : null);
+  const nomeEnviar = modo === "ia" ? "Pedir para a IA escrever e mandar" : "Enviar";
   const redondo = "grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full transition-transform duration-100 active:scale-95 disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:w-11";
 
   return (
@@ -176,8 +186,13 @@ export function Escrever({
           <div role="alert" className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-erro-suave px-3 py-2 text-[14px] text-erro">
             <span className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">{falha.texto}</span>
             {falha.listaNegra && !vazio && (
-              <button type="submit" form="caixa-mensagem" name="forcar" value="1" className="btn btn-perigo btn-sm">
+              <button type="button" onClick={() => (enviar(true), focar())} className="btn btn-perigo btn-sm">
                 Enviar mesmo assim
+              </button>
+            )}
+            {falha.repetir && (
+              <button type="button" onClick={falha.repetir} className="btn btn-linha btn-sm">
+                Tentar de novo
               </button>
             )}
           </div>
@@ -191,12 +206,12 @@ export function Escrever({
               <button
                 type="button"
                 className="btn btn-linha btn-sm"
-                disabled={vazio || ocupado}
+                disabled={vazio || gerando}
                 onClick={() =>
-                  iniciar(async () => {
+                  gerarVoz(async () => {
                     const o = await ouvirPrevia(texto).catch(() => null);
                     if (o?.ok && typeof o.dados?.url === "string") setOuvir(o.dados.url);
-                    else setErro({ texto: o?.mensagem ?? "Não deu para gerar a voz. Tente de novo." });
+                    else setErro(o?.mensagem ?? "Não deu para gerar a voz. Tente de novo.");
                   })
                 }
               >
@@ -222,8 +237,7 @@ export function Escrever({
             </button>
           </div>
         ) : (
-          <form ref={form} id="caixa-mensagem" action={modo === "ia" ? pedirIa : enviar} className="flex items-end gap-2">
-            <input type="hidden" name="audio" value={comoVoz ? "1" : ""} />
+          <form onSubmit={(e) => (e.preventDefault(), enviar())} className="flex items-end gap-2">
             {(podeIa || temVoz || previa) && (
               <MenuAcoes rotulo={<Plus className="h-5 w-5" strokeWidth={1.8} />} nome="Mais opções de envio" botao={`${redondo} text-tinta-2 hover:bg-realce`}>
                 {podeIa && modo !== "ia" && (
@@ -246,7 +260,6 @@ export function Escrever({
             <div className="flex min-w-0 flex-1 items-end rounded-[20px] border border-linha-forte bg-superficie pl-4 pr-1 focus-within:border-foco">
               <textarea
                 ref={area}
-                name={modo === "ia" ? "instrucao" : "texto"}
                 rows={1}
                 value={texto}
                 enterKeyHint="send"
@@ -254,7 +267,7 @@ export function Escrever({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
-                    if (!vazio) form.current?.requestSubmit();
+                    enviar();
                   }
                 }}
                 aria-label={modo === "ia" ? "O que a IA deve falar" : "Mensagem"}
@@ -262,18 +275,33 @@ export function Escrever({
                 className="max-h-40 min-h-[38px] w-full min-w-0 resize-none bg-transparent py-[7px] text-[15px] leading-6 outline-none placeholder:text-tinta-3 pointer-coarse:min-h-[42px] pointer-coarse:py-[9px] pointer-coarse:text-[16px]"
               />
               {podeIa && vazio && modo === "escrever" && (
-                <button type="button" onClick={sugerir} disabled={ocupado} title="A IA escreve aqui e você confere antes de enviar" className="mb-[3px] inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-tinta-2 hover:bg-realce disabled:opacity-60 pointer-coarse:h-9">
-                  {ocupado ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
-                  {ocupado ? "Escrevendo…" : "Sugerir"}
+                <button type="button" onClick={sugerir} disabled={sugerindo} title="A IA escreve aqui e você confere antes de enviar" className="mb-[3px] inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-tinta-2 hover:bg-realce disabled:opacity-60 pointer-coarse:h-9">
+                  {sugerindo ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
+                  {sugerindo ? "Escrevendo…" : "Sugerir"}
                 </button>
               )}
             </div>
             {vazio && modo === "escrever" ? (
-              <button type="button" onClick={() => (setErro(null), void g.iniciar())} disabled={ocupado} aria-label="Gravar áudio" title="Gravar áudio" className={`${redondo} bg-[var(--wa-verde)] text-[var(--wa-verde-texto)]`}>
+              <button
+                type="button"
+                onClick={() => {
+                  // O microfone entra no lugar do Enviar: um segundo toque apressado não começa a gravar.
+                  if (Date.now() - mandouEm.current < 700) return;
+                  setErro(null);
+                  void g.iniciar();
+                }}
+                disabled={sugerindo}
+                aria-label="Gravar áudio"
+                title="Gravar áudio"
+                className={`${redondo} bg-[var(--wa-verde)] text-[var(--wa-verde-texto)]`}
+              >
                 <Mic className="h-[19px] w-[19px]" />
               </button>
             ) : (
-              <BotaoEnviar ia={modo === "ia"} vazio={vazio} className={`${redondo} bg-[var(--wa-verde)] text-[var(--wa-verde-texto)]`} />
+              // Tocar em Enviar não tira o cursor da caixa: no celular, o teclado continua aberto.
+              <button type="submit" disabled={vazio} onMouseDown={(e) => e.preventDefault()} aria-label={nomeEnviar} title={nomeEnviar} className={`${redondo} bg-[var(--wa-verde)] text-[var(--wa-verde-texto)]`}>
+                <SendHorizontal className="h-[18px] w-[18px]" />
+              </button>
             )}
           </form>
         )}
@@ -293,15 +321,5 @@ function Faixa({ icone, texto, aoFechar, children }: { icone: ReactNode; texto: 
         <X className="h-4 w-4" strokeWidth={1.8} />
       </button>
     </div>
-  );
-}
-
-function BotaoEnviar({ ia, vazio, className }: { ia: boolean; vazio: boolean; className: string }) {
-  const { pending } = useFormStatus();
-  const nome = pending ? "Enviando" : ia ? "Pedir para a IA escrever e mandar" : "Enviar";
-  return (
-    <button type="submit" disabled={pending || vazio} aria-label={nome} title={nome} aria-busy={pending} className={className}>
-      {pending ? <LoaderCircle className="h-[18px] w-[18px] animate-spin" /> : <SendHorizontal className="h-[18px] w-[18px]" />}
-    </button>
   );
 }

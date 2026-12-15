@@ -213,6 +213,41 @@ export function Atualizar({ segundos = 5 }: { segundos?: number }) {
 }
 
 /**
+ * Pergunta se algo mudou desde que a tela foi feita (`marca`) e só então refaz.
+ * A pergunta é minúscula: dá para ser frequente sem gastar a internet do celular.
+ */
+export function AoMudar({ url, marca, segundos = 4 }: { url: string; marca: string; segundos?: number }) {
+  const router = useRouter();
+  useEffect(() => {
+    let vez = 0;
+    let espera: ReturnType<typeof setTimeout>;
+    const marcar = () => {
+      clearTimeout(espera);
+      espera = setTimeout(ver, segundos * 1000);
+    };
+    async function ver() {
+      const minha = ++vez;
+      if (document.visibilityState !== "visible") return;
+      const r = (await fetch(url, { cache: "no-store" })
+        .then((x) => (x.ok ? x.json() : null))
+        .catch(() => null)) as { marca?: string } | null;
+      if (minha !== vez) return;
+      if (r?.marca && r.marca !== marca) router.refresh();
+      marcar();
+    }
+    // Voltou para a aba (ou desbloqueou o celular): confere na hora.
+    document.addEventListener("visibilitychange", ver);
+    marcar();
+    return () => {
+      vez = -1;
+      clearTimeout(espera);
+      document.removeEventListener("visibilitychange", ver);
+    };
+  }, [router, url, marca, segundos]);
+  return null;
+}
+
+/**
  * Pergunta antes de enviar o formulário em volta. `titulo` diz o que vai
  * acontecer e com quem; `aviso`, o que não tem volta; `sim`, o botão que faz.
  * A pergunta fica fora do formulário (no fim da página): funciona de dentro de

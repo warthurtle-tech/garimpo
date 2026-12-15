@@ -4,11 +4,11 @@ import Link from "next/link";
 import { apagarAvulsa, enviarNaAvulsa, salvarIa, virarNegocio } from "@/acoes/conversas";
 import { conectarWhatsapp, desconectarWhatsapp, enviarDoPainel, pausarConversa } from "@/acoes/operacao";
 import { BuscaViva } from "@/components/busca-viva";
-import { Atualizar, Confirmar, Enviar, Form } from "@/components/cliente";
-import { BaixarConta, Escrever, RolarFim } from "@/components/conversa";
+import { AoMudar, Atualizar, Confirmar, Enviar, Form } from "@/components/cliente";
+import { BaixarConta, Escrever, RolarFim, Saindo } from "@/components/conversa";
 import { Gaveta } from "@/components/gaveta";
 import { Avatar, Campo, SeloEtapa, Vazio } from "@/components/ui";
-import { hora, Linha, mesmoDia, Selo, type MsgTela } from "@/components/whatsapp";
+import { hora, Linha, mesmoDia, Selo, type Item, type MsgTela } from "@/components/whatsapp";
 import { Rascunho } from "@/components/whatsapp-cliente";
 import { configBot } from "@/lib/bot/config";
 import { configConversa, enderecoPublico } from "@/lib/config";
@@ -17,9 +17,11 @@ import { db } from "@/lib/db";
 import { AGENTES, NOME_ETAPA, type Etapa } from "@/lib/etapas";
 import { lerAgente } from "@/lib/ia/config";
 import { iaLigada } from "@/lib/ia/modelo";
+import { marcaConversas } from "@/lib/marca-conversas";
 import { urlMidia } from "@/lib/midia";
 import { conversasEsperando } from "@/lib/pendencias";
 import { inicioDoDia } from "@/lib/regras";
+import { exigirUsuario } from "@/lib/sessao";
 import { numeroLegivel } from "@/lib/telefone";
 import { semAcento } from "@/lib/texto";
 import { vozLigada } from "@/lib/voz";
@@ -32,12 +34,12 @@ const NOME_ESTADO: Record<string, string> = {
   fora_do_ar: "WhatsApp fora do ar",
   desconectado: "WhatsApp desconectado",
   aguardando_qr: "Ler o QR code",
-  reconectando: "Reconectando o WhatsApp",
+  reconectando: "Reconectando",
   conectado: "WhatsApp",
 };
 
-/** Para caber ao lado do título nos celulares mais estreitos. */
-const NOME_CURTO: Record<string, string> = { fora_do_ar: "Fora do ar", desconectado: "Desconectado", reconectando: "Reconectando" };
+/** Para caber ao lado do título na coluna do computador e nos celulares mais estreitos. */
+const NOME_CURTO: Record<string, string> = { fora_do_ar: "Fora do ar", desconectado: "Desconectado" };
 
 const NOME_IA: Record<string, string> = { anthropic: "Claude", openai: "ChatGPT", google: "Gemini", xai: "Grok", deepseek: "DeepSeek", openrouter: "OpenRouter", compativel: "IA própria" };
 
@@ -56,6 +58,9 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
   const { n: selecionado, a: avulsaId, f = "todas", ver, q: busca = "" } = await searchParams;
   const fora = ver === "todas";
   const procurando = semAcento(busca.trim());
+  const usuario = await exigirUsuario();
+  // Antes de ler as mensagens: se chegar uma no meio do caminho, a tela percebe e se refaz.
+  const marca = await marcaConversas();
   await marcarAntigasComoLidas();
 
   // Abrir a conversa marca as respostas como lidas.
@@ -142,12 +147,12 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
         include: { eventos: { where: { tipo: { in: [...TIPOS, "NOTA", "RASCUNHO_IA"] } }, orderBy: { criadoEm: "asc" } }, previas: { where: { status: { not: "DESCARTADA" }, aConferir: false }, orderBy: { criadoEm: "desc" }, take: 1 } },
       })
     : null;
-  const avulsa = !conversa && avulsaId ? await db.conversaAvulsa.findUnique({ where: { id: avulsaId }, include: { mensagens: { orderBy: { criadoEm: "asc" }, take: 500 } } }) : null;
+  const avulsa = !conversa && avulsaId ? await db.conversaAvulsa.findUnique({ where: { id: avulsaId }, include: { mensagens: { orderBy: { criadoEm: "desc" }, take: 500 } } }) : null;
   const [envio, base] = conversa ? await Promise.all([situacaoEnvio(conversa.id, true), enderecoPublico()]) : [null, ""];
   const conectado = s.estado === "conectado";
   const aberta = !!(conversa || avulsa);
 
-  const itensNegocio = conversa
+  const itensNegocio: Item[] = conversa
     ? conversa.eventos
         .filter((e) => e.tipo !== "RASCUNHO_IA")
         .map((e) =>
@@ -170,8 +175,9 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
     : [];
   const rascunho = conversa?.eventos.find((e) => e.tipo === "RASCUNHO_IA");
   const itensAvulsa: MsgTela[] = avulsa
-    ? avulsa.mensagens.map((m) => ({ id: m.id, nossa: m.deMim, texto: m.texto, em: m.criadoEm, midia: m.midia, midiaUrl: urlMidia(m.midiaArquivo), transcricao: m.transcricao, automatica: m.automatica }))
+    ? avulsa.mensagens.map((m) => ({ id: m.id, nossa: m.deMim, texto: m.texto, em: m.criadoEm, midia: m.midia, midiaUrl: urlMidia(m.midiaArquivo), transcricao: m.transcricao, automatica: m.automatica })).reverse()
     : [];
+  const ultimos = (itens: Item[]) => itens.slice(-30).map((x) => x.id);
   const nomeAvulsa = avulsa ? avulsa.nome || numeroLegivel(avulsa.telefone) || avulsa.jid.split("@")[0] : "";
   const previa = conversa?.previas[0];
 
@@ -191,8 +197,8 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
 
   return (
     <div data-conversas className="grid h-full lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
-      {(s.estado === "aguardando_qr" || s.estado === "reconectando") && <Atualizar segundos={4} />}
-      {conectado && <Atualizar segundos={20} />}
+      {s.estado !== "sem_configuracao" && <Atualizar segundos={s.estado === "aguardando_qr" || s.estado === "reconectando" ? 4 : 20} />}
+      {conectado && <AoMudar url="/api/conversas/marca" marca={marca} />}
       {marcou > 0 && <BaixarConta key={selecionado} />}
 
       <section aria-label="Lista de conversas" className={`min-h-0 flex-col border-linha bg-superficie lg:flex lg:border-r ${aberta ? "hidden" : "flex"}`}>
@@ -300,6 +306,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
               <div className="mx-auto flex min-h-full max-w-[820px] flex-col justify-end">
                 {itensNegocio.length === 0 && <Selo>Nenhuma mensagem ainda. Mande a primeira.</Selo>}
                 <Linha itens={itensNegocio} extra={rascunho ? <Rascunho key={rascunho.id} id={rascunho.id} texto={rascunho.texto} motivo={rascunho.transcricao} temVoz={!!voz} /> : null} />
+                <Saindo key={`saindo-${conversa.id}`} conversa={conversa.id} autor={usuario.nome} antes={itensNegocio.at(-1)} registros={ultimos(itensNegocio)} />
                 <RolarFim key={conversa.id} chave={String(conversa.eventos.length)} />
               </div>
             </div>
@@ -352,7 +359,8 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
               <div className="mx-auto flex min-h-full max-w-[820px] flex-col justify-end">
                 <Selo>Este número não está na esteira. Só você responde por aqui, o bot não entra.</Selo>
                 <Linha itens={itensAvulsa} />
-                <RolarFim key={avulsa.id} chave={String(avulsa.mensagens.length)} />
+                <Saindo key={`saindo-${avulsa.id}`} conversa={avulsa.id} autor={null} antes={itensAvulsa.at(-1)} registros={ultimos(itensAvulsa)} />
+                <RolarFim key={avulsa.id} chave={itensAvulsa.at(-1)?.id ?? ""} />
               </div>
             </div>
             <Escrever key={avulsa.id} acao={enviarNaAvulsa.bind(null, avulsa.id)} conversaId={avulsa.id} temVoz={!!voz} />
@@ -434,6 +442,7 @@ function ListaVazia({ busca, fora, f, semWhatsapp }: { busca: string; fora: bool
 
 /** Botão do WhatsApp: discreto quando está ligado, vermelho quando mensagem nenhuma sai. */
 function AjustesWhatsapp({ s, conectado }: { s: Awaited<ReturnType<typeof situacaoWhatsapp>>; conectado: boolean }) {
+  const voltando = s.estado === "reconectando";
   return (
     <Gaveta
       icone={null}
@@ -443,8 +452,8 @@ function AjustesWhatsapp({ s, conectado }: { s: Awaited<ReturnType<typeof situac
           <span className={`ponto ${conectado ? "bg-ok" : "bg-erro"}`} aria-hidden />
           {NOME_CURTO[s.estado] ? (
             <>
-              <span className="max-[359px]:hidden">{NOME_ESTADO[s.estado]}</span>
-              <span className="min-[360px]:hidden">{NOME_CURTO[s.estado]}</span>
+              <span className="max-[359px]:hidden lg:hidden">{NOME_ESTADO[s.estado]}</span>
+              <span className="hidden max-[359px]:inline lg:inline">{NOME_CURTO[s.estado]}</span>
             </>
           ) : (
             NOME_ESTADO[s.estado]
@@ -457,6 +466,8 @@ function AjustesWhatsapp({ s, conectado }: { s: Awaited<ReturnType<typeof situac
     >
       <div className="flex flex-col items-start gap-4">
         {s.detalhe && !conectado && <p className="text-[14px] text-tinta-2 [overflow-wrap:anywhere]">{s.detalhe}</p>}
+        {voltando && <p className="text-[14px] text-tinta-2">Caiu e está voltando sozinho. Costuma levar menos de um minuto. Se demorar, desconecte e leia um QR code novo.</p>}
+        {s.estado === "aguardando_qr" && !s.qr && <p className="text-[14px] text-tinta-2">O código está sendo criado. Aparece aqui em alguns segundos.</p>}
         {s.qr && (
           <>
             <p className="text-[14px] text-tinta-2">No celular, abra o WhatsApp, toque em Aparelhos conectados, depois em Conectar aparelho, e aponte para o código.</p>
@@ -468,7 +479,7 @@ function AjustesWhatsapp({ s, conectado }: { s: Awaited<ReturnType<typeof situac
           <Link href="/conexoes?g=whatsapp" className="btn btn-acao">
             Escolher como ligar
           </Link>
-        ) : conectado ? (
+        ) : conectado || voltando ? (
           <form action={desconectarWhatsapp}>
             <Confirmar titulo="Desconectar o WhatsApp?" aviso="O bot para de receber e de responder até você ler um QR code novo." sim="Desconectar" className="btn btn-perigo">
               Desconectar este número

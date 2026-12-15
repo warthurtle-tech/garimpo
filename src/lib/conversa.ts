@@ -366,11 +366,11 @@ export async function enviarAvulsa(conversaId: string, texto: string, opcoes: { 
     }
   }
   const r = fala ? await cliente.enviarAudio(conv.jid, fala.audio, fala.mime) : await cliente.enviar(conv.jid, texto, { primeira: false });
-  await db.$transaction([
+  const [mensagem] = await db.$transaction([
     db.mensagemAvulsa.create({ data: { conversaId: conv.id, externoId: r.id, deMim: true, texto: fala ? "[áudio]" : texto, ...(fala ? { midia: "audio", midiaArquivo: fala.arquivo, transcricao: opcoes.audioPronto ? (opcoes.audioPronto.transcricao ?? null) : texto } : {}), criadoEm: r.em } }),
     db.conversaAvulsa.update({ where: { id: conv.id }, data: { ultimaEm: r.em, naoLidas: 0 } }),
   ]);
-  return { externoId: r.id };
+  return { externoId: r.id, mensagemId: mensagem.id };
 }
 
 /** Põe a conversa avulsa na esteira: cria o negócio e leva as mensagens junto. */

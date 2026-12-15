@@ -2,10 +2,10 @@
 
 import { Pause, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 
 import { decidirRascunho, transcreverDeNovo } from "@/acoes/conversas";
-import { Enviar } from "@/components/cliente";
+import { Enviar, useFormulario } from "@/components/cliente";
 
 const mmss = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
 
@@ -133,8 +133,7 @@ export function BotaoTranscrever({ eventoId }: { eventoId: string }) {
 
 /** Rascunho da IA: você lê, muda o que quiser e envia (ou descarta). */
 export function Rascunho({ id, texto, motivo, temVoz }: { id: string; texto: string; motivo: string | null; temVoz: boolean }) {
-  const [enviarR, enviar] = useActionState(decidirRascunho.bind(null, id, "enviar"), null);
-  const [, descartar] = useActionState(decidirRascunho.bind(null, id, "descartar"), null);
+  const { ref, estado: r, despachar } = useFormulario((antes, f) => decidirRascunho(id, f.get("acao") === "descartar" ? "descartar" : "enviar", antes, f));
   const [valor, setValor] = useState(texto);
   const area = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -143,26 +142,31 @@ export function Rascunho({ id, texto, motivo, temVoz }: { id: string; texto: str
     a.style.height = "0px";
     a.style.height = `${Math.min(320, a.scrollHeight + 2)}px`;
   }, [valor]);
+  // O texto cresceu ou entrou um aviso: o Enviar continua à vista.
+  const mudou = valor !== texto || !!r;
+  useLayoutEffect(() => {
+    if (mudou) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [ref, mudou, valor, r]);
   const router = useRouter();
   useEffect(() => {
-    if (enviarR?.ok) router.refresh();
-  }, [enviarR, router]);
+    if (r?.ok) router.refresh();
+  }, [r, router]);
   return (
     <div className="mt-3 flex justify-end">
-      <form action={enviar} className="w-[min(480px,92%)] rounded-[10px] border border-linha-forte bg-superficie p-3 text-tinta">
+      <form ref={ref} action={despachar} className="w-[min(480px,92%)] scroll-mb-4 rounded-[10px] border border-linha-forte bg-superficie p-3 text-tinta">
         <p className="text-[13px] font-medium text-tinta-2">Rascunho da IA, ainda não enviado</p>
         <textarea ref={area} name="texto" value={valor} onChange={(e) => setValor(e.target.value)} rows={2} aria-label="Texto do rascunho" className="campo mt-2 resize-none" />
         {motivo && <p className="mt-1.5 text-[13px] text-tinta-3">{motivo}</p>}
-        {enviarR && !enviarR.ok && (
+        {r && !r.ok && (
           <p role="alert" className="mt-1.5 text-[13px] text-erro">
-            {enviarR.mensagem}
+            {r.mensagem}
           </p>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Enviar className="btn btn-acao btn-sm" pendente="Enviando…">
+          <Enviar name="acao" value="enviar" className="btn btn-acao btn-sm" pendente="Enviando…">
             Enviar
           </Enviar>
-          <button formAction={descartar} className="btn btn-fantasma btn-sm">
+          <button name="acao" value="descartar" className="btn btn-fantasma btn-sm">
             Descartar
           </button>
           {temVoz && (

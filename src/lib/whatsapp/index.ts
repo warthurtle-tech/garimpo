@@ -41,8 +41,27 @@ async function http<T>(url: string, init: RequestInit & { timeoutMs?: number } =
   const texto = await r.text();
   if (r.status === 409) throw new WhatsappIndisponivel("WhatsApp desconectado");
   if (r.status === 401 || r.status === 403) throw new Error(`O WhatsApp recusou a chave (${r.status}). Confira em Conexões, WhatsApp.`);
-  if (!r.ok) throw new Error(`${new URL(url).host} respondeu ${r.status}: ${texto.slice(0, 240)}`);
+  if (!r.ok) {
+    // O detalhe técnico fica no registro do servidor; na tela vai o que dá para entender.
+    console.error(`[whatsapp] ${new URL(url).host} respondeu ${r.status}: ${texto.slice(0, 240)}`);
+    if (/"exists"\s*:\s*false/.test(texto)) throw new Error("Este número não tem WhatsApp.");
+    if (r.status >= 500) throw new Error(`O programa do WhatsApp deu erro (${r.status}). Tente de novo em um minuto.`);
+    const motivo = motivoDe(texto);
+    throw new Error(`O WhatsApp não aceitou (${r.status})${motivo ? `: ${motivo}` : ""}.`);
+  }
   return (texto ? JSON.parse(texto) : {}) as T;
+}
+
+/** O motivo que o provedor escreveu, sem o resto da resposta. */
+function motivoDe(texto: string): string {
+  try {
+    const j = JSON.parse(texto) as { error?: unknown; message?: unknown; response?: { message?: unknown } };
+    const m = (j.error as { message?: unknown } | undefined)?.message ?? j.response?.message ?? j.message ?? j.error;
+    const t = Array.isArray(m) ? m.filter((x) => typeof x === "string").join(", ") : m;
+    return typeof t === "string" ? t.slice(0, 160).replace(/\.$/, "") : "";
+  } catch {
+    return "";
+  }
 }
 
 const sem = (base: string) => base.replace(/\/+$/, "");
@@ -95,14 +114,22 @@ function evolution(v: Valores): ClienteWhatsapp {
       try {
         const r = await http<{ instance?: { state?: string } }>(`${base}/instance/connectionState/${inst}`, { headers: h, timeoutMs: 6000 });
         const s = r.instance?.state;
-        return { provedor: "evolution", estado: s === "open" ? "conectado" : s === "connecting" ? "aguardando_qr" : "desconectado", qr: null, numero: null };
+        if (s !== "connecting") return { provedor: "evolution", estado: s === "open" ? "conectado" : "desconectado", qr: null, numero: null };
+        // "connecting" vale para três coisas, e o que ela tem gravado diz qual: "open", caiu e está voltando sozinha;
+        // "close", o QR code ainda está sendo criado; "connecting", há código para ler. Nos dois primeiros casos
+        // ela devolveria o código da conexão passada, que não serve mais.
+        const [i] = await http<{ connectionStatus?: string }[]>(`${base}/instance/fetchInstances?instanceName=${inst}`, { headers: h, timeoutMs: 6000 }).catch(() => []);
+        if (i?.connectionStatus === "open") return { provedor: "evolution", estado: "reconectando", qr: null, numero: null };
+        const c = i?.connectionStatus === "close" ? null : await http<{ base64?: string }>(`${base}/instance/connect/${inst}`, { headers: h, timeoutMs: 6000 }).catch(() => null);
+        return { provedor: "evolution", estado: "aguardando_qr", qr: c?.base64 ?? null, numero: null };
       } catch (e) {
         return fora("evolution", e instanceof Error ? e.message : String(e));
       }
     },
     async conectar() {
-      const r = await http<{ base64?: string }>(`${base}/instance/connect/${inst}`, { headers: h });
-      return { provedor: "evolution", estado: r.base64 ? "aguardando_qr" : "conectado", qr: r.base64 ?? null, numero: null };
+      const r = await http<{ base64?: string; error?: boolean; instance?: { state?: string } }>(`${base}/instance/connect/${inst}`, { headers: h });
+      if (r.error) throw new Error("O programa do WhatsApp não conseguiu criar o código. Tente de novo em um minuto.");
+      return { provedor: "evolution", estado: r.instance?.state === "open" ? "conectado" : "aguardando_qr", qr: r.base64 ?? null, numero: null };
     },
     async desconectar() {
       await http(`${base}/instance/logout/${inst}`, { method: "DELETE", headers: h }).catch(() => null);

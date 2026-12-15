@@ -11,3 +11,6 @@ export const enderecoCurto = (url: string) =>
     .replace(/^https?:\/\/(www\.)?/i, "")
     .replace(/[?#].*$/, "")
     .replace(/\/$/, "");
+
+/** Texto de um campo do formulário. O navegador manda a quebra de linha como \r\n, e na mensagem ela sairia dobrada. */
+export const doCampo = (f: FormData, campo: string) => String(f.get(campo) ?? "").replace(/\r\n?/g, "\n").trim();
