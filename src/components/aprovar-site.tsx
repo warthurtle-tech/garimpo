@@ -1,10 +1,10 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { aprovarSiteDoLead } from "@/acoes/sites";
+import { DoisTextos } from "@/components/cliente";
 
 /** Libera um site montado pela IA: o lead vai para "Prévia pronta" e o link passa a valer para envio. */
 export function AprovarSite({ previaId, nome, aoAprovar }: { previaId: string; nome: string; aoAprovar?: () => void }) {
@@ -21,10 +21,10 @@ export function AprovarSite({ previaId, nome, aoAprovar }: { previaId: string; n
   return (
     <>
       <button type="button" className="btn btn-acao btn-sm" onClick={aprovar} disabled={indo} aria-label={`Aprovar site de ${nome}`}>
-        <Check className="h-3.5 w-3.5" /> {indo ? "Aprovando…" : "Aprovar"}
+        <DoisTextos um="Aprovar" outro="Aprovando…" trocado={indo} />
       </button>
       {erro && (
-        <span role="alert" className="basis-full text-[12px] text-erro">
+        <span role="alert" className="order-last basis-full text-[13px] text-erro">
           {erro}
         </span>
       )}

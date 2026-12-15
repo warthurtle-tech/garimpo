@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useFormStatus } from "react-dom";
+import { createPortal, useFormStatus } from "react-dom";
 
 /** Gaveta/expansível em volta: o formulário fecha ela quando salva. */
 export const Fechavel = createContext<(() => void) | null>(null);
@@ -36,10 +36,10 @@ export function abrirModal(d: HTMLDialogElement | null) {
 }
 
 /** Botão de envio que mostra "aguarde" enquanto a ação roda. */
-export function Enviar({ children, className = "btn btn-acao", pendente = "Aguarde…", name, value }: { children: ReactNode; className?: string; pendente?: string; name?: string; value?: string }) {
+export function Enviar({ children, className = "btn btn-acao", pendente = "Aguarde…", name, value, form }: { children: ReactNode; className?: string; pendente?: string; name?: string; value?: string; /** Formulário de outro lugar da página. */ form?: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className={className} disabled={pending} name={name} value={value} aria-busy={pending}>
+    <button type="submit" className={className} disabled={pending} name={name} value={value} form={form} aria-busy={pending}>
       <DoisTextos um={children} outro={pendente} trocado={pending} />
     </button>
   );
@@ -132,6 +132,8 @@ export function Atualizar({ segundos = 5 }: { segundos?: number }) {
 /**
  * Pergunta antes de enviar o formulário em volta. `titulo` diz o que vai
  * acontecer e com quem; `aviso`, o que não tem volta; `sim`, o botão que faz.
+ * A pergunta fica fora do formulário (no fim da página): funciona de dentro de
+ * um menu de ações, que fecha na hora do clique.
  */
 export function Confirmar({
   children,
@@ -152,6 +154,12 @@ export function Confirmar({
   const enviou = useRef(false);
   const { pending } = useFormStatus();
   const id = useId();
+  // O formulário que o "sim" envia. Vazio até a primeira pergunta.
+  const [alvo, setAlvo] = useState("");
+  const [aberta, setAberta] = useState(false);
+  useEffect(() => {
+    if (aberta) abrirModal(janela.current);
+  }, [aberta]);
   useEffect(() => {
     if (pending) enviou.current = true;
     else if (enviou.current) {
@@ -161,23 +169,42 @@ export function Confirmar({
   }, [pending]);
   return (
     <>
-      <button type="button" className={className} disabled={pending} aria-haspopup="dialog" onClick={() => abrirModal(janela.current)}>
+      <button
+        type="button"
+        className={className}
+        disabled={pending}
+        aria-haspopup="dialog"
+        onClick={(e) => {
+          const b = e.currentTarget;
+          if (b.form && !b.form.id) b.form.id = `${id}-f`;
+          setAlvo(b.form?.id ?? "");
+          // Fecha o menu antes: ao responder, o foco volta para o botão que abriu o menu.
+          b.closest<HTMLElement>("[popover]")?.hidePopover();
+          setAberta(true);
+        }}
+      >
         {children}
       </button>
-      <dialog ref={janela} className="dialogo" aria-labelledby={id} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
-        <div className="p-5 text-left">
-          <h2 id={id} className="text-[17px] leading-snug [overflow-wrap:anywhere]">
-            {titulo}
-          </h2>
-          {aviso && <p className="mt-1.5 text-[14px] text-tinta-2">{aviso}</p>}
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
-            <button type="button" className="btn btn-linha" onClick={() => janela.current?.close()}>
-              Voltar
-            </button>
-            <Enviar className={`btn ${perigo ? "btn-apagar" : "btn-acao"}`}>{sim}</Enviar>
-          </div>
-        </div>
-      </dialog>
+      {alvo &&
+        createPortal(
+          <dialog ref={janela} className="dialogo" aria-labelledby={id} onClose={() => setAberta(false)} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+            <div className="p-5 text-left">
+              <h2 id={id} className="text-[17px] leading-snug [overflow-wrap:anywhere]">
+                {titulo}
+              </h2>
+              {aviso && <p className="mt-1.5 text-[14px] text-tinta-2">{aviso}</p>}
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
+                <button type="button" className="btn btn-linha" onClick={() => janela.current?.close()}>
+                  Voltar
+                </button>
+                <Enviar form={alvo} className={`btn ${perigo ? "btn-apagar" : "btn-acao"}`}>
+                  {sim}
+                </Enviar>
+              </div>
+            </div>
+          </dialog>,
+          document.body,
+        )}
     </>
   );
 }

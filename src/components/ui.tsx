@@ -11,11 +11,13 @@ export function Cabecalho({ titulo, sub, acoes, voltar }: { titulo: ReactNode; s
           <ChevronLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden /> {voltar.texto}
         </Link>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="min-w-0 text-[24px] leading-9 [overflow-wrap:anywhere]">{titulo}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-[280px]">
+          <h1 className="text-[24px] leading-9 [overflow-wrap:anywhere]">{titulo}</h1>
+          {sub && <p className="mt-0.5 max-w-[68ch] text-[14px] text-tinta-3">{sub}</p>}
+        </div>
         {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </div>
-      {sub && <p className="mt-1 max-w-[68ch] text-[14px] text-tinta-3">{sub}</p>}
     </header>
   );
 }

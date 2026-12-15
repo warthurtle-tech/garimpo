@@ -532,6 +532,29 @@
     white-space: pre;
   }
 
+  /*
+   * Página inteira em miniatura: a largura do cartão dividida pela da página
+   * (tan de atan2 é o jeito de dividir duas medidas no CSS).
+   */
+  .miniatura {
+    position: relative;
+    container-type: inline-size;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: #fff;
+  }
+  .miniatura > iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 800px;
+    border: 0;
+    pointer-events: none;
+    transform-origin: 0 0;
+    transform: scale(tan(atan2(100cqw, 1280px)));
+  }
+
   /* ---------- Página ---------- */
   .pagina {
     width: 100%;
@@ -825,6 +848,10 @@
 }
 .expande[data-aberto="true"] {
   grid-template-rows: 1fr;
+}
+/* Presa ao lugar: o texto só de leitor de tela não estica a página enquanto está fechado. */
+.expande > * {
+  position: relative;
 }
 
 /* Menos movimento: some o deslocamento, fica só o aparecer. */
