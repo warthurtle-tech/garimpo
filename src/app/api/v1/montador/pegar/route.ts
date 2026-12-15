@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { corpo, ErroApi, ok, rota } from "@/lib/api";
-import { IDS_IA } from "@/lib/sites/assinaturas";
+import { IDS_IA, IDS_RACIOCINIO } from "@/lib/sites/assinaturas";
 import { MontadorOcupado, pegarTrabalho } from "@/lib/sites/montador";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ const pedido = z.object({
         plano: texto(80).nullable(),
         limites: z.array(z.object({ nome: texto(60), usado: z.number().min(0).max(100), volta: z.string().datetime({ offset: true }).nullable() })).max(8),
         modelo: texto(80),
-        modelos: z.array(z.object({ id: texto(80), nome: texto(80) })).max(30),
+        modelos: z.array(z.object({ id: texto(80), nome: texto(80), raciocinio: z.object({ niveis: z.array(z.enum(IDS_RACIOCINIO)).min(1), padrao: z.enum(IDS_RACIOCINIO) }).optional() })).max(30),
       }),
     )
     .max(3),

@@ -22,6 +22,9 @@ const T3 = process.env.T3CODE_HOME || path.join(os.homedir(), ".t3");
 const T3_CMD = path.join(T3, "bin", process.platform === "win32" ? "t3.cmd" : "t3");
 const MODO = "approval-required";
 const LIMITE_MIN = 15;
+/** Raciocínio muito alto ou máximo pode passar bem dos 15 minutos. */
+const LIMITE_MIN_PENSANDO = 40;
+const NIVEIS = ["low", "medium", "high", "xhigh", "max"];
 
 /** No T3 Code o ChatGPT se chama Codex e o Gemini vem pelo Antigravity. */
 const IAS = [
@@ -168,6 +171,15 @@ async function garantirProjeto() {
 
 // ------------------------------------------------------------------ como está cada IA
 
+/** A opção de raciocínio do modelo. Cada IA dá um nome a ela: effort, thought_level, reasoningEffort. */
+function opcaoDeRaciocinio(modelo) {
+  const o = modelo?.capabilities?.optionDescriptors?.find((d) => d.type === "select" && (d.role === "reasoning" || ["effort", "reasoningEffort", "thought_level"].includes(d.id)));
+  const niveis = NIVEIS.filter((n) => o?.options?.some((x) => x.id === n));
+  if (!niveis.length) return null;
+  const padrao = o.options.find((x) => x.isDefault)?.id ?? o.currentValue;
+  return { id: o.id, niveis, padrao: niveis.includes(padrao) ? padrao : niveis[Math.min(1, niveis.length - 1)] };
+}
+
 /** IA que bateu no limite agora há pouco: descansa até a hora de voltar. */
 const descanso = new Map();
 
@@ -176,7 +188,13 @@ function lerIas() {
     const c = lerJson(path.join(T3, "caches", `${ia.arquivo}.json`));
     const r = { id: ia.id, pronta: false, motivo: null, plano: null, limites: [], modelo: ia.prefere, modelos: [] };
     if (!c) return { ...r, motivo: "O T3 Code ainda não conhece esta IA. Conecte em Settings → Providers." };
-    r.modelos = (c.models ?? []).filter((m) => ia.modelos.test(m.slug)).map((m) => ({ id: String(m.slug), nome: String(m.name) })).slice(0, 30);
+    r.modelos = (c.models ?? [])
+      .filter((m) => ia.modelos.test(m.slug))
+      .map((m) => {
+        const o = opcaoDeRaciocinio(m);
+        return { id: String(m.slug), nome: String(m.name), ...(o ? { raciocinio: { niveis: o.niveis, padrao: o.padrao } } : {}) };
+      })
+      .slice(0, 30);
     if (r.modelos.length && !r.modelos.some((m) => m.id === ia.prefere)) r.modelo = r.modelos[0].id;
     r.plano = c.auth?.label ? String(c.auth.label).replace(" Subscription", "").replace("Google account", "Conta Google").slice(0, 80) : null;
     r.limites = (c.usageLimits?.windows ?? [])
@@ -260,14 +278,17 @@ async function montar(t) {
     if (!restrito()) return await falhou("espera", "O projeto do T3 Code perdeu o modo restrito. Refaço o ajuste antes de continuar.");
 
     const titulo = `Site - ${t.negocio.replace(/[^\p{L}\p{N} .-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "lead"}`;
-    const provedor = lerJson(path.join(T3, "caches", `${ia.arquivo}.json`))?.instanceId ?? ia.arquivo;
-    const r = await t3(["thread", "start", cfg.projeto, "-", "--provider", provedor, "--model", t.modelo, "--title", titulo, "--wait", "--json"], { entrada: t.texto, minutos: LIMITE_MIN });
+    const cache = lerJson(path.join(T3, "caches", `${ia.arquivo}.json`));
+    const opcao = opcaoDeRaciocinio(cache?.models?.find((m) => m.slug === t.modelo));
+    const pensar = opcao?.niveis.includes(t.raciocinio) ? ["--option", `${opcao.id}=${t.raciocinio}`] : [];
+    const minutos = ["xhigh", "max"].includes(t.raciocinio) ? LIMITE_MIN_PENSANDO : LIMITE_MIN;
+    const r = await t3(["thread", "start", cfg.projeto, "-", "--provider", cache?.instanceId ?? ia.arquivo, "--model", t.modelo, ...pensar, "--title", titulo, "--wait", "--json"], { entrada: t.texto, minutos });
     if (r.estourou) {
       if (lerIas().find((i) => i.id === t.ia).limites.some((l) => l.usado >= 99)) {
         descansar(t.ia);
         return await falhou("espera", `O ${ia.nome} chegou no limite do plano no meio do site.`);
       }
-      return await falhou("erro", `O ${ia.nome} passou de ${LIMITE_MIN} minutos sem terminar. A conversa ficou aberta no T3 Code; pare por lá se ela continuar.`);
+      return await falhou("erro", `O ${ia.nome} passou de ${minutos} minutos sem terminar. A conversa ficou aberta no T3 Code; pare por lá se ela continuar.`);
     }
     let d = null;
     try {

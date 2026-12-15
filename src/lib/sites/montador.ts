@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import { db } from "@/lib/db";
-import { IDS_IA, nomeIa, parada, SITES_PADRAO, type ConfigSites, type EstadoIa, type IdIa, type Montador } from "@/lib/sites/assinaturas";
+import { emUso, IDS_IA, nomeIa, parada, SITES_PADRAO, type ConfigSites, type EstadoIa, type IdIa, type Montador, type Raciocinio } from "@/lib/sites/assinaturas";
 import { entregarSite, prepararSite, SISTEMA, type DadosSite } from "@/lib/sites/gerar";
 
 /**
@@ -49,7 +49,7 @@ const REGRAS = `Esta é uma tarefa de escrita: você vai devolver uma página HT
 Não rode comandos, não crie nem altere arquivos, não use a internet, não chame outras ferramentas nem agentes. A única ferramenta permitida é abrir, para olhar, os arquivos de imagem listados em IMAGENS.
 Não faça perguntas: com o que faltar, siga as regras abaixo. A resposta final deve ter a página inteira, do começo ao fim, e nada antes ou depois.`;
 
-export type Trabalho = { trabalho: string; negocio: string; ia: IdIa; modelo: string; texto: string; imagens: { nome: string; base64: string }[] };
+export type Trabalho = { trabalho: string; negocio: string; ia: IdIa; modelo: string; raciocinio: Raciocinio | null; texto: string; imagens: { nome: string; base64: string }[] };
 export class MontadorOcupado extends Error {}
 
 const tentou = (b: { siteTentou: string }) => b.siteTentou.split(",").filter(Boolean);
@@ -92,9 +92,8 @@ export async function pegarTrabalho(p: { id: string; computador: string; aviso: 
       await db.briefing.update({ where: { id: b.id }, data: { siteDados: JSON.stringify(dados) } });
       ultimas[ia] = new Date().toISOString();
       await salvar();
-      const escolhido = cfg.modelos[ia];
-      const e = estado.get(ia)!;
-      return { trabalho, negocio: b.negocio.nome, ia, modelo: escolhido && e.modelos.some((m) => m.id === escolhido) ? escolhido : e.modelo, texto: `${REGRAS}\n\n${SISTEMA}\n\n${pedido}`, imagens: imagens.map((i) => ({ nome: `${i.nome}.jpg`, base64: i.base64 })) };
+      const { modelo, raciocinio } = emUso(cfg, estado.get(ia)!);
+      return { trabalho, negocio: b.negocio.nome, ia, modelo, raciocinio, texto: `${REGRAS}\n\n${SISTEMA}\n\n${pedido}`, imagens: imagens.map((i) => ({ nome: `${i.nome}.jpg`, base64: i.base64 })) };
     } catch (e) {
       const m = (e instanceof Error ? e.message : String(e)).slice(0, 400);
       console.error("[montador]", m);

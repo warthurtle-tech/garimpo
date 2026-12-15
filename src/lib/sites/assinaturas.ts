@@ -26,9 +26,22 @@ export type ConfigSites = {
   /** Quanto do limite fica guardado para o uso do dono (%). */
   reserva: number;
   modelos: Partial<Record<IdIa, string>>;
+  /** Quanto cada IA pensa antes de escrever. Vazio = o padrão do modelo. */
+  raciocinio: Partial<Record<IdIa, Raciocinio>>;
 };
 
-export const SITES_PADRAO: ConfigSites = { por: "assinaturas", divisao: "revezar", ordem: [...IDS_IA], ligadas: [...IDS_IA], reserva: 10, modelos: {} };
+/** Níveis que a tela oferece, do mais rápido ao mais demorado. Cada modelo aceita alguns deles. */
+export const RACIOCINIOS = [
+  { id: "low", nome: "baixo" },
+  { id: "medium", nome: "médio" },
+  { id: "high", nome: "alto" },
+  { id: "xhigh", nome: "muito alto" },
+  { id: "max", nome: "máximo" },
+] as const;
+export type Raciocinio = (typeof RACIOCINIOS)[number]["id"];
+export const IDS_RACIOCINIO = RACIOCINIOS.map((r) => r.id) as [Raciocinio, ...Raciocinio[]];
+
+export const SITES_PADRAO: ConfigSites = { por: "assinaturas", divisao: "revezar", ordem: [...IDS_IA], ligadas: [...IDS_IA], reserva: 10, modelos: {}, raciocinio: {} };
 
 /** O que o montador conta de cada IA. */
 export type EstadoIa = {
@@ -40,8 +53,16 @@ export type EstadoIa = {
   limites: { nome: string; usado: number; volta: string | null }[];
   /** Modelo que o montador usa se ninguém escolher outro. */
   modelo: string;
-  modelos: { id: string; nome: string }[];
+  modelos: { id: string; nome: string; /** Falta quando o modelo não deixa escolher. */ raciocinio?: { niveis: Raciocinio[]; padrao: Raciocinio } }[];
 };
+
+/** Modelo e raciocínio que valem agora: o escolhido, se a IA ainda oferece; senão, o padrão dela. */
+export function emUso(cfg: ConfigSites, e: EstadoIa) {
+  const modelo = e.modelos.find((m) => m.id === cfg.modelos[e.id]) ?? e.modelos.find((m) => m.id === e.modelo);
+  const r = modelo?.raciocinio;
+  const pedido = cfg.raciocinio[e.id];
+  return { modelo: modelo?.id ?? e.modelo, niveis: r?.niveis ?? [], raciocinio: r ? (pedido && r.niveis.includes(pedido) ? pedido : r.padrao) : null };
+}
 
 export type Montador = { ligado: boolean; visto: string | null; computador: string | null; aviso: string | null; ias: EstadoIa[] };
 

@@ -8,7 +8,7 @@ import { cancelarSites, criarChaveDoMontador, mudarMontagem } from "@/acoes/site
 import { Copiar } from "@/components/cliente";
 import { Interruptor } from "@/components/interruptor";
 import { LogoMarca } from "@/components/marcas";
-import { horaVolta, IAS_SITE, parada, type ConfigSites, type IdIa, type Montador } from "@/lib/sites/assinaturas";
+import { emUso, horaVolta, IAS_SITE, parada, RACIOCINIOS, type ConfigSites, type IdIa, type Montador, type Raciocinio } from "@/lib/sites/assinaturas";
 
 const RESERVAS = [0, 10, 20, 30, 50];
 
@@ -78,6 +78,7 @@ export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSite
               const ia = IAS_SITE.find((x) => x.id === id)!;
               const e = montador.ias.find((x) => x.id === id);
               const ligada = cfg.ligadas.includes(id);
+              const uso = e && emUso(cfg, e);
               const porque = montador.visto ? parada(e, cfg.reserva) : null;
               return (
                 <li key={id} className={`flex flex-wrap items-start gap-x-4 gap-y-3 p-4 ${ligada ? "" : "opacity-60"}`}>
@@ -103,7 +104,7 @@ export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSite
                       </dl>
                     )}
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     {cfg.divisao === "ordem" && (
                       <span className="flex">
                         <button type="button" className="btn btn-fantasma btn-sm" aria-label={`Subir ${ia.nome}`} disabled={i === 0 || mexendo} onClick={() => trocarOrdem(i, i - 1)}>
@@ -115,10 +116,19 @@ export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSite
                       </span>
                     )}
                     {!!e?.modelos.length && (
-                      <select aria-label={`Modelo do ${ia.nome}`} className="campo h-[34px] w-auto max-w-[190px] py-0 pr-8 text-[13px]" disabled={mexendo} value={e.modelos.some((m) => m.id === cfg.modelos[id]) ? cfg.modelos[id] : e.modelo} onChange={(ev) => mudar({ modelos: { [id]: ev.target.value } })}>
+                      <select aria-label={`Modelo do ${ia.nome}`} className="campo h-[34px] w-auto max-w-[190px] py-0 pr-8 text-[13px]" disabled={mexendo} value={uso?.modelo} onChange={(ev) => mudar({ modelos: { [id]: ev.target.value } })}>
                         {e.modelos.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.nome}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {!!uso?.raciocinio && (
+                      <select aria-label={`Raciocínio do ${ia.nome}`} className="campo h-[34px] w-auto py-0 pr-8 text-[13px]" disabled={mexendo} value={uso.raciocinio} onChange={(ev) => mudar({ raciocinio: { [id]: ev.target.value as Raciocinio } })}>
+                        {RACIOCINIOS.filter((r) => uso.niveis.includes(r.id)).map((r) => (
+                          <option key={r.id} value={r.id}>
+                            Raciocínio {r.nome}
                           </option>
                         ))}
                       </select>
@@ -129,6 +139,7 @@ export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSite
               );
             })}
           </ul>
+          {montador.ias.some((e) => e.modelos.some((m) => m.raciocinio)) && <p className="mt-2 text-[13px] text-tinta-3">Com mais raciocínio, a IA pensa mais antes de escrever: o site demora mais e gasta mais do limite.</p>}
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <Opcao nome="divisao" marcada={cfg.divisao === "revezar"} desligado={mexendo} aoEscolher={() => mudar({ divisao: "revezar" })} titulo="Revezar" texto="Um site para cada IA. As três trabalham ao mesmo tempo." />

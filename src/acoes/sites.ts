@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import { iaLigada } from "@/lib/ia/modelo";
 import { aprovarSite } from "@/lib/previas";
 import { exigirUsuario } from "@/lib/sessao";
-import { IDS_IA, type ConfigSites, type EscolhaIa } from "@/lib/sites/assinaturas";
+import { IDS_IA, IDS_RACIOCINIO, type ConfigSites, type EscolhaIa } from "@/lib/sites/assinaturas";
 import { garantirBriefing } from "@/lib/sites/briefings";
 import { enfileirar, rodarFila } from "@/lib/sites/fila";
 import { coletarFotos, guardarFoto, MAX_FOTOS, salvarFotos, sincronizarLinks } from "@/lib/sites/fotos";
@@ -133,13 +133,15 @@ const esquemaSites = z.object({
   ligadas: z.array(z.enum(IDS_IA)),
   reserva: z.number().int().min(0).max(50),
   modelos: z.partialRecord(z.enum(IDS_IA), z.string().max(80)),
+  raciocinio: z.partialRecord(z.enum(IDS_IA), z.enum(IDS_RACIOCINIO)),
 });
 
 export async function mudarMontagem(mudanca: Partial<ConfigSites>): Promise<RespostaSite> {
   await exigirUsuario();
   try {
     const m = esquemaSites.partial().parse(mudanca);
-    await salvarSites({ ...m, ...(m.modelos ? { modelos: { ...(await configSites()).modelos, ...m.modelos } } : {}) });
+    const c = await configSites();
+    await salvarSites({ ...m, modelos: { ...c.modelos, ...m.modelos }, raciocinio: { ...c.raciocinio, ...m.raciocinio } });
     revalidatePath("/conexoes");
     return { ok: true };
   } catch (e) {
