@@ -105,6 +105,7 @@ export function Expansivel({
   children,
   aberto: abertoInicial = false,
   acao = "Editar",
+  ancora,
 }: {
   icone?: NomeIcone;
   titulo: ReactNode;
@@ -112,11 +113,25 @@ export function Expansivel({
   children: ReactNode;
   aberto?: boolean;
   acao?: string;
+  /** Nome no endereço: um link para #ancora já chega com a linha aberta. */
+  ancora?: string;
 }) {
   const [aberto, setAberto] = useState(abertoInicial);
   const id = useId();
+  useEffect(() => {
+    if (!ancora) return;
+    const ver = () => {
+      if (window.location.hash !== `#${ancora}`) return;
+      setAberto(true);
+      // O navegador rolou com a linha ainda fechada: depois de abrir, vai até ela de novo.
+      requestAnimationFrame(() => document.getElementById(ancora)?.scrollIntoView());
+    };
+    ver();
+    window.addEventListener("hashchange", ver);
+    return () => window.removeEventListener("hashchange", ver);
+  }, [ancora]);
   return (
-    <section className="caixa">
+    <section id={ancora} className="caixa scroll-mt-20">
       <button
         type="button"
         onClick={() => setAberto((a) => !a)}

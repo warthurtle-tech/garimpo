@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 
@@ -46,6 +46,33 @@ export function Enviar({ children, className = "btn btn-acao", pendente = "Aguar
 }
 
 /**
+ * O React limpa o formulário depois de toda ação, até quando dá erro, e a pessoa teria que
+ * digitar tudo de novo. Aqui ele só limpa quando deu certo. Queda de rede também vira mensagem.
+ */
+export function useFormulario<R extends NonNullable<Resultado>>(acao: (antes: R | null, f: FormData) => Promise<R | null>) {
+  const ref = useRef<HTMLFormElement>(null);
+  const certo = useRef(false);
+  const [estado, despachar, indo] = useActionState(async (antes: R | null, f: FormData): Promise<R | null> => {
+    certo.current = false;
+    const r = await acao(antes, f).catch((e: unknown) => {
+      unstable_rethrow(e);
+      return { ok: false, mensagem: "Sem resposta do servidor. Tente de novo." } as R;
+    });
+    certo.current = !!r?.ok;
+    return r;
+  }, null);
+  useEffect(() => {
+    const el = ref.current;
+    const segurar = (e: Event) => {
+      if (!certo.current) e.preventDefault();
+    };
+    el?.addEventListener("reset", segurar);
+    return () => el?.removeEventListener("reset", segurar);
+  }, []);
+  return { ref, estado, despachar, indo };
+}
+
+/**
  * Formulário ligado a uma server action que devolve { ok, mensagem, ir }.
  * Mostra a mensagem embaixo e navega quando a ação manda.
  */
@@ -64,9 +91,8 @@ export function Form({
   limparAoSalvar?: boolean;
   depois?: (r: Resultado) => void;
 }) {
-  const [estado, despachar] = useActionState(acao, null);
+  const { ref, estado, despachar } = useFormulario(acao);
   const router = useRouter();
-  const ref = useRef<HTMLFormElement>(null);
   const fechar = useContext(Fechavel);
   useEffect(() => {
     if (!estado) return;

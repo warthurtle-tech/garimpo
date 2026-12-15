@@ -17,17 +17,17 @@ export const VARIAVEIS = [
   { id: "cidade", rotulo: "Cidade", exemplo: "Campinas" },
   { id: "categoria", rotulo: "Categoria", exemplo: "Ateliê de costura" },
   { id: "endereco", rotulo: "Endereço", exemplo: "Rua das Flores, 120 - Centro" },
-  { id: "telefone", rotulo: "Telefone legível", exemplo: "(19) 99876-5432" },
+  { id: "telefone", rotulo: "Telefone", exemplo: "(19) 99876-5432" },
   { id: "whatsapp_link", rotulo: "Link do WhatsApp", exemplo: "https://wa.me/5519998765432" },
-  { id: "tel_link", rotulo: "Link de ligar", exemplo: "tel:+5519998765432" },
+  { id: "tel_link", rotulo: "Link para ligar", exemplo: "tel:+5519998765432" },
   { id: "nota", rotulo: "Nota no Google", exemplo: "4,9" },
   { id: "nota_numero", rotulo: "Nota com ponto (4.9)", exemplo: "4.9" },
-  { id: "avaliacoes", rotulo: "Nº de avaliações", exemplo: "312" },
+  { id: "avaliacoes", rotulo: "Número de avaliações", exemplo: "312" },
   { id: "maps_link", rotulo: "Link do Google Maps", exemplo: "https://maps.google.com/?cid=..." },
   { id: "site", rotulo: "Site atual", exemplo: "https://..." },
   { id: "instagram", rotulo: "Instagram", exemplo: "@atelielume" },
   { id: "instagram_link", rotulo: "Link do Instagram", exemplo: "https://instagram.com/atelielume" },
-  { id: "foto", rotulo: "Foto (URL)", exemplo: "https://..." },
+  { id: "foto", rotulo: "Link da foto", exemplo: "https://..." },
   { id: "iniciais", rotulo: "Iniciais", exemplo: "BZ" },
   { id: "ano", rotulo: "Ano atual", exemplo: String(new Date().getFullYear()) },
 ] as const;
@@ -54,13 +54,13 @@ export function candidatos(html: string): Candidato[] {
   };
   const titulo = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   if (titulo) add(limpar(titulo), "título da aba", "nome");
-  for (const m of html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/gi)) add(limpar(m[1]), "título principal (h1)", "nome");
-  for (const m of [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].slice(0, 4)) add(limpar(m[1]), "subtítulo (h2)", null);
+  for (const m of html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/gi)) add(limpar(m[1]), "título principal", "nome");
+  for (const m of [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].slice(0, 4)) add(limpar(m[1]), "subtítulo", null);
   for (const m of html.matchAll(/https?:\/\/(?:api\.)?wa\.me\/[^\s"'<>]+|https?:\/\/api\.whatsapp\.com\/send[^\s"'<>]*/gi)) add(m[0], "link do WhatsApp", "whatsapp_link");
   for (const m of html.matchAll(/https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.[a-z.]+)[^\s"'<>]*/gi)) add(m[0], "link do mapa", "maps_link");
   for (const m of html.matchAll(/\(?\b\d{2}\)?\s?9?\d{4}[-\s]?\d{4}\b/g)) add(m[0], "telefone", "telefone");
   for (const m of html.matchAll(/(?:Rua|Av\.|Avenida|Alameda|Travessa|Praça|Rodovia|R\.)\s[^<\n"]{4,80}/g)) add(limpar(m[0]), "endereço", "endereco");
-  for (const m of html.matchAll(/@[a-z0-9_.]{3,30}\b/gi)) if (!/@(media|import|font-face|keyframes|supports|charset|page|layer|container|property)\b/i.test(m[0])) add(m[0], "instagram", "instagram");
+  for (const m of html.matchAll(/(?<![\w.+-])@[a-z0-9_.]{3,30}\b/gi)) if (!/^@(media|import|font|keyframes|supports|charset|page|layer|container|property|counter|starting|context|type|id|graph)$/i.test(m[0])) add(m[0], "perfil do Instagram", "instagram");
   return achados.slice(0, 30);
 }
 

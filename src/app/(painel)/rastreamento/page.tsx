@@ -2,7 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 
 import { MapaCalor } from "@/components/mapa-calor";
-import { Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/ui";
+import { Barras, Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/ui";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { renderizarPrevia } from "@/lib/previas";
@@ -79,7 +79,6 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
     alvos.set(chave, a);
   }
   const topo = [...alvos.values()].sort((a, b) => b.n - a.n).slice(0, 8);
-  const maxAlvo = Math.max(1, ...topo.map((t) => t.n));
 
   // Cada visita (sessão) numa linha.
   const visitas = new Map<string, { inicio: Date; aparelho: string | null; tempo: number | null; rolagem: number | null; cliques: number; contato: boolean }>();
@@ -166,23 +165,23 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
 
               <Caixa titulo="Onde clicaram">
                 {topo.length ? (
-                  <ul className="space-y-3">
-                    {topo.map((t) => {
+                  <Barras
+                    itens={topo.map((t) => {
                       const tipo = tipoDoLink(t.href);
-                      return (
-                        <li key={`${t.texto}|${t.href}`} className="text-[14px]">
-                          <div className="flex items-baseline justify-between gap-3">
-                            <span className="min-w-0 truncate" title={t.texto}>
-                              {t.texto}
-                              {tipo && tipo !== "Link" && !t.texto.toLowerCase().includes(tipo.toLowerCase()) && <span className="text-tinta-3"> ({tipo})</span>}
-                            </span>
-                            <span className="num shrink-0 text-tinta-2">{num(t.n)}</span>
-                          </div>
-                          <span className="mt-1.5 block h-1 rounded-full bg-info/60" style={{ width: `${Math.max(2, (t.n / maxAlvo) * 100)}%` }} aria-hidden />
-                        </li>
-                      );
+                      return {
+                        chave: `${t.texto}|${t.href}`,
+                        nome: (
+                          <>
+                            {t.texto}
+                            {tipo && tipo !== "Link" && !t.texto.toLowerCase().includes(tipo.toLowerCase()) && <span className="text-tinta-3"> ({tipo})</span>}
+                          </>
+                        ),
+                        dica: t.texto,
+                        valor: num(t.n),
+                        tamanho: t.n,
+                      };
                     })}
-                  </ul>
+                  />
                 ) : (
                   <p className="text-[14px] text-tinta-3">Abriram, mas ainda não clicaram em nada.</p>
                 )}

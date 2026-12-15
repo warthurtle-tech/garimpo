@@ -100,6 +100,28 @@ export function Numeros({ itens, className = "" }: { itens: ItemNumero[]; classN
   );
 }
 
+export type ItemBarra = { chave: string; nome: ReactNode; dica?: string; valor: ReactNode; tamanho: number };
+
+/** Do maior para o menor, com uma barra fina embaixo de cada um: dá para comparar sem ler os números. */
+export function Barras({ itens }: { itens: ItemBarra[] }) {
+  const maior = Math.max(...itens.map((i) => i.tamanho), Number.MIN_VALUE);
+  return (
+    <ul className="space-y-3">
+      {itens.map((i) => (
+        <li key={i.chave} className="text-[14px]">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 truncate" title={i.dica}>
+              {i.nome}
+            </span>
+            <span className="num shrink-0 text-tinta-2">{i.valor}</span>
+          </div>
+          <span className="mt-1.5 block h-1 rounded-full bg-info/60" style={{ width: `${Math.max(1, (i.tamanho / maior) * 100)}%` }} aria-hidden />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Cor só para o que pede atenção ou já deu certo; o resto do caminho é neutro. */
 const CORES_ETAPA: Record<string, string> = {
   RESPONDEU: "selo-info",

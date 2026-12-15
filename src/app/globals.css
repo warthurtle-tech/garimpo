@@ -555,6 +555,33 @@
     transform: scale(tan(atan2(100cqw, 1280px)));
   }
 
+  /* Página inteira num quadro que rola, encolhida para caber na largura. */
+  .quadro-pagina {
+    position: relative;
+    container-type: size;
+    overflow: hidden;
+    background: #fff;
+  }
+  .quadro-pagina > iframe {
+    --escala: min(1, tan(atan2(100cqw, 1280px)));
+    width: max(100%, 1280px);
+    height: calc(100cqh / var(--escala));
+    border: 0;
+    transform-origin: 0 0;
+    transform: scale(var(--escala));
+  }
+  .quadro-celular {
+    background: var(--rebaixo);
+  }
+  .quadro-celular > iframe {
+    display: block;
+    width: min(100%, 390px);
+    height: 100%;
+    margin: 0 auto;
+    background: #fff;
+    transform: none;
+  }
+
   /* ---------- Página ---------- */
   .pagina {
     width: 100%;

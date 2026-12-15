@@ -37,12 +37,12 @@ export async function criarModelo(_: Resultado, f: FormData): Promise<Resultado>
   let html = String(f.get("html") ?? "");
   const arquivo = f.get("arquivo");
   if (arquivo instanceof File && arquivo.size > 0) {
-    if (arquivo.size > LIMITE_HTML) return { ok: false, mensagem: "Arquivo maior que 2 MB. Tire imagens embutidas em base64 e use links." };
+    if (arquivo.size > LIMITE_HTML) return { ok: false, mensagem: "O arquivo passa de 2 MB. Tire as imagens de dentro dele e use links." };
     html = await arquivo.text();
   }
   if (!nome) return { ok: false, mensagem: "Dê um nome ao modelo." };
-  if (!/<html|<body|<div|<section|<main/i.test(html)) return { ok: false, mensagem: "Isso não parece uma página HTML." };
-  if (html.length > LIMITE_HTML) return { ok: false, mensagem: "HTML maior que 2 MB." };
+  if (!/<html|<body|<div|<section|<main/i.test(html)) return { ok: false, mensagem: "Escolha o arquivo .html de uma página, ou cole o código dela." };
+  if (html.length > LIMITE_HTML) return { ok: false, mensagem: "A página passa de 2 MB. Tire as imagens de dentro dela e use links." };
   let s = slug(nome);
   if (await db.modelo.findUnique({ where: { slug: s } })) s = `${s}-${Date.now().toString(36).slice(-4)}`;
   const m = await db.modelo.create({ data: { nome, slug: s, html } });
@@ -53,8 +53,9 @@ export async function salvarModelo(id: string, _: Resultado, f: FormData): Promi
   await exigirUsuario();
   const html = String(f.get("html") ?? "");
   const nome = t(f, "nome");
-  if (!nome || html.length < 20) return { ok: false, mensagem: "Nome e HTML são obrigatórios." };
-  if (html.length > LIMITE_HTML) return { ok: false, mensagem: "HTML maior que 2 MB." };
+  if (!nome) return { ok: false, mensagem: "Dê um nome ao modelo." };
+  if (html.length < 20) return { ok: false, mensagem: "O código da página está vazio." };
+  if (html.length > LIMITE_HTML) return { ok: false, mensagem: "A página passa de 2 MB. Tire as imagens de dentro dela e use links." };
   await db.modelo.update({ where: { id }, data: { nome, html, ativo: f.get("ativo") === "on" } });
   revalidatePath(`/previas/modelos/${id}`);
   return { ok: true, mensagem: "Modelo salvo." };
@@ -70,14 +71,14 @@ export async function salvarTrocas(id: string, _: Resultado, f: FormData): Promi
   }
   await db.modelo.update({ where: { id }, data: { trocas: JSON.stringify(trocas.filter((x) => x.para)) } });
   revalidatePath(`/previas/modelos/${id}`);
-  return { ok: true, mensagem: trocas.length ? `${trocas.length} ${trocas.length === 1 ? "troca salva" : "trocas salvas"}.` : "Sem trocas." };
+  return { ok: true, mensagem: trocas.length ? `Salvo. ${trocas.length === 1 ? "1 texto muda" : `${trocas.length} textos mudam`} para cada cliente.` : "Salvo. Nenhum texto muda." };
 }
 
 export async function apagarModelo(id: string) {
   await exigirUsuario();
   await db.modelo.delete({ where: { id } });
   revalidatePath("/previas");
-  redirect("/previas");
+  redirect("/previas?ver=modelos");
 }
 
 // ------------------------------------------------------------ lista negra
