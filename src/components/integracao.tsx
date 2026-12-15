@@ -168,7 +168,7 @@ export function Integracao({ grupoId, resumo, escolhido, hrefDe, proximo, webhoo
         </Form>
         {salvo && (
           <form action={removerConexao.bind(null, grupoId, atual.id)} className="mt-5 border-t border-linha pt-4">
-            <Confirmar>Apagar as chaves deste provedor</Confirmar>
+            <Confirmar titulo="Apagar as chaves deste provedor?" aviso="Para usar de novo, você vai precisar colar as chaves outra vez." sim="Apagar chaves">Apagar as chaves deste provedor</Confirmar>
           </form>
         )}
       </Expansivel>

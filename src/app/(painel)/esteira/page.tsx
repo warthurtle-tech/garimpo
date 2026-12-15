@@ -2,6 +2,7 @@ import { CampoCidade } from "@/components/campo-cidade";
 import Link from "next/link";
 
 import { novoNegocio } from "@/acoes/operacao";
+import { BuscaViva } from "@/components/busca-viva";
 import { Atualizar, Enviar, Form } from "@/components/cliente";
 import { Gaveta } from "@/components/gaveta";
 import { Icone } from "@/components/icones";
@@ -57,18 +58,14 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
   }));
   const criando = cartoes.some((c) => c.briefing?.site === "na_fila" || c.briefing?.site === "gerando");
   return (
-    <>
+    <div data-quadro className="flex flex-col lg:h-full lg:min-h-0">
       {criando && <Atualizar segundos={6} />}
+      <div className="lg:px-10">
       <Cabecalho
-        sobre="Operação"
         titulo="Esteira"
-        sub="Cada negócio anda sozinho quando ganha prévia, recebe mensagem ou responde. Arraste para mover à mão."
         acoes={
           <>
-            <form className="relative flex">
-              <Icone nome="busca" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-3" />
-              <input name="q" defaultValue={q} placeholder="Buscar nome ou cidade" className="campo h-[38px] w-[220px] pl-9" />
-            </form>
+            <BuscaViva rotulo="Buscar nome ou cidade" className="w-[220px] max-sm:order-last max-sm:w-full" />
             <Gaveta rotulo="Cadastrar" botao="btn btn-linha" titulo="Cadastrar negócio" descricao="Se já existir um com o mesmo WhatsApp, você cai nele em vez de duplicar.">
               <Form acao={novoNegocio} className="flex flex-col gap-4">
                 <Campo rotulo="Nome do negócio">
@@ -95,12 +92,23 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
               </Form>
             </Gaveta>
             <Link href="/rastro" className="btn btn-acao">
-              <Icone nome="rastro" /> Buscar no Maps
+              <Icone nome="busca" /> Buscar no Maps
             </Link>
           </>
         }
       />
-      {cartoes.length ? <Quadro cartoes={cartoes} sites={sites} /> : <Vazio icone="esteira" titulo={q ? "Nada com esse nome." : "A esteira está vazia."} texto="Busque negócios no Rastro, cadastre à mão ou mande um agente criar pela API (POST /api/v1/negocios)." acao={<Link href="/rastro" className="btn btn-acao btn-sm">Abrir o Rastro</Link>} />}
-    </>
+      </div>
+      {cartoes.length ? (
+        <Quadro cartoes={cartoes} sites={sites} />
+      ) : (
+        <div className="lg:px-10">
+          {q ? (
+            <Vazio titulo={`Nada encontrado com "${q}"`} texto="A busca olha nome, cidade e ramo." />
+          ) : (
+            <Vazio titulo="A esteira está vazia" texto="Os negócios que você buscar no Maps ou cadastrar aparecem aqui e andam sozinhos de etapa em etapa." />
+          )}
+        </div>
+      )}
+    </div>
   );
 }

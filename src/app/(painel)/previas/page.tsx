@@ -20,7 +20,7 @@ export default async function Previas() {
   ]);
   return (
     <>
-      <Cabecalho sobre="Material" titulo="Prévias e modelos" sub="Qualquer página HTML vira modelo. Cada prévia é o modelo preenchido com os dados de um negócio, ou um site montado pela IA a partir do briefing, num link próprio." acoes={<Link href="/previas/modelos/novo" className="btn btn-acao"><Icone nome="upload" /> Importar modelo</Link>} />
+      <Cabecalho titulo="Prévias e modelos" sub="Qualquer página HTML vira modelo. Cada prévia é o modelo preenchido com os dados de um negócio, ou um site montado pela IA a partir do briefing, num link próprio." acoes={<Link href="/previas/modelos/novo" className="btn btn-acao"><Icone nome="upload" /> Importar modelo</Link>} />
 
       <h2 className="mb-4 text-[19px]">Modelos</h2>
       {modelos.length ? (

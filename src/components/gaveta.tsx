@@ -4,12 +4,13 @@ import { ChevronDown, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { Fechavel } from "@/components/cliente";
+import { abrirModal, Fechavel } from "@/components/cliente";
 import { Icone, type NomeIcone } from "@/components/icones";
 
 /**
- * Gaveta: o formulário fica escondido atrás de um botão e abre num painel
- * lateral (embaixo, no celular). Esc ou clique fora fecha; salvar fecha.
+ * Gaveta: o formulário fica atrás de um botão e abre num painel lateral
+ * (embaixo, no celular). É um <dialog>: o navegador prende o foco, fecha no Esc
+ * e devolve o foco ao botão. Salvar ou clicar fora também fecha.
  */
 export function Gaveta({
   rotulo,
@@ -19,6 +20,7 @@ export function Gaveta({
   children,
   botao = "btn btn-acao",
   largura = 480,
+  nome,
 }: {
   rotulo: ReactNode;
   icone?: NomeIcone | null;
@@ -27,75 +29,75 @@ export function Gaveta({
   children: ReactNode;
   botao?: string;
   largura?: number;
+  /** Nome do botão para quem usa leitor de tela (quando ele é só um ícone). */
+  nome?: string;
 }) {
+  // Só entra na página no primeiro uso; cada abertura começa com o formulário limpo.
+  const [vez, setVez] = useState(0);
   const [aberta, setAberta] = useState(false);
-  const [saindo, setSaindo] = useState(false);
-  const [montado, setMontado] = useState(false);
   const id = useId();
-  const painel = useRef<HTMLDivElement>(null);
-  const gatilho = useRef<HTMLButtonElement>(null);
-  const fechar = useCallback(() => {
-    setSaindo(true);
-    setTimeout(() => {
-      setAberta(false);
-      setSaindo(false);
-      gatilho.current?.focus();
-    }, 190);
-  }, []);
-  useEffect(() => setMontado(true), []);
+  const janela = useRef<HTMLDialogElement>(null);
+  const corpo = useRef<HTMLDivElement>(null);
+  const apertouFora = useRef(false);
+
+  const fechar = useCallback(() => janela.current?.close(), []);
+  const abrir = () => {
+    const d = janela.current;
+    // Reaberta no meio da saída: volta de onde está, com o que já tinha.
+    if (!d || getComputedStyle(d).display === "none") setVez((v) => v + 1);
+    setAberta(true);
+  };
   useEffect(() => {
     if (!aberta) return;
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && fechar();
-    document.addEventListener("keydown", tecla);
-    document.body.style.overflow = "hidden";
-    setTimeout(() => painel.current?.querySelector<HTMLElement>("input:not([type=hidden]),textarea,select")?.focus(), 60);
-    return () => {
-      document.removeEventListener("keydown", tecla);
-      document.body.style.overflow = "";
-    };
-  }, [aberta, fechar]);
+    abrirModal(janela.current);
+    // No toque, focar o campo abriria o teclado por cima do formulário.
+    if (window.matchMedia("(pointer: fine)").matches) corpo.current?.querySelector<HTMLElement>("input:not([type=hidden]),textarea,select")?.focus({ preventScroll: true });
+    else janela.current?.focus({ preventScroll: true });
+  }, [aberta]);
 
   return (
     <>
-      <button ref={gatilho} type="button" className={botao} onClick={() => setAberta(true)} aria-haspopup="dialog" aria-expanded={aberta} aria-controls={id}>
+      <button type="button" className={botao} onClick={abrir} aria-haspopup="dialog" aria-label={nome} title={nome}>
         {icone && <Icone nome={icone} className="h-4 w-4" />}
         {rotulo}
       </button>
-      {montado &&
-        aberta &&
+      {vez > 0 &&
         createPortal(
-          <div className="fixed inset-0 z-50">
-            <button className={`${saindo ? "fundo-sai" : "fundo-entra"} absolute inset-0 bg-[#0b0e0c]/35 backdrop-blur-[2px]`} aria-label="Fechar" onClick={fechar} tabIndex={-1} />
-            <div
-              ref={painel}
-              id={id}
-              role="dialog"
-              aria-modal="true"
-              aria-label={titulo}
-              style={{ ["--largura" as string]: `${largura}px` }}
-              className={`${saindo ? "gaveta-sai" : "gaveta-entra"} absolute inset-x-0 bottom-0 flex max-h-[92svh] flex-col rounded-t-[20px] bg-superficie shadow-[var(--sombra-gaveta)] sm:inset-y-3 sm:left-auto sm:right-3 sm:max-h-none sm:w-[min(var(--largura),calc(100vw-24px))] sm:rounded-[20px]`}
-            >
-              <header className="flex items-start justify-between gap-4 border-b border-linha px-6 pb-4 pt-5">
-                <div className="min-w-0">
-                  <h2 className="text-[20px] leading-tight">{titulo}</h2>
-                  {descricao && <p className="mt-1 text-[14px] text-tinta-3">{descricao}</p>}
-                </div>
-                <button onClick={fechar} className="btn btn-fantasma btn-sm -mr-2 h-9 w-9 p-0" aria-label="Fechar">
-                  <X className="h-[18px] w-[18px]" />
-                </button>
-              </header>
-              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-                <Fechavel.Provider value={fechar}>{children}</Fechavel.Provider>
+          <dialog
+            ref={janela}
+            id={id}
+            tabIndex={-1}
+            aria-labelledby={`${id}-t`}
+            className="gaveta outline-none"
+            style={{ ["--largura" as string]: `${largura}px` }}
+            onClose={() => setAberta(false)}
+            onPointerDown={(e) => (apertouFora.current = e.target === e.currentTarget)}
+            onClick={(e) => e.target === e.currentTarget && apertouFora.current && fechar()}
+          >
+            <header className="flex shrink-0 items-start justify-between gap-4 border-b border-linha py-3 pl-5 pr-3">
+              <div className="min-w-0 py-1">
+                <h2 id={`${id}-t`} className="text-[17px] leading-7 [overflow-wrap:anywhere]">
+                  {titulo}
+                </h2>
+                {descricao && <p className="text-[14px] text-tinta-3">{descricao}</p>}
               </div>
+              <button type="button" onClick={fechar} className="btn btn-fantasma btn-icone" aria-label="Fechar">
+                <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
+              </button>
+            </header>
+            <div ref={corpo} key={vez} className="rolagem min-h-0 flex-1 px-5 py-5">
+              <Fechavel.Provider value={fechar}>{children}</Fechavel.Provider>
             </div>
-          </div>,
+          </dialog>,
           document.body,
         )}
     </>
   );
 }
 
-/** Card fechado: mostra o resumo; clicou, abre o formulário no lugar. */
+/**
+ * Linha que abre no lugar: mostra o resumo e, no clique, o formulário.
+ */
 export function Expansivel({
   icone,
   titulo,
@@ -114,25 +116,27 @@ export function Expansivel({
   const [aberto, setAberto] = useState(abertoInicial);
   const id = useId();
   return (
-    <section className={`caixa overflow-hidden ${aberto ? "" : "caixa-viva"}`}>
-      <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} aria-controls={id} className="flex w-full items-center gap-3.5 px-5 py-4 text-left">
-        {icone && (
-          <span className="icone-chip icone-chip-sm">
-            <Icone nome={icone} className="h-[17px] w-[17px]" />
-          </span>
-        )}
+    <section className="caixa">
+      <button
+        type="button"
+        onClick={() => setAberto((a) => !a)}
+        aria-expanded={aberto}
+        aria-controls={id}
+        className="linha-clicavel flex min-h-[60px] w-full items-center gap-3 rounded-[11px] px-4 py-3 text-left focus-visible:outline-offset-[-2px] sm:px-5"
+      >
+        {icone && <Icone nome={icone} className="h-[18px] w-[18px] shrink-0 text-tinta-3" />}
         <span className="min-w-0 flex-1">
-          <span className="display block text-[16px]">{titulo}</span>
-          {resumo && <span className="mt-0.5 block truncate text-[13px] text-tinta-3">{resumo}</span>}
+          <span className="block text-[15px] font-medium">{titulo}</span>
+          {resumo && <span className="block truncate text-[13px] text-tinta-3">{resumo}</span>}
         </span>
-        <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-tinta-2">
+        <span className="flex shrink-0 items-center gap-1 text-[13px] text-tinta-3">
           <span className="hidden sm:inline">{aberto ? "Fechar" : acao}</span>
-          <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${aberto ? "rotate-180" : ""}`} />
+          <ChevronDown className={`h-4 w-4 transition-transform duration-200 ease-[var(--curva)] ${aberto ? "rotate-180" : ""}`} aria-hidden />
         </span>
       </button>
-      <div id={id} className="expande grid" style={{ gridTemplateRows: aberto ? "1fr" : "0fr" }}>
-        <div className="min-h-0 overflow-hidden">
-          <div className="border-t border-linha px-5 pb-5 pt-4" inert={!aberto}>
+      <div id={id} className="expande" data-aberto={aberto}>
+        <div className="min-h-0 overflow-hidden" inert={!aberto}>
+          <div className="px-4 pb-5 pt-1 sm:px-5">
             <Fechavel.Provider value={() => setAberto(false)}>{children}</Fechavel.Provider>
           </div>
         </div>

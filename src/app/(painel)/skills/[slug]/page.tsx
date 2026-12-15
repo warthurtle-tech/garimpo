@@ -52,7 +52,7 @@ export default async function Skill({ params }: { params: Promise<{ slug: string
             </Caixa>
           )}
           <form action={apagarSkill.bind(null, s.id)}>
-            <Confirmar>Apagar skill</Confirmar>
+            <Confirmar titulo="Apagar esta skill?" aviso="Não dá para desfazer." sim="Apagar skill">Apagar skill</Confirmar>
           </form>
         </div>
       </div>

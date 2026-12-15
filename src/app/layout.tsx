@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
+import { CorDaBarra } from "@/components/tema";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,9 +12,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f6f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d0f12" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f8f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1013" },
   ],
+  // Usa a tela inteira do celular, e o teclado encolhe a página em vez de cobrir o campo.
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -26,7 +31,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        {children}
+        <CorDaBarra />
+      </body>
     </html>
   );
 }

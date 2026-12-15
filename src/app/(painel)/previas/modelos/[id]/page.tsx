@@ -106,7 +106,7 @@ export default async function Modelo({ params }: { params: Promise<{ id: string 
               </div>
             </Form>
             <form action={apagarModelo.bind(null, m.id)} className="mt-4 border-t border-linha pt-4">
-              <Confirmar texto="Apaga o modelo e as prévias dele. Clique de novo">Apagar modelo</Confirmar>
+              <Confirmar titulo="Apagar este modelo?" aviso="As prévias feitas com ele somem junto. Não dá para desfazer." sim="Apagar modelo">Apagar modelo</Confirmar>
             </form>
           </Caixa>
         </div>

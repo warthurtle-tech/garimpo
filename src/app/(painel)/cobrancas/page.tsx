@@ -32,7 +32,6 @@ export default async function Cobrancas() {
   return (
     <>
       <Cabecalho
-        sobre="Dinheiro"
         titulo="Cobranças"
         sub={checkout ? `Links de pagamento saindo pelo ${NOME_PROVEDOR[checkout.id]}. Pagou, o negócio fecha sozinho.` : "Ligue um checkout para gerar links de pagamento."}
         acoes={
@@ -122,7 +121,7 @@ export default async function Cobrancas() {
           })}
         </ul>
       ) : (
-        <Vazio icone="cobrancas" titulo="Nenhuma cobrança ainda" texto="Gere um link aqui ou dentro de um negócio. O cliente paga por Pix ou cartão, e a esteira fecha sozinha." />
+        <Vazio titulo="Nenhuma cobrança ainda" texto="Gere um link aqui ou dentro de um negócio. O cliente paga por Pix ou cartão, e a esteira fecha sozinha." />
       )}
     </>
   );

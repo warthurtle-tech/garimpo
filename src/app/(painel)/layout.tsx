@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
 
-import { BarraTopo } from "@/components/barra-topo";
-import { Menu } from "@/components/menu";
+import { Menu, type Grupo } from "@/components/menu";
 import { configGeral, resumoIntegracoes } from "@/lib/config";
-import { db } from "@/lib/db";
 import { FORA_DO_MENU } from "@/lib/fora-do-menu";
+import { conversasEsperando } from "@/lib/pendencias";
 import { exigirUsuario, fecharSessao } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
@@ -17,66 +16,65 @@ async function sair() {
 
 export default async function LayoutPainel({ children }: { children: React.ReactNode }) {
   const usuario = await exigirUsuario();
-  const [geral, resumo, naoLidas] = await Promise.all([
-    configGeral(),
-    resumoIntegracoes(),
-    db.negocio.count({ where: { etapa: "RESPONDEU", conversaPausada: false } }),
-  ]);
-  const grupos = [
+  const [geral, resumo, esperando] = await Promise.all([configGeral(), resumoIntegracoes(), conversasEsperando()]);
+  const naoLidas = esperando.length;
+  // Na ordem do trabalho: o dia a dia em cima, o que se configura uma vez embaixo.
+  const grupos: Grupo[] = [
     {
-      nome: "Operação",
       itens: [
-        { href: "/", nome: "Visão geral", icone: "visao" as const },
-        { href: "/esteira", nome: "Esteira", icone: "esteira" as const },
-        { href: "/rastro", nome: "Rastro", icone: "rastro" as const },
-        { href: "/oportunidades", nome: "Oportunidades", icone: "alvo" as const },
-        { href: "/rastreamento", nome: "Rastreamento", icone: "cursor" as const },
-        { href: "/conversas", nome: "Conversas", conta: naoLidas, icone: "conversas" as const },
-        { href: "/bot", nome: "Bot", icone: "robo" as const },
-        { href: "/travas", nome: "Travas", icone: "escudo" as const },
+        { href: "/", nome: "Visão geral", icone: "visao" },
+        { href: "/conversas", nome: "Conversas", conta: naoLidas, icone: "conversas" },
+        { href: "/esteira", nome: "Esteira", icone: "esteira" },
       ],
     },
     {
-      nome: "Material",
+      nome: "Achar clientes",
       itens: [
-        { href: "/previas", nome: "Prévias e modelos", icone: "previas" as const },
-        { href: "/skills", nome: "Skills dos agentes", icone: "skills" as const },
-        { href: "/lista-negra", nome: "Lista negra", icone: "lista" as const },
+        { href: "/rastro", nome: "Rastro", icone: "rastro" },
+        { href: "/oportunidades", nome: "Oportunidades", icone: "alvo" },
+      ],
+    },
+    {
+      nome: "Sites",
+      itens: [
+        { href: "/previas", nome: "Prévias e modelos", icone: "previas" },
+        { href: "/rastreamento", nome: "Visitas", icone: "cursor" },
       ],
     },
     {
       nome: "Dinheiro",
       itens: [
-        { href: "/cobrancas", nome: "Cobranças", icone: "cobrancas" as const },
-        { href: "/custos", nome: "Custos", icone: "dinheiro" as const },
+        { href: "/cobrancas", nome: "Cobranças", icone: "cobrancas" },
+        { href: "/custos", nome: "Custos", icone: "dinheiro" },
       ],
     },
     {
-      nome: "Sistema",
+      nome: "Ajustes",
       itens: [
-        { href: "/conexoes", nome: "Conexões", icone: "conexoes" as const },
-        { href: "/chaves", nome: "API e chaves", icone: "chaves" as const },
-        { href: "/conta", nome: "Conta e sistema", icone: "conta" as const },
-      ],
-    },
-    {
-      nome: "Comunidade",
-      itens: [
-        { href: "/obrigado", nome: "Obrigado e novidades", icone: "estrela" as const },
-        { href: "/pedagio", nome: "Pedágio", icone: "pedagio" as const },
+        { href: "/bot", nome: "Bot", icone: "robo" },
+        { href: "/travas", nome: "Travas", icone: "escudo" },
+        { href: "/lista-negra", nome: "Lista negra", icone: "lista" },
+        { href: "/conexoes", nome: "Conexões", icone: "conexoes", aviso: resumo.whatsapp?.ativo ? undefined : "WhatsApp desligado" },
+        { href: "/conta", nome: "Conta", icone: "conta" },
+        { href: "/chaves", nome: "API e chaves", icone: "chaves" },
+        { href: "/skills", nome: "Skills dos agentes", icone: "skills" },
+        { href: "/obrigado", nome: "Obrigado e novidades", icone: "estrela" },
+        { href: "/pedagio", nome: "Pedágio", icone: "pedagio" },
       ],
     },
   ];
   const noMenu = grupos.map((g) => ({ ...g, itens: g.itens.filter((i) => !FORA_DO_MENU.some((f) => f.href === i.href)) })).filter((g) => g.itens.length);
   return (
-    <div className="min-h-[100svh]">
-      <Menu nomeSistema={geral.nomeSistema} usuario={usuario.nome} email={usuario.email} grupos={noMenu} sair={sair} conexoes={{ checkout: !!resumo.checkout?.ativo, whatsapp: !!resumo.whatsapp?.ativo, rastro: !!resumo.rastro?.ativo, email: !!resumo.email?.ativo }} />
+    <>
+      <a href="#conteudo" className="btn btn-acao fixed left-3 top-3 z-50 -translate-y-20 focus:translate-y-0">
+        Pular para o conteúdo
+      </a>
+      <Menu nomeSistema={geral.nomeSistema} usuario={usuario.nome} grupos={noMenu} naoLidas={naoLidas} sair={sair} />
       <div className="conteudo-painel">
-        <main className="mx-auto w-full max-w-[1240px] px-4 pb-24 pt-5 sm:px-10 sm:pt-6">
-          <BarraTopo naoLidas={naoLidas} telas={grupos.flatMap((g) => g.itens.map((i) => ({ href: i.href, nome: i.nome })))} />
+        <main id="conteudo" className="pagina">
           {children}
         </main>
       </div>
-    </div>
+    </>
   );
 }

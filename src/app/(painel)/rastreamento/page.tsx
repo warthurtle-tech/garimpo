@@ -99,7 +99,7 @@ export default async function Rastreamento({ searchParams }: { searchParams: Pro
       </section>
 
       {!sel ? (
-        <Vazio icone="cursor" titulo="Nenhuma prévia ainda" texto="Gere uma prévia para um negócio: quando a pessoa abrir, os cliques aparecem aqui." acao={<Link href="/previas" className="btn btn-acao">Abrir Prévias e modelos</Link>} />
+        <Vazio titulo="Nenhuma prévia ainda" texto="Gere uma prévia para um negócio: quando a pessoa abrir, os cliques aparecem aqui." acao={<Link href="/previas" className="btn btn-acao">Abrir Prévias e modelos</Link>} />
       ) : (
         <div className="grid gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
           {/* Lista de prévias */}

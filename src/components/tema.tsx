@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 
 export type Tema = "claro" | "escuro";
 
+/** Cor da barra do navegador no celular: a mesma do fundo da tela. */
+const COR_BARRA: Record<Tema, string> = { claro: "#f7f8f9", escuro: "#0e1013" };
+
 /** Tema que está valendo agora: o escolhido ou, sem escolha, o do sistema. */
 export function temaAtual(): Tema {
   if (typeof document === "undefined") return "claro";
@@ -58,30 +61,30 @@ export function useTema(): Tema {
   return tema;
 }
 
-/** Pílula de tema: lua e sol, o ativo preenchido. */
-export function PilulaTema({ className = "inline-flex", style }: { className?: string; style?: React.CSSProperties }) {
+/** Deixa a barra do navegador na cor do tema escolhido (sem isto ela segue só o sistema). */
+export function CorDaBarra() {
+  useEffect(() => {
+    const pintar = () => document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", COR_BARRA[temaAtual()]));
+    pintar();
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    window.addEventListener("garimpo:tema", pintar);
+    mq.addEventListener("change", pintar);
+    return () => {
+      window.removeEventListener("garimpo:tema", pintar);
+      mq.removeEventListener("change", pintar);
+    };
+  }, []);
+  return null;
+}
+
+/** Claro ou escuro num botão só: o ícone mostra para onde ele leva. */
+export function BotaoTema({ className = "btn btn-fantasma btn-sm btn-icone" }: { className?: string }) {
   const tema = useTema();
+  const outro: Tema = tema === "escuro" ? "claro" : "escuro";
+  const nome = `Usar tema ${outro}`;
   return (
-    <div role="radiogroup" aria-label="Tema" className={`items-center gap-1 rounded-full border border-linha bg-superficie p-1 shadow-[var(--sombra)] ${className}`} style={style}>
-      {(
-        [
-          ["escuro", "Tema escuro", Moon],
-          ["claro", "Tema claro", Sun],
-        ] as const
-      ).map(([id, nome, Ic]) => (
-        <button
-          key={id}
-          type="button"
-          role="radio"
-          aria-checked={tema === id}
-          aria-label={nome}
-          title={nome}
-          onClick={() => tema !== id && aplicarTema(id)}
-          className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${tema === id ? "bg-acao text-acao-texto" : "text-tinta-3 hover:text-tinta"}`}
-        >
-          <Ic className="h-3.5 w-3.5" />
-        </button>
-      ))}
-    </div>
+    <button type="button" className={className} onClick={() => aplicarTema(outro)} aria-label={nome} title={nome}>
+      {outro === "claro" ? <Sun className="h-4 w-4" strokeWidth={1.8} /> : <Moon className="h-4 w-4" strokeWidth={1.8} />}
+    </button>
   );
 }

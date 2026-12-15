@@ -45,7 +45,6 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <Cabecalho
-        sobre="Dinheiro"
         titulo="Custos"
         sub="Quanto a prospecção gasta com IA, transcrição e voz: por modelo, por função, por conversa e por agente externo. Cada chamada é medida na hora, com os tokens que o provedor devolve."
         acoes={

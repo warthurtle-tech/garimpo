@@ -1,58 +1,39 @@
 "use client";
 
-import { ChevronLeft, LogOut } from "lucide-react";
+import { LogOut, Menu as IconeMenu, MessagesSquare, PanelLeft, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { abrirModal } from "@/components/cliente";
 import { Icone, type NomeIcone } from "@/components/icones";
-import { Mascote } from "@/components/mascote";
+import { BotaoTema } from "@/components/tema";
 
-type Item = { href: string; nome: string; conta?: number; icone: NomeIcone };
-type Grupo = { nome: string; itens: Item[] };
-export type StatusConexoes = { checkout: boolean; whatsapp: boolean; rastro: boolean; email: boolean };
+type Item = { href: string; nome: string; icone: NomeIcone; conta?: number; aviso?: string };
+export type Grupo = { nome?: string; itens: Item[] };
 
-/** Recolhida: só os ícones (a escolha fica no navegador; o script do <head> aplica antes de pintar). */
+/** Recolhido: só os ícones. A escolha fica no navegador e o script do <head> aplica antes de pintar. */
 function useRecolhido() {
   const [recolhido, setRecolhido] = useState(false);
   useEffect(() => setRecolhido(document.documentElement.dataset.menu === "recolhido"), []);
   const alternar = useCallback(() => {
-    setRecolhido((r) => {
-      const novo = !r;
-      document.documentElement.dataset.menu = novo ? "recolhido" : "aberto";
-      try {
-        localStorage.setItem("garimpo:menu", novo ? "recolhido" : "aberto");
-      } catch {
-        /* sem armazenamento */
-      }
-      return novo;
-    });
+    const novo = document.documentElement.dataset.menu === "recolhido" ? "aberto" : "recolhido";
+    document.documentElement.dataset.menu = novo;
+    setRecolhido(novo === "recolhido");
+    try {
+      localStorage.setItem("garimpo:menu", novo);
+    } catch {
+      /* sem armazenamento */
+    }
   }, []);
   return [recolhido, alternar] as const;
 }
 
-export function Menu({
-  nomeSistema,
-  usuario,
-  email,
-  grupos,
-  conexoes,
-  sair,
-}: {
-  nomeSistema: string;
-  usuario: string;
-  email: string;
-  grupos: Grupo[];
-  conexoes: StatusConexoes;
-  sair: () => Promise<void>;
-}) {
+export function Menu({ nomeSistema, usuario, grupos, naoLidas, sair }: { nomeSistema: string; usuario: string; grupos: Grupo[]; naoLidas: number; sair: () => Promise<void> }) {
   const caminho = usePathname();
-  const [aberto, setAberto] = useState(false);
   const [recolhido, alternar] = useRecolhido();
-  useEffect(() => setAberto(false), [caminho]);
-  useEffect(() => {
-    document.body.style.overflow = aberto ? "hidden" : "";
-  }, [aberto]);
+  const movel = useRef<HTMLDialogElement>(null);
+  useEffect(() => movel.current?.close(), [caminho]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
@@ -64,270 +45,137 @@ export function Menu({
     return () => window.removeEventListener("keydown", tecla);
   }, [alternar]);
 
-  const ativo = (href: string) => (href === "/" ? caminho === "/" : caminho === href || caminho.startsWith(`${href}/`));
-
-  const conteudo = (mini: boolean) => (
-    <>
-      {/* brilho e hachura do fundo */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(120%_40%_at_0%_0%,var(--info-suave),transparent_60%),linear-gradient(180deg,var(--superficie),var(--fundo)_55%)]" />
-      <div aria-hidden className="hachura hachura-cheia pointer-events-none absolute inset-x-0 top-0 -z-10 h-[340px]" />
-
-      <div className={`flex h-[72px] shrink-0 items-center gap-3 ${mini ? "justify-center px-0" : "px-5"}`}>
-        <Mascote tamanho={mini ? 36 : 38} ladrilho />
-        <span className={`menu-rotulo min-w-0 ${mini ? "hidden" : ""}`}>
-          <span className="display block truncate text-[21px] leading-none tracking-[-0.035em]">{nomeSistema}</span>
-          <span className="mt-1 block text-[11px] font-medium text-tinta-3">prospecção aberta</span>
-        </span>
-      </div>
-
-      {/* Em tela baixa o cartão de conexões sai, para os itens do menu caberem */}
-      {!mini && (
-        <div className="[@media(max-height:780px)]:hidden">
-          <StatusCard conexoes={conexoes} />
-        </div>
-      )}
-
-      <Navegacao grupos={grupos} ativo={ativo} caminho={caminho} mini={mini} />
-
-      <div className={`border-t border-linha/80 ${mini ? "flex flex-col items-center gap-2 px-2 py-3" : "p-3"}`}>
-        {mini ? (
-          <>
-            <form action={sair}>
-              <button className="grid h-9 w-9 place-items-center rounded-[10px] text-tinta-3 hover:bg-rebaixo hover:text-tinta" aria-label="Sair" title="Sair">
-                <LogOut className="h-4 w-4" />
-              </button>
-            </form>
-          </>
-        ) : (
-          <div className="rounded-[14px] border border-linha bg-superficie/80 p-2.5 shadow-[var(--sombra)]">
-            <div className="flex items-center gap-2.5 px-1">
-              <span className="display grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-tinta text-[13px] font-semibold text-fundo">{usuario.slice(0, 1).toUpperCase()}</span>
-              <span className="min-w-0 flex-1 leading-tight">
-                <span className="block truncate text-[13px] font-semibold">{usuario}</span>
-                <span className="block truncate text-[11px] text-tinta-3">{email}</span>
-              </span>
-              <form action={sair}>
-                <button className="grid h-8 w-8 place-items-center rounded-lg text-tinta-3 hover:bg-rebaixo hover:text-tinta" aria-label="Sair" title="Sair">
-                  <LogOut className="h-4 w-4" />
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-      </div>
-    </>
+  const rodape = (
+    <div className="flex shrink-0 items-center gap-1 border-t border-linha p-2 pl-4 [[data-menu=recolhido]_.menu-lateral_&]:flex-col [[data-menu=recolhido]_.menu-lateral_&]:pl-2">
+      <span className="so-aberto min-w-0 flex-1 truncate text-[14px] text-tinta-2">{usuario}</span>
+      <BotaoTema />
+      <form action={sair}>
+        <button className="btn btn-fantasma btn-sm btn-icone" aria-label="Sair" title="Sair">
+          <LogOut className="h-4 w-4" strokeWidth={1.8} />
+        </button>
+      </form>
+    </div>
   );
 
   return (
     <>
-      <aside
-        className="menu-lateral fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-linha lg:flex"
-        style={{ width: "var(--menu)" }}
-        aria-label="Menu"
-      >
-        <div className={`relative isolate flex min-h-0 flex-1 flex-col ${recolhido ? "" : "overflow-hidden"}`}>{conteudo(recolhido)}</div>
-        {/* puxador no meio da borda */}
-        <button
-          onClick={alternar}
-          aria-label={recolhido ? "Abrir o menu" : "Recolher o menu"}
-          title={`${recolhido ? "Abrir" : "Recolher"} o menu (⌘B)`}
-          className="group absolute -right-[13px] top-1/2 z-10 grid h-[26px] w-[26px] -translate-y-1/2 place-items-center rounded-full border border-linha-forte bg-superficie text-tinta-2 shadow-[var(--sombra-alta)] transition-[transform,background-color,color] duration-200 hover:scale-110 hover:bg-tinta hover:text-fundo"
-        >
-          <ChevronLeft className={`h-3.5 w-3.5 transition-transform duration-300 ${recolhido ? "rotate-180" : ""}`} strokeWidth={2.5} />
-        </button>
+      <aside className="menu-lateral fixed inset-y-0 left-0 z-30 hidden w-[var(--menu)] flex-col border-r border-linha lg:flex" aria-label="Menu">
+        <div className="flex h-14 shrink-0 items-center gap-2.5 px-3 [[data-menu=recolhido]_&]:justify-center">
+          <Link href="/" className="so-aberto flex min-w-0 flex-1 items-center gap-2.5 rounded-md pl-1.5">
+            <Marca tamanho={26} />
+            <span className="truncate text-[15px] font-semibold">{nomeSistema}</span>
+          </Link>
+          <button onClick={alternar} className="btn btn-fantasma btn-sm btn-icone" aria-label={recolhido ? "Abrir o menu" : "Recolher o menu"} aria-expanded={!recolhido} title={`${recolhido ? "Abrir" : "Recolher"} o menu (Ctrl+B)`}>
+            <PanelLeft className="h-4 w-4" strokeWidth={1.8} />
+          </button>
+        </div>
+        <Navegacao grupos={grupos} caminho={caminho} recolhido={recolhido} />
+        {rodape}
       </aside>
 
-      <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-linha bg-fundo/95 px-4 backdrop-blur lg:hidden">
-        <span className="flex items-center gap-2.5">
-          <Mascote tamanho={30} ladrilho seguir={false} />
-          <span className="display text-[18px] tracking-[-0.035em]">{nomeSistema}</span>
-        </span>
-        <button className="btn btn-linha btn-sm" onClick={() => setAberto(true)} aria-expanded={aberto} aria-controls="menu-movel">
-          Menu
+      <div className="sticky top-0 z-30 flex items-center gap-1 border-b border-linha bg-fundo px-2 pt-[env(safe-area-inset-top,0px)] lg:hidden">
+        <button className="btn btn-fantasma btn-icone" onClick={() => abrirModal(movel.current)} aria-haspopup="dialog" aria-label="Abrir o menu">
+          <IconeMenu className="h-5 w-5" strokeWidth={1.8} />
         </button>
+        <Link href="/" className="flex h-14 min-w-0 flex-1 items-center gap-2 text-[15px] font-semibold">
+          <Marca tamanho={24} />
+          <span className="truncate">{nomeSistema}</span>
+        </Link>
+        <Link href="/conversas" className="btn btn-fantasma btn-icone relative" aria-label={naoLidas ? `Conversas, ${naoLidas} esperando resposta` : "Conversas"}>
+          <MessagesSquare className="h-5 w-5" strokeWidth={1.8} />
+          {naoLidas > 0 && <Conta n={naoLidas} className="absolute right-0 top-0.5" />}
+        </Link>
       </div>
-      {aberto && (
-        <div className="fixed inset-0 z-40 lg:hidden" id="menu-movel">
-          <button className="fundo-entra absolute inset-0 bg-black/30" aria-label="Fechar menu" onClick={() => setAberto(false)} />
-          <aside className="gaveta-esquerda absolute inset-y-0 left-0 isolate flex w-[min(86vw,300px)] flex-col overflow-hidden border-r border-linha">{conteudo(false)}</aside>
+
+      <dialog ref={movel} className="gaveta gaveta-menu lg:hidden" aria-label="Menu" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+        <div className="flex h-14 shrink-0 items-center gap-2 pl-4 pr-2">
+          <Marca tamanho={26} />
+          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{nomeSistema}</span>
+          <button type="button" className="btn btn-fantasma btn-icone" onClick={() => movel.current?.close()} aria-label="Fechar o menu">
+            <X className="h-5 w-5" strokeWidth={1.8} />
+          </button>
         </div>
-      )}
+        {/* Tocar na tela em que já está também fecha. */}
+        <div className="flex min-h-0 flex-1 flex-col" onClick={(e) => (e.target as HTMLElement).closest("a") && movel.current?.close()}>
+          <Navegacao grupos={grupos} caminho={caminho} />
+        </div>
+        {rodape}
+      </dialog>
     </>
   );
 }
 
-/** Saúde das conexões num relance: quatro pontos, verde = ligado. */
-function StatusCard({ conexoes }: { conexoes: StatusConexoes }) {
-  const itens: { id: keyof StatusConexoes; nome: string }[] = [
-    { id: "checkout", nome: "Checkout" },
-    { id: "whatsapp", nome: "WhatsApp" },
-    { id: "rastro", nome: "Rastro" },
-    { id: "email", nome: "E-mail" },
-  ];
-  const ligadas = itens.filter((i) => conexoes[i.id]).length;
-  return (
-    <Link href="/conexoes" className="caixa-viva mx-3 mb-1 block rounded-[14px] border border-linha bg-superficie/70 px-3 py-2.5 shadow-[var(--sombra)] backdrop-blur-sm">
-      <span className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-tinta-3">
-        Conexões
-        <span className="num normal-case tracking-normal text-tinta-2">
-          {ligadas}/{itens.length}
-        </span>
-      </span>
-      <span className="mt-2 grid grid-cols-4 gap-1.5">
-        {itens.map((i) => (
-          <span key={i.id} className="flex flex-col items-center gap-1" title={`${i.nome}: ${conexoes[i.id] ? "ligado" : "desligado"}`}>
-            <span className={`h-1.5 w-full rounded-full ${conexoes[i.id] ? "bg-ok" : "bg-linha-forte"}`} />
-            <span className="text-[10px] text-tinta-3">{i.nome}</span>
-          </span>
-        ))}
-      </span>
-    </Link>
-  );
-}
-
-/** Marca estática (aba, página de pagamento): o mascote no quadrado grafite. */
+/** Marca estática (menu, página de pagamento): o mascote no quadrado grafite. */
 export function Marca({ tamanho = 22 }: { tamanho?: number }) {
   // eslint-disable-next-line @next/next/no-img-element
   return <img src="/simbolo.svg" width={tamanho} height={tamanho} alt="" aria-hidden className="shrink-0" />;
 }
 
-/**
- * Itens do menu com um destaque que desliza até o item ativo. Recolhido,
- * vira uma coluna de ícones com o nome numa etiqueta ao passar o mouse.
- */
-function Navegacao({ grupos, ativo, caminho, mini }: { grupos: Grupo[]; ativo: (href: string) => boolean; caminho: string; mini: boolean }) {
-  const caixa = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ y: number; h: number } | null>(null);
-  // Recolhido, o nome aparece numa etiqueta "fixed": assim a lista pode rolar sem cortar a etiqueta.
+function Conta({ n, className = "" }: { n: number; className?: string }) {
+  return <span className={`num grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-acao px-1 text-[11px] font-medium text-acao-texto ${className}`}>{n > 99 ? "99+" : n}</span>;
+}
+
+/** O item clicado acende na hora, sem esperar a tela carregar. Recolhido, o nome aparece ao lado do ícone. */
+function Navegacao({ grupos, caminho, recolhido = false }: { grupos: Grupo[]; caminho: string; recolhido?: boolean }) {
+  const [indo, setIndo] = useState<string | null>(null);
   const [etiqueta, setEtiqueta] = useState<{ nome: string; top: number; left: number } | null>(null);
-  const pedagioPendente = usePedagioPendente();
-  useLayoutEffect(() => {
-    const medir = () => {
-      const base = caixa.current;
-      const el = base?.querySelector<HTMLElement>('a[aria-current="page"]');
-      if (!base || !el) return setPos(null);
-      const a = el.getBoundingClientRect();
-      const b = base.getBoundingClientRect();
-      setPos({ y: a.top - b.top, h: a.height });
-      // O item da tela atual nunca fica escondido: rola a lista até ele, se precisar.
-      const lista = base.closest("nav");
-      if (lista && lista.scrollHeight > lista.clientHeight) {
-        const l = lista.getBoundingClientRect();
-        if (a.top < l.top + 8) lista.scrollTop -= l.top + 8 - a.top;
-        else if (a.bottom > l.bottom - 8) lista.scrollTop += a.bottom - (l.bottom - 8);
-      }
-    };
-    medir();
-    const t = setTimeout(medir, 320);
-    return () => clearTimeout(t);
-  }, [caminho, mini]);
+  useEffect(() => setIndo(null), [caminho]);
+  const daqui = (href: string) => (href === "/" ? caminho === "/" : caminho === href || caminho.startsWith(`${href}/`));
   return (
-    <nav className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-4 ${mini ? "px-2.5" : "px-3"}`} aria-label="Seções" onScroll={() => setEtiqueta(null)}>
-      <div ref={caixa} className="relative">
-        <span
-          aria-hidden
-          className="indicador-menu pointer-events-none absolute left-0 right-0 top-0 rounded-[12px] bg-superficie shadow-[var(--sombra),inset_0_0_0_1px_var(--linha)]"
-          style={{ transform: `translateY(${pos?.y ?? 0}px)`, height: pos?.h ?? 40, opacity: pos ? 1 : 0 }}
-        >
-          <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-info" />
-        </span>
-        {grupos.map((g) => (
-          <div key={g.nome} className="mt-5 first:mt-3 [@media(max-height:780px)]:mt-3">
-            {mini ? (
-              <span aria-hidden className="mx-auto mb-2 block h-px w-6 bg-linha-forte" />
-            ) : (
-              <p className="flex items-center gap-2 px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-tinta-3">
-                {g.nome}
-                <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-linha to-transparent" />
-              </p>
-            )}
-            <ul className="flex flex-col gap-0.5">
-              {g.itens.map((i) => {
-                const sim = ativo(i.href);
-                return (
-                  <li
-                    key={i.href}
-                    className="group/item relative"
-                    onMouseEnter={
-                      mini
-                        ? (e) => {
-                            const r = e.currentTarget.getBoundingClientRect();
-                            setEtiqueta({ nome: i.nome, top: r.top + r.height / 2, left: r.right + 12 });
-                          }
-                        : undefined
-                    }
-                    onMouseLeave={mini ? () => setEtiqueta(null) : undefined}
+    <nav className="rolagem min-h-0 flex-1 px-2 pb-3" aria-label="Seções" onScroll={() => setEtiqueta(null)}>
+      {grupos.map((g, n) => (
+        <div key={g.nome ?? n} className={n ? "mt-4 [@media(max-height:760px)]:mt-2" : ""}>
+          {g.nome && <p className="so-aberto px-2.5 pb-1 text-[13px] text-tinta-3">{g.nome}</p>}
+          {n > 0 && <span aria-hidden className="so-recolhido mx-auto mb-2 block h-px w-6 bg-linha-forte" />}
+          <ul className="flex flex-col gap-px">
+            {g.itens.map((i) => {
+              const aqui = daqui(i.href);
+              const aceso = indo ? indo === i.href : aqui;
+              const mostrar = recolhido
+                ? (e: React.SyntheticEvent<HTMLElement>) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setEtiqueta({ nome: i.nome, top: r.top + r.height / 2, left: r.right + 10 });
+                  }
+                : undefined;
+              return (
+                <li key={i.href}>
+                  <Link
+                    href={i.href}
+                    onNavigate={() => setIndo(i.href)}
+                    onMouseEnter={mostrar}
+                    onFocus={mostrar}
+                    onMouseLeave={() => setEtiqueta(null)}
+                    onBlur={() => setEtiqueta(null)}
+                    aria-current={aqui ? "page" : undefined}
+                    className={`menu-item relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] active:bg-realce pointer-coarse:h-11 [@media(max-height:760px)_and_(pointer:fine)]:h-8 ${aceso ? "bg-realce font-medium text-tinta" : "text-tinta-2 hover:bg-rebaixo hover:text-tinta"}`}
                   >
-                    <Link
-                      href={i.href}
-                      aria-current={sim ? "page" : undefined}
-                      aria-label={mini ? i.nome : undefined}
-                      className={`relative flex h-10 items-center rounded-[12px] text-[14px] [@media(max-height:780px)]:h-9 transition-colors duration-200 ${mini ? "justify-center" : "gap-3 px-2.5"} ${sim ? "font-semibold text-tinta" : "font-medium text-tinta-2 hover:bg-rebaixo/70 hover:text-tinta"}`}
-                    >
-                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-[8px] transition-colors duration-200 ${sim ? "bg-tinta text-fundo" : "text-tinta-3 group-hover/item:text-tinta"}`}>
-                        <Icone nome={i.icone} className="h-[17px] w-[17px]" />
+                    <Icone nome={i.icone} className={`h-[18px] w-[18px] shrink-0 ${aceso ? "" : "text-tinta-3"}`} strokeWidth={1.7} />
+                    <span className="so-aberto min-w-0 flex-1 truncate">{i.nome}</span>
+                    <span className="so-recolhido sr-only">{i.nome}</span>
+                    {i.aviso && (
+                      <span className="flex items-center [[data-menu=recolhido]_.menu-lateral_&]:absolute [[data-menu=recolhido]_.menu-lateral_&]:right-1.5 [[data-menu=recolhido]_.menu-lateral_&]:top-1.5" title={i.aviso}>
+                        <span className="ponto bg-alerta" />
+                        <span className="sr-only">{i.aviso}</span>
                       </span>
-                      {!mini && <span className="flex-1 truncate">{i.nome}</span>}
-                      {!mini && i.href === "/pedagio" && pedagioPendente ? <Cancela /> : null}
-                      {!!i.conta &&
-                        (mini ? (
-                          <span className="num absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-info px-1 text-[10px] text-white">{i.conta > 9 ? "9+" : i.conta}</span>
-                        ) : (
-                          <span className="num rounded-full bg-info px-1.5 text-[11px] leading-[18px] text-white">{i.conta > 99 ? "99+" : i.conta}</span>
-                        ))}
-                      {mini && i.href === "/pedagio" && pedagioPendente ? <span className="pulso absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#e3ad35]" /> : null}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </div>
-      {mini && etiqueta && (
-        <span className="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-lg bg-tinta px-2.5 py-1.5 text-[12px] font-semibold text-fundo shadow-[var(--sombra-alta)]" style={{ top: etiqueta.top, left: etiqueta.left }}>
+                    )}
+                    {!!i.conta && (
+                      <>
+                        <Conta n={i.conta} className="[[data-menu=recolhido]_.menu-lateral_&]:absolute [[data-menu=recolhido]_.menu-lateral_&]:right-0.5 [[data-menu=recolhido]_.menu-lateral_&]:top-0" />
+                        <span className="sr-only">esperando resposta</span>
+                      </>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      {recolhido && etiqueta && (
+        <span aria-hidden className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md bg-acao px-2 py-1 text-[13px] text-acao-texto" style={{ top: etiqueta.top, left: etiqueta.left }}>
           {etiqueta.nome}
         </span>
       )}
     </nav>
-  );
-}
-
-/** Ainda falta pagar o pedágio? (guardado no navegador pela página Pedágio) */
-function usePedagioPendente() {
-  const [pendente, setPendente] = useState(false);
-  useEffect(() => {
-    const ler = () => {
-      try {
-        setPendente((JSON.parse(localStorage.getItem("garimpo:pedagio") ?? "[]") as string[]).length < 4);
-      } catch {
-        setPendente(true);
-      }
-    };
-    ler();
-    window.addEventListener("storage", ler);
-    window.addEventListener("garimpo:pedagio", ler);
-    return () => {
-      window.removeEventListener("storage", ler);
-      window.removeEventListener("garimpo:pedagio", ler);
-    };
-  }, []);
-  return pendente;
-}
-
-/** Cancela de pedágio que pula de tempos em tempos, como uma notificação. */
-export function Cancela() {
-  return (
-    <span className="pulso relative grid h-6 w-7 place-items-center rounded-full bg-[#e3ad35]/15" title="Pedágio pendente" aria-label="Pedágio pendente">
-      <svg viewBox="0 0 24 20" className="cancela-pula h-[15px] w-[18px] overflow-visible" aria-hidden>
-        <rect x="3" y="7" width="4" height="12" rx="1.5" fill="#3d4450" />
-        <rect x="1.5" y="17.5" width="7" height="2.5" rx="1" fill="#3d4450" />
-        <g className="cancela-braco">
-          <rect x="4" y="8" width="19" height="4" rx="2" fill="#fff" stroke="#c0262d" strokeWidth="0.8" />
-          <path d="M8 8h3l-2 4H6zM14 8h3l-2 4h-3zM20 8h2.5v1.5L21 12h-3z" fill="#c0262d" />
-        </g>
-        <circle cx="5" cy="10" r="1.6" fill="#e3ad35" />
-      </svg>
-    </span>
   );
 }

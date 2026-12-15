@@ -22,7 +22,6 @@ export default async function ListaNegra() {
   return (
     <>
       <Cabecalho
-        sobre="Material"
         titulo="Lista negra"
         sub="O que nunca pode sair numa mensagem. Antes de cada envio o texto é conferido; com termo proibido, não sai."
         acoes={

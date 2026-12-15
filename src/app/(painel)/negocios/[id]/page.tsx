@@ -414,7 +414,7 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
 
           <Expansivel icone="escudo" titulo="Zona de perigo" resumo="Apagar o negócio e tudo dele" acao="Abrir">
             <form action={apagarNegocio.bind(null, n.id)}>
-              <Confirmar texto="Apagar de vez? Clique de novo">Apagar negócio</Confirmar>
+              <Confirmar titulo={`Apagar ${n.nome}?`} aviso="Apaga o negócio e tudo dele. Não dá para desfazer." sim="Apagar negócio">Apagar negócio</Confirmar>
             </form>
           </Expansivel>
           <p className="text-[12px] text-tinta-3">

@@ -60,7 +60,7 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
   const geminiTranscreve = !resumo.transcricao?.ativo && resumo.ia?.ativo === "google";
   return (
     <>
-      <Cabecalho sobre="Sistema" titulo="Conexões" sub="Pagamento, WhatsApp, busca, e-mail, IA, transcrição de áudio e voz: cada um conecta o que quiser. As chaves ficam cifradas no seu banco; a tela só mostra o final delas." />
+      <Cabecalho titulo="Conexões" sub="Pagamento, WhatsApp, busca, e-mail, IA, transcrição de áudio e voz: cada um conecta o que quiser. As chaves ficam cifradas no seu banco; a tela só mostra o final delas." />
       <nav className="escalonado mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Grupos">
         {GRUPOS.map((x) => {
           const sel = x.id === grupoId;

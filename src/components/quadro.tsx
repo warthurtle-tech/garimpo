@@ -1,15 +1,15 @@
 "use client";
 
+import { ArrowRightLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 
 import { moverCartao } from "@/acoes/operacao";
 import { gerarSitesEmLote, type RespostaSite } from "@/acoes/sites";
 import { AprovarSite } from "@/components/aprovar-site";
 import { EscolherIa } from "@/components/escolher-ia";
-import { Icone } from "@/components/icones";
-import { Avatar } from "@/components/ui";
+import { Aviso } from "@/components/ui";
 import type { StatusSite } from "@/lib/briefing";
 import { ETAPAS } from "@/lib/etapas";
 import type { EscolhaIa } from "@/lib/sites/assinaturas";
@@ -21,22 +21,26 @@ const criando = (c: Cartao) => c.briefing?.site === "na_fila" || c.briefing?.sit
 /** Dá para pedir o site: tem briefing e não está sendo criado agora. */
 const podeGerar = (c: Cartao) => !!c.briefing && !criando(c);
 
-function SeloBriefing({ c }: { c: Cartao }) {
-  if (!c.briefing) return null;
-  const { site, revisado, erro } = c.briefing;
-  const [classe, rotulo] = site === "na_fila" ? ["selo-info", "Site na fila"] : site === "gerando" ? ["selo-info", "Criando site…"] : c.aprovar ? ["selo-alerta", "Site para aprovar"] : site === "pronto" ? ["selo-ok", "Site pronto"] : site === "erro" ? ["selo-erro", "Site não saiu"] : revisado ? ["selo-ok", "Briefing pronto"] : ["", "Briefing a conferir"];
-  return (
-    <span className={`selo mt-1.5 ${classe}`} title={site === "erro" ? (erro ?? undefined) : undefined}>
-      {rotulo}
-    </span>
-  );
+/** Só o que pede atenção vira selo; cartão sem novidade fica limpo. */
+function seloDe(c: Cartao): { classe: string; texto: string; dica?: string } | null {
+  const b = c.briefing;
+  if (b?.site === "na_fila") return { classe: "selo-info", texto: "Site na fila" };
+  if (b?.site === "gerando") return { classe: "selo-info", texto: "Criando o site" };
+  if (c.aprovar) return { classe: "selo-alerta", texto: "Site para aprovar" };
+  if (b?.site === "erro") return { classe: "selo-erro", texto: "Site não saiu", dica: b.erro ?? undefined };
+  if (c.alerta) return { classe: "", texto: c.alerta };
+  if (b && c.etapa === "BRIEFING") return { classe: "", texto: b.revisado ? "Briefing pronto" : "Briefing a conferir" };
+  return null;
 }
 
-/** Esteira: arrasta o cartão entre colunas (no celular, troca pela lista de etapas). */
+/** Esteira: uma coluna por etapa. No computador arrasta; no celular mostra uma etapa por vez e move pela lista. */
 export function Quadro({ cartoes, sites }: { cartoes: Cartao[]; sites: SituacaoSites }) {
   const [, iniciar] = useTransition();
   const [lista, mover] = useOptimistic(cartoes, (atual, { id, etapa }: { id: string; etapa: string }) => atual.map((c) => (c.id === id ? { ...c, etapa } : c)));
   const [sobre, setSobre] = useState<string | null>(null);
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [aberta, setAberta] = useState<string>(() => ETAPAS.find((e) => cartoes.some((c) => c.etapa === e.id))?.id ?? ETAPAS[0].id);
+  const quadro = useRef<HTMLDivElement>(null);
   // Seleção para gerar sites em lote
   const router = useRouter();
   const [selecionando, setSelecionando] = useState(false);
@@ -44,8 +48,20 @@ export function Quadro({ cartoes, sites }: { cartoes: Cartao[]; sites: SituacaoS
   const [ia, setIa] = useState<EscolhaIa>("");
   const [retorno, setRetorno] = useState<RespostaSite | null>(null);
   const [pedindo, pedir] = useTransition();
+
+  const irPara = (etapa: string, suave = true) => {
+    setAberta(etapa);
+    const alvo = document.getElementById(etapa);
+    if (!alvo || !quadro.current?.contains(alvo)) return;
+    quadro.current.scrollTo({ left: alvo.offsetLeft - quadro.current.offsetLeft - parseFloat(getComputedStyle(quadro.current).paddingLeft), behavior: suave && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+  };
+  // Vindo da Visão geral com a etapa no endereço (/esteira#NEGOCIANDO).
+  useEffect(() => {
+    const pedida = window.location.hash.slice(1);
+    if (ETAPAS.some((e) => e.id === pedida)) irPara(pedida, false);
+  }, []);
+
   const aptos = lista.filter(podeGerar);
-  const paraAprovar = lista.filter((c) => c.aprovar).length;
   const escolhidos = aptos.filter((c) => marcados.has(c.id));
   const marcar = (id: string) =>
     setMarcados((m) => {
@@ -64,10 +80,9 @@ export function Quadro({ cartoes, sites }: { cartoes: Cartao[]; sites: SituacaoS
       if (r.ok) sair();
       router.refresh();
     });
-  const COR: Record<string, string> = { ENCONTRADO: "var(--tinta-3)", PREVIA_PRONTA: "var(--info)", CONTATADO: "var(--alerta)", RESPONDEU: "var(--acao)", BRIEFING: "var(--acao)", PREVIA_ENVIADA: "var(--info)", NEGOCIANDO: "var(--alerta)", FECHADO: "var(--ok)", PRODUCAO: "var(--ok)", ENTREGUE: "var(--ok)", DESCARTADO: "var(--erro)" };
 
   const soltar = (id: string, etapa: string) => {
-    if (lista.find((c) => c.id === id)?.etapa === etapa) return;
+    if (!lista.some((c) => c.id === id) || lista.find((c) => c.id === id)?.etapa === etapa) return;
     iniciar(async () => {
       mover({ id, etapa });
       const r = await moverCartao(id, etapa).catch(() => ({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." }));
@@ -77,127 +92,173 @@ export function Quadro({ cartoes, sites }: { cartoes: Cartao[]; sites: SituacaoS
 
   return (
     <>
-    <div className="mb-4 flex min-h-[38px] flex-wrap items-center gap-2 text-[14px]">
       {selecionando ? (
-        <>
+        <div className="mb-3 flex min-h-9 flex-wrap items-center gap-2 lg:px-10">
           <button type="button" className="btn btn-acao btn-sm" onClick={gerar} disabled={!escolhidos.length || pedindo || !sites.pode}>
             {pedindo ? "Enviando…" : escolhidos.length ? `Gerar ${escolhidos.length} ${escolhidos.length === 1 ? "site" : "sites"}` : "Gerar sites"}
           </button>
-          <button type="button" className="btn btn-linha btn-sm" onClick={() => setMarcados(new Set(escolhidos.length === aptos.length ? [] : aptos.map((c) => c.id)))} disabled={!aptos.length || pedindo}>
-            {aptos.length > 0 && escolhidos.length === aptos.length ? "Desmarcar todos" : `Marcar todos com briefing (${aptos.length})`}
+          <button type="button" className="btn btn-linha btn-sm" onClick={() => setMarcados(new Set(escolhidos.length === aptos.length ? [] : aptos.map((c) => c.id)))} disabled={pedindo}>
+            {escolhidos.length === aptos.length ? "Desmarcar todos" : `Marcar os ${aptos.length} com briefing`}
           </button>
           <EscolherIa ias={sites.ias} valor={ia} aoMudar={setIa} desligado={pedindo} />
           <button type="button" className="btn btn-fantasma btn-sm" onClick={sair} disabled={pedindo}>
             Cancelar
           </button>
-          <span className="text-[13px] text-tinta-3">{sites.aviso ?? (sites.por === "api" ? "Só dá para marcar quem tem briefing. Cada site é uma chamada à IA, com custo em Custos." : "Só dá para marcar quem tem briefing. Os sites saem das suas assinaturas, sem custo extra.")}</span>
-        </>
+          <span className="text-[13px] text-tinta-3">{sites.aviso ?? (sites.por === "api" ? "Cada site é uma chamada à IA, com custo em Custos." : "Saem das suas assinaturas, sem custo extra.")}</span>
+        </div>
       ) : (
-        <button
-          type="button"
-          className="btn btn-linha btn-sm"
-          onClick={() => {
-            setRetorno(null);
-            setSelecionando(true);
-          }}
-        >
-          <Icone nome="brilho" className="h-3.5 w-3.5" /> Gerar sites em lote
-        </button>
+        <div className="mb-3 flex items-center gap-3 lg:px-10">
+          <nav aria-label="Etapas" className="-mx-4 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:-ml-2.5 lg:px-0">
+            {ETAPAS.map((e) => {
+              const n = lista.filter((c) => c.etapa === e.id).length;
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => irPara(e.id)}
+                  aria-current={aberta === e.id ? "true" : undefined}
+                  className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] text-tinta-2 hover:text-tinta pointer-coarse:h-10 pointer-coarse:px-3 max-lg:aria-[current]:bg-realce max-lg:aria-[current]:font-medium max-lg:aria-[current]:text-tinta`}
+                >
+                  {e.nome} <span className="num text-tinta-3">{n}</span>
+                </button>
+              );
+            })}
+          </nav>
+          {aptos.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-linha btn-sm max-lg:hidden"
+              onClick={() => {
+                setRetorno(null);
+                setSelecionando(true);
+              }}
+            >
+              Gerar vários sites
+            </button>
+          )}
+        </div>
       )}
-      {!selecionando && !retorno?.mensagem && paraAprovar > 0 && (
-        <span className="text-[13px] text-alerta">{paraAprovar === 1 ? "1 site espera sua aprovação." : `${paraAprovar} sites esperam sua aprovação.`}</span>
-      )}
+
       {retorno?.mensagem && (
-        <span role={retorno.ok ? "status" : "alert"} className={retorno.ok ? "text-ok" : "text-erro"}>
+        <Aviso tipo={retorno.ok ? "ok" : "erro"} className="mb-3 lg:mx-10">
           {retorno.mensagem}
-        </span>
+        </Aviso>
       )}
-    </div>
-    <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-8 sm:px-8">
-      <div className="escalonado grid min-w-[1080px] grid-cols-6 gap-3">
+
+      <div ref={quadro} className="flex gap-3 lg:min-h-0 lg:flex-1 lg:overflow-x-auto lg:px-10 lg:pb-5 [overscroll-behavior-x:contain]">
         {ETAPAS.map((e) => {
           const daqui = lista.filter((c) => c.etapa === e.id);
           return (
             <section
               key={e.id}
+              id={e.id}
               aria-label={e.nome}
               onDragOver={(ev) => {
                 ev.preventDefault();
                 setSobre(e.id);
               }}
-              onDragLeave={() => setSobre((s) => (s === e.id ? null : s))}
+              onDragLeave={(ev) => {
+                if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) setSobre((s) => (s === e.id ? null : s));
+              }}
               onDrop={(ev) => {
                 ev.preventDefault();
                 setSobre(null);
                 soltar(ev.dataTransfer.getData("text/plain"), e.id);
               }}
-              className={`hachura hachura-cheia flex min-h-[64vh] flex-col rounded-[16px] border p-2.5 transition-colors ${sobre === e.id ? "border-acao bg-acao-suave" : "border-transparent bg-rebaixo/60"}`}
+              className={`flex min-w-0 flex-col max-lg:w-full lg:w-[264px] lg:shrink-0 lg:rounded-xl lg:bg-rebaixo ${aberta === e.id ? "" : "max-lg:hidden"} ${sobre === e.id ? "outline-2 -outline-offset-2 outline-foco" : ""}`}
             >
-              <header className="flex items-center justify-between px-1.5 pb-3 pt-1.5">
-                <h2 className="flex items-center gap-2 text-[14px]">
-                  <span className="h-2 w-2 rounded-full" style={{ background: COR[e.id] }} />
-                  {e.nome}
-                </h2>
-                <span className="num rounded-full bg-superficie px-2 text-[12px] leading-5 text-tinta-2">{daqui.length}</span>
+              <header className="flex shrink-0 items-center gap-2 px-3 pb-2 pt-3 max-lg:hidden" title={e.dica}>
+                <h2 className="truncate text-[14px] font-medium tracking-normal">{e.nome}</h2>
+                <span className="num text-[13px] text-tinta-3">{daqui.length}</span>
               </header>
-              <ol className="flex flex-col gap-2">
+              <p className="pb-3 text-[13px] text-tinta-3 lg:hidden">{e.dica}</p>
+              <ol className="rolagem flex min-h-16 flex-col gap-2 lg:flex-1 lg:px-2 lg:pb-2 max-lg:overflow-visible">
                 {daqui.map((c) => (
-                  <li
+                  <CartaoNegocio
                     key={c.id}
-                    draggable={!selecionando}
-                    onDragStart={(ev) => ev.dataTransfer.setData("text/plain", c.id)}
-                    className="group cursor-grab rounded-[12px] border border-linha bg-superficie p-3 shadow-[var(--sombra)] transition-shadow hover:shadow-[var(--sombra-alta)] active:cursor-grabbing"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      {selecionando ? (
-                        <label className="grid h-7 w-7 shrink-0 place-items-center" title={podeGerar(c) ? undefined : c.briefing ? "O site já está sendo criado" : "Sem briefing: abra o card e preencha"}>
-                          <input type="checkbox" checked={marcados.has(c.id) && podeGerar(c)} disabled={!podeGerar(c) || pedindo} onChange={() => marcar(c.id)} aria-label={`Gerar site de ${c.nome}`} className="h-[18px] w-[18px] accent-[var(--acao)] disabled:opacity-30" />
-                        </label>
-                      ) : (
-                        <Avatar nome={c.nome} tamanho={28} />
-                      )}
-                      <div className="min-w-0">
-                        <Link href={`/negocios/${c.id}`} className="block text-[14px] font-semibold leading-snug hover:underline">
-                          {c.nome}
-                        </Link>
-                        {c.cidade && <p className="text-[12px] text-tinta-3">{c.cidade}</p>}
-                      </div>
-                    </div>
-                    {c.valor && <p className="num mt-1 text-[13px] text-ok">{c.valor}</p>}
-                    <SeloBriefing c={c} />
-                    {c.aprovar && !selecionando && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        <a href={`/p/${c.aprovar.slug}`} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm" aria-label={`Ver site de ${c.nome}`}>
-                          Ver
-                        </a>
-                        <AprovarSite previaId={c.aprovar.id} nome={c.nome} aoAprovar={() => setRetorno(null)} />
-                      </div>
-                    )}
-                    {c.alerta && <p className="mt-1 text-[12px] text-alerta">{c.alerta}</p>}
-                    {c.ultimo && <p className="mt-1.5 line-clamp-2 text-[12px] leading-snug text-tinta-2">{c.ultimo}</p>}
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="whitespace-nowrap text-[11px] text-tinta-3">{c.quando}</span>
-                      <select
-                        aria-label="Mover para"
-                        value={c.etapa}
-                        onChange={(ev) => soltar(c.id, ev.target.value)}
-                        className="max-w-[110px] rounded border border-linha bg-superficie px-1 py-0.5 text-[11px] text-tinta-2 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100"
-                      >
-                        {ETAPAS.map((x) => (
-                          <option key={x.id} value={x.id}>
-                            {x.nome}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </li>
+                    c={c}
+                    arrastado={arrastando === c.id}
+                    aoArrastar={(sim) => setArrastando(sim ? c.id : null)}
+                    aoMover={(etapa) => soltar(c.id, etapa)}
+                    aoAprovar={() => setRetorno(null)}
+                    selecao={selecionando ? { pode: podeGerar(c) && !pedindo, marcado: marcados.has(c.id) && podeGerar(c), marcar: () => marcar(c.id) } : null}
+                  />
                 ))}
+                {!daqui.length && <li className="py-8 text-center text-[13px] text-tinta-3 lg:hidden">Ninguém nesta etapa.</li>}
               </ol>
             </section>
           );
         })}
       </div>
-    </div>
     </>
+  );
+}
+
+type Selecao = { pode: boolean; marcado: boolean; marcar: () => void } | null;
+
+function CartaoNegocio({ c, arrastado, aoArrastar, aoMover, aoAprovar, selecao }: { c: Cartao; arrastado: boolean; aoArrastar: (sim: boolean) => void; aoMover: (etapa: string) => void; aoAprovar: () => void; selecao: Selecao }) {
+  const selo = seloDe(c);
+  return (
+    <li
+      draggable={!selecao}
+      onDragStart={(ev) => {
+        ev.dataTransfer.setData("text/plain", c.id);
+        ev.dataTransfer.effectAllowed = "move";
+        aoArrastar(true);
+      }}
+      onDragEnd={() => aoArrastar(false)}
+      className={`relative shrink-0 rounded-lg border border-linha bg-superficie p-3 [@media(hover:hover)_and_(pointer:fine)]:hover:border-linha-forte ${arrastado || (selecao && !selecao.pode) ? "opacity-50" : ""}`}
+    >
+      <div className="flex items-start gap-2">
+        {selecao && (
+          <input type="checkbox" checked={selecao.marcado} disabled={!selecao.pode} onChange={selecao.marcar} aria-label={`Gerar site de ${c.nome}`} title={selecao.pode ? undefined : c.briefing ? "O site já está sendo criado" : "Sem briefing"} className="caixinha relative z-10 mt-0.5" />
+        )}
+        <div className="min-w-0 flex-1">
+          {selecao ? (
+            <p className="text-[14px] font-medium leading-snug [overflow-wrap:anywhere]">{c.nome}</p>
+          ) : (
+            // O cartão inteiro abre a ficha; os botões de dentro ficam por cima.
+            <Link href={`/negocios/${c.id}`} draggable={false} className="text-[14px] font-medium leading-snug [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg after:content-['']">
+              {c.nome}
+            </Link>
+          )}
+          <p className="mt-0.5 truncate text-[13px] text-tinta-3">
+            <span className="num">{c.quando}</span>
+            {c.cidade ? ` · ${c.cidade}` : ""}
+          </p>
+        </div>
+        {!selecao && (
+          <label className="relative z-10 -mr-1.5 -mt-1.5 grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-md text-tinta-3 hover:bg-rebaixo hover:text-tinta has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-foco pointer-coarse:h-10 pointer-coarse:w-10" title="Mover para outra etapa">
+            <ArrowRightLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+            <select aria-label={`Mover ${c.nome} para outra etapa`} value={c.etapa} onChange={(ev) => aoMover(ev.target.value)} className="absolute inset-0 cursor-pointer text-[16px] opacity-0">
+              {ETAPAS.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {c.ultimo && <p className="mt-1.5 truncate text-[13px] text-tinta-2">{c.ultimo}</p>}
+      {(selo || c.valor) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {c.valor && <span className="num text-[13px] font-medium text-ok">{c.valor}</span>}
+          {selo && (
+            <span className={`selo ${selo.classe}`} title={selo.dica}>
+              {selo.texto}
+            </span>
+          )}
+        </div>
+      )}
+      {c.aprovar && !selecao && (
+        <div className="relative z-10 mt-2.5 flex flex-wrap gap-1.5">
+          <AprovarSite previaId={c.aprovar.id} nome={c.nome} aoAprovar={aoAprovar} />
+          <a href={`/p/${c.aprovar.slug}`} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm" aria-label={`Ver o site de ${c.nome}`}>
+            Ver o site
+          </a>
+        </div>
+      )}
+    </li>
   );
 }

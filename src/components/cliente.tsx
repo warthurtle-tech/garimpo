@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useActionState, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 
 /** Gaveta/expansível em volta: o formulário fecha ela quando salva. */
@@ -9,12 +9,38 @@ export const Fechavel = createContext<(() => void) | null>(null);
 
 export type Resultado = { ok: boolean; mensagem?: string; ir?: string; dados?: Record<string, unknown> } | null;
 
+/** Dois textos no mesmo lugar: o botão nasce com a largura do maior e não muda de tamanho na troca. */
+export function DoisTextos({ um, outro, trocado }: { um: ReactNode; outro: ReactNode; trocado: boolean }) {
+  const classe = "col-start-1 row-start-1 inline-flex items-center justify-center gap-2";
+  return (
+    <span className="inline-grid">
+      <span className={`${classe} ${trocado ? "invisible" : ""}`}>{um}</span>
+      <span className={`${classe} ${trocado ? "" : "invisible"}`} aria-hidden={!trocado}>
+        {outro}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Abre um <dialog> por cima de tudo. A barra de rolagem some enquanto ele está
+ * aberto; o espaço dela fica guardado para a tela de trás não andar.
+ */
+export function abrirModal(d: HTMLDialogElement | null) {
+  if (!d || d.open) return;
+  if (!document.querySelector("dialog:modal")) {
+    const raiz = document.documentElement;
+    raiz.style.setProperty("--barra", `${window.innerWidth - raiz.clientWidth}px`);
+  }
+  d.showModal();
+}
+
 /** Botão de envio que mostra "aguarde" enquanto a ação roda. */
 export function Enviar({ children, className = "btn btn-acao", pendente = "Aguarde…", name, value }: { children: ReactNode; className?: string; pendente?: string; name?: string; value?: string }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" className={className} disabled={pending} name={name} value={value} aria-busy={pending}>
-      {pending ? pendente : children}
+      <DoisTextos um={children} outro={pendente} trocado={pending} />
     </button>
   );
 }
@@ -55,7 +81,7 @@ export function Form({
     <form ref={ref} action={despachar} className={className}>
       {children}
       {estado?.mensagem && (
-        <p role={estado.ok ? "status" : "alert"} className={`entra mt-3 text-[14px] ${estado.ok ? "text-ok" : "text-erro"}`}>
+        <p role={estado.ok ? "status" : "alert"} className={`mt-3 text-[14px] [overflow-wrap:anywhere] ${estado.ok ? "text-ok" : "text-erro"}`}>
           {estado.mensagem}
         </p>
       )}
@@ -65,6 +91,11 @@ export function Form({
 
 export function Copiar({ texto, rotulo = "Copiar", className = "btn btn-linha btn-sm" }: { texto: string; rotulo?: string; className?: string }) {
   const [feito, setFeito] = useState(false);
+  useEffect(() => {
+    if (!feito) return;
+    const t = setTimeout(() => setFeito(false), 1600);
+    return () => clearTimeout(t);
+  }, [feito]);
   return (
     <button
       type="button"
@@ -73,13 +104,15 @@ export function Copiar({ texto, rotulo = "Copiar", className = "btn btn-linha bt
         try {
           await navigator.clipboard.writeText(texto);
           setFeito(true);
-          setTimeout(() => setFeito(false), 1600);
         } catch {
           /* sem permissão de área de transferência */
         }
       }}
     >
-      {feito ? "Copiado" : rotulo}
+      <DoisTextos um={rotulo} outro="Copiado" trocado={feito} />
+      <span className="sr-only" role="status">
+        {feito ? "Copiado" : ""}
+      </span>
     </button>
   );
 }
@@ -96,67 +129,55 @@ export function Atualizar({ segundos = 5 }: { segundos?: number }) {
   return null;
 }
 
-/** Botão que confirma antes (sem window.confirm): primeiro clique arma, segundo executa. */
-export function Confirmar({ children, className = "btn btn-perigo btn-sm", texto = "Clique de novo para confirmar" }: { children: ReactNode; className?: string; texto?: string }) {
-  const [armado, setArmado] = useState(false);
+/**
+ * Pergunta antes de enviar o formulário em volta. `titulo` diz o que vai
+ * acontecer e com quem; `aviso`, o que não tem volta; `sim`, o botão que faz.
+ */
+export function Confirmar({
+  children,
+  titulo,
+  aviso,
+  sim,
+  className = "btn btn-perigo btn-sm",
+  perigo = true,
+}: {
+  children: ReactNode;
+  titulo: string;
+  aviso?: ReactNode;
+  sim: string;
+  className?: string;
+  perigo?: boolean;
+}) {
+  const janela = useRef<HTMLDialogElement>(null);
+  const enviou = useRef(false);
   const { pending } = useFormStatus();
+  const id = useId();
   useEffect(() => {
-    if (!armado) return;
-    const t = setTimeout(() => setArmado(false), 3000);
-    return () => clearTimeout(t);
-  }, [armado]);
-  return (
-    <button
-      type={armado ? "submit" : "button"}
-      className={className}
-      disabled={pending}
-      onClick={(e) => {
-        if (!armado) {
-          e.preventDefault();
-          setArmado(true);
-        }
-      }}
-    >
-      {armado ? texto : children}
-    </button>
-  );
-}
-
-export function TrocarTema() {
-  const [tema, setTema] = useState<string | null>(null);
-  useEffect(() => {
-    try {
-      const t = localStorage.getItem("garimpo:tema");
-      if (t) {
-        document.documentElement.dataset.tema = t;
-        setTema(t);
-      }
-    } catch {
-      /* sem armazenamento */
+    if (pending) enviou.current = true;
+    else if (enviou.current) {
+      enviou.current = false;
+      janela.current?.close();
     }
-  }, []);
-  const proximo = tema === "escuro" ? "claro" : tema === "claro" ? null : "escuro";
-  const rotulo = tema === "escuro" ? "Tema escuro" : tema === "claro" ? "Tema claro" : "Tema do sistema";
+  }, [pending]);
   return (
-    <button
-      type="button"
-      className="btn btn-fantasma btn-sm w-full justify-start"
-      onClick={() => {
-        setTema(proximo);
-        try {
-          if (proximo) {
-            localStorage.setItem("garimpo:tema", proximo);
-            document.documentElement.dataset.tema = proximo;
-          } else {
-            localStorage.removeItem("garimpo:tema");
-            delete document.documentElement.dataset.tema;
-          }
-        } catch {
-          /* sem armazenamento */
-        }
-      }}
-    >
-      {rotulo}
-    </button>
+    <>
+      <button type="button" className={className} disabled={pending} aria-haspopup="dialog" onClick={() => abrirModal(janela.current)}>
+        {children}
+      </button>
+      <dialog ref={janela} className="dialogo" aria-labelledby={id} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+        <div className="p-5 text-left">
+          <h2 id={id} className="text-[17px] leading-snug [overflow-wrap:anywhere]">
+            {titulo}
+          </h2>
+          {aviso && <p className="mt-1.5 text-[14px] text-tinta-2">{aviso}</p>}
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" className="btn btn-linha" onClick={() => janela.current?.close()}>
+              Voltar
+            </button>
+            <Enviar className={`btn ${perigo ? "btn-apagar" : "btn-acao"}`}>{sim}</Enviar>
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }

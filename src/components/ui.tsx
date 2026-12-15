@@ -1,53 +1,33 @@
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Icone, type NomeIcone } from "@/components/icones";
-
-/**
- * Cabeçalho de página. Nas telas do menu o nome já está na barra do topo (estilo Zapflow):
- * aqui fica só a linha do que a tela faz e as ações. Em telas internas (com "voltar"), o título aparece.
- */
-export function Cabecalho({ titulo, sub, acoes, voltar }: { titulo: ReactNode; sub?: ReactNode; acoes?: ReactNode; voltar?: { href: string; texto: string }; sobre?: string }) {
-  if (!voltar) {
-    if (!sub && !acoes) return null;
-    return (
-      <header className="mb-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        {sub ? <p className="max-w-[72ch] text-[15px] text-tinta-3">{sub}</p> : <span />}
-        {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
-      </header>
-    );
-  }
+/** Topo de toda tela: o nome dela, as ações dela e, quando ajuda, uma linha do que ela faz. */
+export function Cabecalho({ titulo, sub, acoes, voltar }: { titulo: ReactNode; sub?: ReactNode; acoes?: ReactNode; voltar?: { href: string; texto: string } }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-      <div className="min-w-0">
-        {voltar && (
-          <Link href={voltar.href} className="mb-3 inline-flex items-center gap-1 text-[13px] font-medium text-tinta-3 hover:text-tinta">
-            <span aria-hidden>←</span> {voltar.texto}
-          </Link>
-        )}
-        <h1 className="text-[30px] leading-[1.05] sm:text-[36px]">{titulo}</h1>
-        {sub && <p className="mt-2.5 max-w-[64ch] text-[15px] text-tinta-3">{sub}</p>}
+    <header className="mb-6">
+      {voltar && (
+        <Link href={voltar.href} className="-ml-1 mb-1 inline-flex h-9 items-center gap-1 text-[14px] text-tinta-3 hover:text-tinta">
+          <ChevronLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden /> {voltar.texto}
+        </Link>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="min-w-0 text-[24px] leading-9 [overflow-wrap:anywhere]">{titulo}</h1>
+        {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
       </div>
-      {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
+      {sub && <p className="mt-1 max-w-[68ch] text-[14px] text-tinta-3">{sub}</p>}
     </header>
   );
 }
 
-export function Caixa({ titulo, sub, acoes, children, className = "", corpo = "p-4 sm:p-5", icone }: { titulo?: ReactNode; sub?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string; corpo?: string; icone?: NomeIcone }) {
+export function Caixa({ titulo, sub, acoes, children, className = "", corpo = "p-4 sm:p-5" }: { titulo?: ReactNode; sub?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string; corpo?: string }) {
   return (
     <section className={`caixa ${className}`}>
       {(titulo || acoes) && (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-linha px-4 py-3.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            {icone && (
-              <span className="icone-chip icone-chip-sm">
-                <Icone nome={icone} className="h-4 w-4" />
-              </span>
-            )}
-            <div className="min-w-0">
-            {titulo && <h2 className="text-[16px]">{titulo}</h2>}
+        <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-linha px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            {titulo && <h2 className="text-[15px]">{titulo}</h2>}
             {sub && <p className="text-[13px] text-tinta-3">{sub}</p>}
-            </div>
           </div>
           {acoes && <div className="flex items-center gap-2">{acoes}</div>}
         </header>
@@ -57,15 +37,13 @@ export function Caixa({ titulo, sub, acoes, children, className = "", corpo = "p
   );
 }
 
-export function Vazio({ titulo, texto, acao, icone = "brilho" }: { titulo: string; texto?: ReactNode; acao?: ReactNode; icone?: NomeIcone }) {
+/** Lista ainda sem nada: por que está assim e o próximo passo. Com `dentro`, sem borda (já está num cartão). */
+export function Vazio({ titulo, texto, acao, dentro = false }: { titulo: string; texto?: ReactNode; acao?: ReactNode; dentro?: boolean }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-[16px] border border-dashed border-linha-forte px-6 py-12 text-center">
-      <span className="icone-chip mb-2">
-        <Icone nome={icone} className="h-5 w-5" />
-      </span>
-      <p className="display text-[18px]">{titulo}</p>
-      {texto && <p className="max-w-[52ch] text-[14px] text-tinta-3">{texto}</p>}
-      {acao && <div className="mt-3">{acao}</div>}
+    <div className={`flex flex-col items-center px-6 py-12 text-center ${dentro ? "" : "caixa"}`}>
+      <p className="text-[15px] font-medium">{titulo}</p>
+      {texto && <p className="mt-1 max-w-[52ch] text-[14px] text-tinta-3">{texto}</p>}
+      {acao && <div className="mt-4">{acao}</div>}
     </div>
   );
 }
@@ -73,55 +51,70 @@ export function Vazio({ titulo, texto, acao, icone = "brilho" }: { titulo: strin
 export function Campo({ rotulo, dica, children, erro }: { rotulo: ReactNode; dica?: ReactNode; children: ReactNode; erro?: string | null }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[13px] font-medium text-tinta-2">{rotulo}</span>
+      <span className="mb-1.5 block text-[14px] font-medium">{rotulo}</span>
       {children}
-      {erro ? <span className="mt-1 block text-[13px] text-erro">{erro}</span> : dica ? <span className="mt-1 block text-[13px] text-tinta-3">{dica}</span> : null}
+      {erro ? <span className="mt-1.5 block text-[13px] text-erro">{erro}</span> : dica ? <span className="mt-1.5 block text-[13px] text-tinta-3">{dica}</span> : null}
     </label>
   );
 }
 
-export function Aviso({ tipo = "info", children }: { tipo?: "info" | "ok" | "alerta" | "erro"; children: ReactNode }) {
-  const cor = { info: "border-info/30 bg-info-suave text-info", ok: "border-ok/30 bg-ok-suave text-ok", alerta: "border-alerta/30 bg-alerta-suave text-alerta", erro: "border-erro/30 bg-erro-suave text-erro" }[tipo];
-  return <div role={tipo === "erro" ? "alert" : "status"} className={`rounded-lg border px-3.5 py-2.5 text-[14px] ${cor}`}>{children}</div>;
-}
-
-/** Número com rótulo e comparação com a semana anterior. */
-export function Numero({ rotulo, valor, antes, formato = (n: number) => n.toLocaleString("pt-BR") }: { rotulo: string; valor: number; antes?: number; formato?: (n: number) => string }) {
-  const dif = antes === undefined ? null : valor - antes;
+export function Aviso({ tipo = "info", children, className = "" }: { tipo?: "info" | "ok" | "alerta" | "erro"; children: ReactNode; className?: string }) {
+  const cor = { info: "bg-info-suave text-info", ok: "bg-ok-suave text-ok", alerta: "bg-alerta-suave text-alerta", erro: "bg-erro-suave text-erro" }[tipo];
   return (
-    <div className="min-w-0 px-4 py-4 sm:px-5">
-      <p className="rotulo">{rotulo}</p>
-      <p className="num mt-1.5 truncate text-[26px] font-medium leading-none">{formato(valor)}</p>
-      {dif !== null && (
-        <p className={`mt-2 text-[12px] ${dif > 0 ? "text-ok" : dif < 0 ? "text-erro" : "text-tinta-3"}`}>
-          {dif === 0 ? "igual à semana passada" : `${dif > 0 ? "+" : "−"}${formato(Math.abs(dif))} na semana`}
-        </p>
-      )}
+    <div role={tipo === "erro" ? "alert" : "status"} className={`rounded-lg px-3.5 py-2.5 text-[14px] ${cor} ${className}`}>
+      {children}
     </div>
   );
 }
 
+export type ItemNumero = { rotulo: string; valor: ReactNode; apoio?: ReactNode; href?: string };
+
+/** Números de destaque numa faixa só, separados por uma linha fina. Com `href`, o número leva à tela dele. */
+export function Numeros({ itens, className = "" }: { itens: ItemNumero[]; className?: string }) {
+  const colunas = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "lg:grid-cols-4" }[itens.length] ?? "lg:grid-cols-4";
+  return (
+    <dl className={`caixa grid grid-cols-2 gap-px overflow-hidden bg-linha ${colunas} ${className}`}>
+      {itens.map((i, n) => {
+        const miolo = (
+          <>
+            <dt className="text-[13px] text-tinta-3">{i.rotulo}</dt>
+            <dd className="num mt-1 text-[22px] font-medium leading-8 [overflow-wrap:anywhere]">{i.valor}</dd>
+            {i.apoio && <dd className="text-[13px] text-tinta-3">{i.apoio}</dd>}
+          </>
+        );
+        // Número ímpar no celular: o último ocupa a linha toda, sem buraco.
+        const classe = `bg-superficie px-4 py-3.5 sm:px-5 ${itens.length % 2 && n === itens.length - 1 ? "max-sm:col-span-2" : ""}`;
+        return i.href ? (
+          <Link key={i.rotulo} href={i.href} className={`linha-clicavel block focus-visible:outline-offset-[-2px] ${classe}`}>
+            {miolo}
+          </Link>
+        ) : (
+          <div key={i.rotulo} className={classe}>
+            {miolo}
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/** Cor só para o que pede atenção ou já deu certo; o resto do caminho é neutro. */
 const CORES_ETAPA: Record<string, string> = {
-  ENCONTRADO: "",
-  PREVIA_PRONTA: "selo-info",
-  CONTATADO: "selo-alerta",
-  RESPONDEU: "selo-acao",
-  BRIEFING: "selo-acao",
-  PREVIA_ENVIADA: "selo-info",
-  NEGOCIANDO: "selo-alerta",
+  RESPONDEU: "selo-info",
   FECHADO: "selo-ok",
   PRODUCAO: "selo-ok",
   ENTREGUE: "selo-ok",
-  DESCARTADO: "selo-erro",
 };
 export function SeloEtapa({ etapa, nome }: { etapa: string; nome: string }) {
   return <span className={`selo ${CORES_ETAPA[etapa] ?? ""}`}>{nome}</span>;
 }
 
 export function quando(d: Date | string | null | undefined) {
-  if (!d) return "—";
+  if (!d) return "sem data";
   const data = typeof d === "string" ? new Date(d) : d;
   const s = (Date.now() - data.getTime()) / 1000;
+  // Data que ainda vem: a hora certa, não "agora".
+  if (s < -60) return dataHora(data);
   if (s < 60) return "agora";
   if (s < 3600) return `há ${Math.floor(s / 60)} min`;
   if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
@@ -130,29 +123,33 @@ export function quando(d: Date | string | null | undefined) {
 }
 
 export function dataHora(d: Date | string | null | undefined) {
-  if (!d) return "—";
+  if (!d) return "sem data";
   return new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
-/** Iniciais num quadrado colorido pelo nome (sempre a mesma cor para o mesmo negócio). */
-const TONS = ["#3e63dd", "#475467", "#6e56cf", "#0e7490", "#b4235a", "#a15c07", "#5b6b85", "#4f6b8a"];
-export function Avatar({ nome, tamanho = 40 }: { nome: string; tamanho?: number }) {
-  let h = 0;
-  for (const c of nome) h = (h * 31 + c.charCodeAt(0)) | 0;
-  const cor = TONS[Math.abs(h) % TONS.length];
-  const ini = nome
+const LIGA = /^(da|de|di|do|das|dos|e|a|o|em|na|no|para|com)$/i;
+
+/** Primeira letra das duas primeiras palavras que contam ("Studio de Beleza Ana" vira SB). */
+export function iniciais(nome: string) {
+  const palavras = nome
     .split(/\s+/)
-    .filter((p) => p.length > 2 || /^[A-ZÀ-Ú]/.test(p))
+    .map((p) => p.replace(/^[^\p{L}\p{N}]+/u, ""))
+    .filter((p) => p && !LIGA.test(p));
+  return palavras
     .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join("") || nome.slice(0, 2).toUpperCase();
+    .map((p) => [...p][0]!.toLocaleUpperCase("pt-BR"))
+    .join("");
+}
+
+/** Iniciais do negócio num quadrado neutro. */
+export function Avatar({ nome, tamanho = 40 }: { nome: string; tamanho?: number }) {
   return (
     <span
       aria-hidden
-      className="display grid shrink-0 place-items-center font-semibold text-white"
-      style={{ width: tamanho, height: tamanho, borderRadius: tamanho * 0.3, background: cor, fontSize: tamanho * 0.36, letterSpacing: "-0.02em" }}
+      className="grid shrink-0 select-none place-items-center bg-realce font-medium text-tinta-2"
+      style={{ width: tamanho, height: tamanho, borderRadius: Math.round(tamanho * 0.24), fontSize: Math.max(11, Math.round(tamanho * 0.34)) }}
     >
-      {ini}
+      {iniciais(nome) || "?"}
     </span>
   );
 }

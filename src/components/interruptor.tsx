@@ -18,9 +18,10 @@ export function Interruptor({ ligado, acao, rotulo }: { ligado: boolean; acao: (
           await acao();
         })
       }
-      className={`relative z-10 h-6 w-[42px] shrink-0 rounded-full transition-colors duration-200 ${estado ? "bg-acao" : "bg-linha-forte"}`}
+      // A área de toque passa 10px do desenho.
+      className={`relative z-10 h-6 w-10 shrink-0 rounded-full transition-colors duration-150 after:absolute after:-inset-2.5 after:content-[''] ${estado ? "bg-acao" : "bg-linha-forte"}`}
     >
-      <span className={`absolute left-0 top-[3px] h-[18px] w-[18px] rounded-full shadow-sm transition-transform duration-200 ${estado ? "translate-x-[21px] bg-[var(--acao-texto)]" : "translate-x-[3px] bg-white"}`} />
+      <span className={`absolute left-[3px] top-[3px] h-[18px] w-[18px] rounded-full transition-transform duration-150 ease-[var(--curva)] ${estado ? "translate-x-4 bg-acao-texto" : "bg-white"}`} />
     </button>
   );
 }

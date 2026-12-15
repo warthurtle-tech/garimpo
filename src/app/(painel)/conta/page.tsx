@@ -20,7 +20,7 @@ export default async function Conta() {
   const tipoOferta = TIPOS_OFERTA.find((x) => x.id === oferta.tipo) ?? TIPOS_OFERTA[0];
   return (
     <div className="max-w-[860px]">
-      <Cabecalho sobre="Sistema" titulo="Conta e sistema" />
+      <Cabecalho titulo="Conta e sistema" />
 
       <section className="caixa mb-8 flex items-center gap-4 p-5">
         <Avatar nome={eu.nome} tamanho={56} />
@@ -147,7 +147,7 @@ export default async function Conta() {
               <span className="selo">você</span>
             ) : (
               <form action={removerUsuario.bind(null, u.id)}>
-                <Confirmar>Remover</Confirmar>
+                <Confirmar titulo="Remover esta pessoa?" aviso="Ela perde o acesso ao Garimpo." sim="Remover pessoa">Remover</Confirmar>
               </form>
             )}
           </li>

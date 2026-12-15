@@ -17,7 +17,6 @@ export default async function Chaves() {
   return (
     <>
       <Cabecalho
-        sobre="Sistema"
         titulo="API e chaves"
         sub="Tudo que o painel faz, um agente faz pela API. Uma chave por agente: o nome dele aparece em tudo que fizer."
         acoes={
@@ -45,7 +44,7 @@ export default async function Chaves() {
                   </div>
                   {c.ativa ? (
                     <form action={revogarChave.bind(null, c.id)}>
-                      <Confirmar texto="Confirmar">Revogar</Confirmar>
+                      <Confirmar titulo="Revogar esta chave?" aviso="O programa que usa esta chave para de funcionar na hora." sim="Revogar chave">Revogar</Confirmar>
                     </form>
                   ) : (
                     <span className="selo">revogada</span>

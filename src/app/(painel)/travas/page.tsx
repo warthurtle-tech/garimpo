@@ -74,7 +74,6 @@ export default async function PaginaTravas() {
   return (
     <>
       <Cabecalho
-        sobre="Operação"
         titulo="Travas"
         sub={`Cada trava liga, desliga e se ajusta sozinha. Valem para os agentes pela API e para a IA; você enviando pelo painel só passa pela lista negra e pelo modo teste. ${ligadas} de ${naTela.length} ligadas.`}
       />

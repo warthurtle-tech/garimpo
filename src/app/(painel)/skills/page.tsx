@@ -32,7 +32,6 @@ export default async function Skills() {
   return (
     <>
       <Cabecalho
-        sobre="Material"
         titulo="Skills dos agentes"
         sub="O manual que o seu agente lê antes de prospectar. Ele baixa as ligadas em GET /api/v1/skills."
         acoes={
@@ -97,7 +96,7 @@ export default async function Skills() {
           })}
         </ul>
       ) : (
-        <Vazio icone="skills" titulo="Nenhuma skill ainda" texto="Importe do GitHub ou recarregue a pasta skills/ do projeto." />
+        <Vazio titulo="Nenhuma skill ainda" texto="Importe do GitHub ou recarregue a pasta skills/ do projeto." />
       )}
     </>
   );

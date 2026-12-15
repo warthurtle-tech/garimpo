@@ -55,7 +55,6 @@ export default async function PaginaBot() {
   return (
     <>
       <Cabecalho
-        sobre="Operação"
         titulo="Bot de atendimento"
         sub="Responde no WhatsApp como uma pessoa: junta as mensagens, pensa com o roteiro, revisa, manda em balões com digitando, chama você quando precisa e move o card na esteira."
         acoes={<Interruptor ligado={cfg.ligado} acao={ligarBot.bind(null, !cfg.ligado)} rotulo={cfg.ligado ? "Desligar o bot" : "Ligar o bot"} />}
