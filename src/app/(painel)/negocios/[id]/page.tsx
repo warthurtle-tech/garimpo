@@ -13,7 +13,7 @@ import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Gaveta } from "@/components/gaveta";
 import { CamposPrevia } from "@/components/gerar-previa";
 import { MenuAcoes } from "@/components/menu-acoes";
-import { Cabecalho, Caixa, Campo, dataHora, quando } from "@/components/ui";
+import { Aviso, Cabecalho, Caixa, Campo, dataHora, quando } from "@/components/ui";
 import { ativo, enderecoPublico } from "@/lib/config";
 import { BRIEFING_VAZIO, CAMPOS_BRIEFING, lerFotos, sugestaoBriefing, usuarioInstagram, type StatusSite, type TextosBriefing } from "@/lib/briefing";
 import { configPages } from "@/lib/cloudflare-pages";
@@ -43,8 +43,9 @@ const DE_ONDE: Record<string, string> = {
   importacao: "Importado",
 };
 
-export default async function Negocio({ params }: { params: Promise<{ id: string }> }) {
+export default async function Negocio({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ja?: string }> }) {
   const { id } = await params;
+  const { ja } = await searchParams;
   const n = await db.negocio.findUnique({
     where: { id },
     include: {
@@ -146,6 +147,8 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
           </>
         }
       />
+
+      {ja && <Aviso className="mb-6">Este WhatsApp já era deste negócio. Nada novo foi cadastrado.</Aviso>}
 
       {/* Onde está e o que fazer agora */}
       <section className="caixa mb-6 px-4 py-4 sm:px-5" aria-label="Etapa">

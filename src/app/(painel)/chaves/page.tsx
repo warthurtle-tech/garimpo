@@ -1,103 +1,96 @@
 import { revogarChave } from "@/acoes/material";
 import { ChaveNova } from "@/components/chave-nova";
 import { Confirmar, Copiar } from "@/components/cliente";
-import { Gaveta } from "@/components/gaveta";
-import { Icone } from "@/components/icones";
-import { Cabecalho, quando } from "@/components/ui";
-import { ROTAS } from "@/lib/catalogo-api";
+import { Expansivel, Gaveta } from "@/components/gaveta";
+import { Cabecalho, Linha, quando, Vazio } from "@/components/ui";
+import { AREAS, ROTAS } from "@/lib/catalogo-api";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 
 export const metadata = { title: "API e chaves" };
 
+const NOME_AREA: Record<string, string> = { negocios: "Negócios", previas: "Prévias", "lista-negra": "Lista negra", cobrancas: "Cobranças", ia: "IA e voz", conexoes: "Conexões" };
+
 export default async function Chaves() {
-  const [chaves, base] = await Promise.all([db.chaveApi.findMany({ orderBy: { criadoEm: "desc" } }), enderecoPublico()]);
-  const prompt = `Você opera a prospecção pelo sistema em ${base}.\n1. Leia GET ${base}/api/v1 (o mapa da API) e GET ${base}/api/v1/skills?conteudo=1.\n2. Siga a skill 00-operador-garimpo e as de prospecção.\n3. Use sempre o header Authorization: Bearer <CHAVE>.`;
+  const [chaves, base] = await Promise.all([db.chaveApi.findMany({ orderBy: [{ ativa: "desc" }, { criadoEm: "desc" }] }), enderecoPublico()]);
+  const pedido = `Você opera a prospecção pelo sistema em ${base}.\n1. Leia GET ${base}/api/v1 (o mapa da API) e GET ${base}/api/v1/skills?conteudo=1.\n2. Siga a skill 00-operador-garimpo e as de prospecção.\n3. Use sempre o header Authorization: Bearer <CHAVE>.`;
+  const teste = `curl ${base}/api/v1 -H "Authorization: Bearer gar_..."`;
   const areas = [...new Set(ROTAS.map((r) => r.area))];
   return (
-    <>
+    <div className="max-w-[720px]">
       <Cabecalho
         titulo="API e chaves"
-        sub="Tudo que o painel faz, um agente faz pela API. Uma chave por agente: o nome dele aparece em tudo que fizer."
+        sub="Para outro programa usar o Garimpo: o montador de sites, o n8n ou um agente como o Claude Code. Uma chave para cada um."
         acoes={
-          <Gaveta rotulo="Nova chave" icone="chaves" titulo="Nova chave de API" descricao="Dê o nome de quem vai usar. A chave aparece uma vez só.">
+          <Gaveta rotulo="Criar chave" titulo="Criar chave" descricao="Ela aparece uma vez só.">
             <ChaveNova />
           </Gaveta>
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <section>
-          <h2 className="mb-4 text-[19px]">Chaves</h2>
-          {chaves.length ? (
-            <ul className="escalonado flex flex-col gap-3">
-              {chaves.map((c) => (
-                <li key={c.id} className={`caixa hachura flex items-center gap-4 p-4 ${c.ativa ? "" : "opacity-50"}`}>
-                  <span className="icone-chip">
-                    <Icone nome="robo" className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="display text-[16px]">{c.nome}</p>
-                    <p className="num text-[12px] text-tinta-3">
-                      {c.prefixo}•••• · {c.ultimoUsoEm ? `usada ${quando(c.ultimoUsoEm)}` : "nunca usada"}
-                    </p>
-                  </div>
-                  {c.ativa ? (
-                    <form action={revogarChave.bind(null, c.id)}>
-                      <Confirmar titulo="Revogar esta chave?" aviso="O programa que usa esta chave para de funcionar na hora." sim="Revogar chave">Revogar</Confirmar>
-                    </form>
-                  ) : (
-                    <span className="selo">revogada</span>
-                  )}
-                </li>
+      {chaves.length ? (
+        <ul className="caixa lista">
+          {chaves.map((c) => (
+            <li key={c.id}>
+              <Linha
+                titulo={<span className={c.ativa ? "" : "text-tinta-3"}>{c.nome}</span>}
+                selo={!c.ativa && <span className="selo">Cancelada</span>}
+                texto={
+                  <>
+                    <span className="num">{c.prefixo}…</span> {c.ultimoUsoEm ? `usada ${quando(c.ultimoUsoEm)}` : "nunca usada"}
+                  </>
+                }
+              >
+                {c.ativa && (
+                  <form action={revogarChave.bind(null, c.id)}>
+                    <Confirmar titulo={`Cancelar a chave de ${c.nome}?`} aviso="O programa que usa esta chave para de funcionar na hora. Não dá para voltar atrás." sim="Cancelar chave">
+                      Cancelar
+                    </Confirmar>
+                  </form>
+                )}
+              </Linha>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Vazio titulo="Nenhuma chave" texto="Crie uma quando for ligar outro programa ao Garimpo." />
+      )}
+
+      <section className="mt-8">
+        <h2 className="text-[15px]">Ligar um agente</h2>
+        <div className="caixa lista mt-2.5">
+          <Trecho titulo="Cole isto no agente" sub="Troque <CHAVE> pela chave criada aqui." texto={pedido} />
+          <Trecho titulo="Testar a chave no terminal" sub="Responde com o mapa da API." texto={teste} />
+          <Expansivel dentro titulo="O que a API alcança" resumo={`${ROTAS.length} rotas em ${areas.length} áreas.`} acao="Ver">
+            <dl className="grid gap-x-4 gap-y-2 text-[14px] sm:grid-cols-[130px_minmax(0,1fr)]">
+              {areas.map((a) => (
+                <div key={a} className="sm:contents">
+                  <dt className="font-medium">{NOME_AREA[a] ?? a.charAt(0).toUpperCase() + a.slice(1)}</dt>
+                  <dd className="text-tinta-2">{AREAS[a]}</dd>
+                </div>
               ))}
-            </ul>
-          ) : (
-            <div className="caixa flex flex-col items-start gap-3 p-6">
-              <p className="display text-[17px]">Nenhum agente conectado</p>
-              <p className="text-[14px] text-tinta-3">Crie uma chave para o Claude Code, Codex, n8n ou o que você usar.</p>
-            </div>
-          )}
-
-          <h2 className="mb-4 mt-10 text-[19px]">O que a API alcança</h2>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {areas.map((a) => (
-              <li key={a} className="rounded-xl border border-linha bg-superficie px-3.5 py-3">
-                <p className="text-[14px] font-semibold capitalize">{a.replace("-", " ")}</p>
-                <p className="num text-[12px] text-tinta-3">{ROTAS.filter((r) => r.area === a).length} rotas</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="flex flex-col gap-6">
-          <div className="overflow-hidden rounded-[16px] bg-[#0f1411] text-[#dfe7e1] shadow-[var(--sombra-alta)]">
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-              <span className="flex gap-1.5" aria-hidden>
-                <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-                <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-                <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-              </span>
-              <span className="text-[12px] text-white/50">para colar no seu agente</span>
-              <Copiar texto={prompt} className="rounded-md border border-white/15 px-2.5 py-1 text-[12px] font-semibold text-white/80 hover:bg-white/10" />
-            </div>
-            <pre className="num overflow-x-auto whitespace-pre-wrap px-5 py-5 text-[13px] leading-relaxed">{prompt}</pre>
-          </div>
-          <div className="overflow-hidden rounded-[16px] bg-[#0f1411] text-[#dfe7e1]">
-            <div className="border-b border-white/10 px-5 py-3 text-[12px] text-white/50">primeira chamada</div>
-            <pre className="num overflow-x-auto px-5 py-5 text-[13px] leading-relaxed">
-              <span className="text-[#8fd3b1]">curl</span> {base}/api/v1 \{"\n"}  -H <span className="text-[#e0c27a]">{`"Authorization: Bearer gar_..."`}</span>
-            </pre>
-          </div>
-          <p className="text-[14px] text-tinta-3">
-            Devolve o mapa completo da API, com exemplo de cada rota. Documentação OpenAPI em{" "}
-            <a href="/api/v1/openapi.json" className="link num">
-              /api/v1/openapi.json
+            </dl>
+            <a href="/api/v1/openapi.json" target="_blank" className="link mt-4 inline-block text-[14px]">
+              Abrir a lista completa (OpenAPI)
             </a>
-            .
-          </p>
-        </section>
+          </Expansivel>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Trecho({ titulo, sub, texto }: { titulo: string; sub: string; texto: string }) {
+  return (
+    <div className="px-4 py-3.5 sm:px-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium">{titulo}</p>
+          <p className="text-[13px] text-tinta-3">{sub}</p>
+        </div>
+        <Copiar texto={texto} />
       </div>
-    </>
+      <pre className="codigo mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{texto}</pre>
+    </div>
   );
 }

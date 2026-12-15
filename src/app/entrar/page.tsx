@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { entrar } from "@/acoes/acesso";
-import { Enviar, Form } from "@/components/cliente";
+import { CampoSenha, Enviar, Form } from "@/components/cliente";
 import { TelaAcesso } from "@/components/tela-acesso";
 import { Campo } from "@/components/ui";
 import { configGeral, instalado } from "@/lib/config";
@@ -19,16 +19,18 @@ export default async function Entrar() {
     <TelaAcesso nomeSistema={nomeSistema} titulo="Entrar">
       <Form acao={entrar} className="flex flex-col gap-4">
         <Campo rotulo="E-mail">
-          <input name="email" type="email" className="campo" autoComplete="email" required autoFocus />
+          <input name="email" type="email" className="campo" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />
         </Campo>
-        <Campo rotulo="Senha">
-          <input name="senha" type="password" className="campo" autoComplete="current-password" required />
-        </Campo>
-        <Enviar className="btn btn-acao btn-lg mt-2">Entrar</Enviar>
-        <Link href="/esqueci" className="link self-start text-[14px]">
+        <CampoSenha rotulo="Senha" name="senha" autoComplete="current-password" required />
+        <Enviar className="btn btn-acao btn-lg mt-1 w-full" pendente="Entrando…">
+          Entrar
+        </Enviar>
+      </Form>
+      <p className="mt-4 text-center">
+        <Link href="/esqueci" className="link inline-flex min-h-11 items-center text-[14px]">
           Esqueci a senha
         </Link>
-      </Form>
+      </p>
     </TelaAcesso>
   );
 }

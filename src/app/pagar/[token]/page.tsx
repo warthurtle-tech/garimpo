@@ -1,16 +1,19 @@
+import { CircleCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 
-import { Atualizar, Copiar } from "@/components/cliente";
-import { Marca } from "@/components/menu";
-import { PixMercadoPago } from "@/components/pix-mp";
+import { Atualizar } from "@/components/cliente";
+import { PixMercadoPago, PixParaPagar } from "@/components/pix-mp";
 import { conferirPagamento } from "@/lib/checkout";
 import { configGeral } from "@/lib/config";
 import { db } from "@/lib/db";
 import { brl } from "@/lib/etapas";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pagamento", robots: { index: false } };
+export const metadata = { title: { absolute: "Pagamento" }, robots: { index: false } };
+
+const FUSO = "America/Sao_Paulo";
+const dia = (d: Date) => d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", timeZone: FUSO });
 
 export default async function Pagar({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ payment_id?: string; collection_id?: string }> }) {
   const { token } = await params;
@@ -22,59 +25,52 @@ export default async function Pagar({ params, searchParams }: { params: Promise<
     c = (await db.cobranca.findUnique({ where: { token } }))!;
   }
   const { nomeSistema } = await configGeral();
-  const vencida = c.expiraEm < new Date() && c.status !== "PAGA";
+  const paga = c.status === "PAGA";
+  const vencida = !paga && c.status !== "CANCELADA" && c.expiraEm < new Date();
   const aberta = !vencida && (c.status === "ABERTA" || c.status === "PENDENTE");
   const qrManual = aberta && c.provedor === "pix_manual" && c.pixCopiaCola ? await QRCode.toDataURL(c.pixCopiaCola, { margin: 1, width: 440 }) : null;
 
   return (
-    <div className="flex min-h-[100svh] flex-col items-center px-4 py-10 sm:justify-center">
+    <div className="flex min-h-[100dvh] flex-col items-center px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] sm:justify-center">
       {aberta && c.provedor !== "pix_manual" && <Atualizar segundos={6} />}
-      <main className="w-full max-w-[400px]">
-        <div className="caixa overflow-hidden">
-          <div className="border-b border-linha px-5 py-5">
-            <p className="text-[13px] text-tinta-3">{c.nomeCliente ? `Para ${c.nomeCliente}` : "Pagamento"}</p>
-            <h1 className="mt-1 text-[20px] font-semibold leading-snug">{c.titulo}</h1>
-            {c.descricao && <p className="mt-1.5 whitespace-pre-line text-[14px] text-tinta-2">{c.descricao}</p>}
-            <p className="num mt-4 text-[34px] font-medium leading-none">{brl(c.valor)}</p>
-          </div>
-          <div className="px-5 py-5">
-            {c.status === "PAGA" ? (
-              <div className="text-center">
-                <p className="text-[18px] font-semibold text-ok">Pagamento confirmado</p>
-                <p className="mt-1 text-[14px] text-tinta-3">Obrigado! Pode fechar esta página.</p>
-              </div>
-            ) : c.status === "CANCELADA" || vencida ? (
-              <p className="text-center text-[15px] text-tinta-2">Este link {vencida ? "venceu" : "foi cancelado"}. Peça um novo para quem enviou.</p>
-            ) : c.provedor === "mercadopago" ? (
-              <div className="flex flex-col gap-3">
-                <PixMercadoPago token={c.token} email={c.email} />
-                {c.urlPagamento && (
-                  <a href={c.urlPagamento} className="btn btn-linha btn-lg w-full">
-                    Pagar com cartão
-                  </a>
-                )}
-              </div>
-            ) : c.provedor === "pix_manual" && c.pixCopiaCola ? (
-              <div className="flex flex-col items-center gap-3 text-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {qrManual && <img src={qrManual} alt="QR code do Pix" width={220} height={220} className="rounded-lg border border-linha bg-white p-2" />}
-                <code className="num w-full break-all rounded-lg bg-rebaixo p-3 text-left text-[12px]">{c.pixCopiaCola}</code>
-                <Copiar texto={c.pixCopiaCola} rotulo="Copiar código Pix" className="btn btn-acao w-full" />
-                <p className="text-[13px] text-tinta-3">Depois de pagar, mande o comprovante para quem enviou o link.</p>
-              </div>
-            ) : c.urlPagamento ? (
-              <a href={c.urlPagamento} className="btn btn-acao btn-lg w-full">
-                Ir para o pagamento
-              </a>
-            ) : (
-              <p className="text-[14px] text-erro">Link sem forma de pagamento. Avise quem enviou.</p>
-            )}
+      <main className="caixa w-full max-w-[400px]">
+        <div className="border-b border-linha px-5 py-5">
+          <h1 className="text-[17px] leading-6 [overflow-wrap:anywhere]">{c.titulo}</h1>
+          {c.descricao && <p className="mt-1 whitespace-pre-line text-[14px] text-tinta-2 [overflow-wrap:anywhere]">{c.descricao}</p>}
+          <p className="num mt-3 text-[32px] font-medium leading-10">{brl(c.valor)}</p>
+          <div className="text-[13px] text-tinta-3 [overflow-wrap:anywhere]">
+            {c.nomeCliente && <p>Para {c.nomeCliente}</p>}
+            {aberta && <p>Vale até {dia(c.expiraEm)}</p>}
           </div>
         </div>
-        <p className="mt-5 flex items-center justify-center gap-2 text-[12px] text-tinta-3">
-          <Marca tamanho={14} /> {nomeSistema}
-        </p>
+        <div className="px-5 py-5">
+          {paga ? (
+            <div className="flex items-start gap-3">
+              <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-ok" strokeWidth={1.8} aria-hidden />
+              <div>
+                <p className="font-medium">Pagamento confirmado</p>
+                <p className="text-[14px] text-tinta-2">{c.pagaEm ? `Recebido em ${dia(c.pagaEm)}. ` : ""}Pode fechar esta página.</p>
+              </div>
+            </div>
+          ) : !aberta ? (
+            <div>
+              <p className="font-medium">{vencida ? `Este link venceu em ${dia(c.expiraEm)}` : "Este link foi cancelado"}</p>
+              <p className="text-[14px] text-tinta-2">Peça um novo para quem enviou.</p>
+            </div>
+          ) : c.provedor === "mercadopago" ? (
+            <PixMercadoPago token={c.token} email={c.email} cartao={c.urlPagamento} />
+          ) : c.provedor === "pix_manual" && c.pixCopiaCola ? (
+            <PixParaPagar codigo={c.pixCopiaCola} qr={qrManual} depois="Depois de pagar, mande o comprovante para quem enviou este link." />
+          ) : c.urlPagamento ? (
+            <a href={c.urlPagamento} className="btn btn-acao btn-lg w-full">
+              Ir para o pagamento
+            </a>
+          ) : (
+            <p className="text-[14px] text-erro">Este link está sem forma de pagamento. Avise quem enviou.</p>
+          )}
+        </div>
       </main>
+      <p className="mt-4 max-w-[400px] text-center text-[13px] text-tinta-3 [overflow-wrap:anywhere]">Cobrança enviada por {nomeSistema}</p>
     </div>
   );
 }

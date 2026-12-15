@@ -85,7 +85,10 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
             </>
           ) : (
             <>
-              <p className="mb-4 text-[14px] text-tinta-3">{atual.pergunta}</p>
+              <p className="mb-4 text-[14px] text-tinta-3">
+                {atual.pergunta}
+                {atual.id === "rastro" && " As fontes que você ligar buscam juntas."}
+              </p>
               {atual.id === "whatsapp" && resumo.whatsapp?.ativo && (
                 <Suspense fallback={<Nota>Conferindo o WhatsApp…</Nota>}>
                   <NotaWhatsapp />

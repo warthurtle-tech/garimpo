@@ -1,72 +1,63 @@
 "use client";
 
-import { Check, ExternalLink } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { LogoMarca } from "@/components/marcas";
+import { Linha } from "@/components/ui";
 
 export type ItemPedagio = { id: string; titulo: string; texto: string; acao: string; link: string; marca: string };
 
 const CHAVE = "garimpo:pedagio";
 
-/** Os itens do pedágio com "pago" guardado neste navegador. */
+/** Os favores do pedágio. O que já foi feito fica guardado neste navegador. */
 export function ListaPedagio({ itens }: { itens: ItemPedagio[] }) {
-  const [pagos, setPagos] = useState<string[]>([]);
+  const [feitos, setFeitos] = useState<string[]>([]);
   useEffect(() => {
     try {
-      setPagos(JSON.parse(localStorage.getItem(CHAVE) ?? "[]"));
+      setFeitos(JSON.parse(localStorage.getItem(CHAVE) ?? "[]"));
     } catch {
       /* sem armazenamento */
     }
   }, []);
-  const marcar = (id: string, sim = true) => {
-    setPagos((atual) => {
-      const novo = sim ? [...new Set([...atual, id])] : atual.filter((x) => x !== id);
-      try {
-        localStorage.setItem(CHAVE, JSON.stringify(novo));
-        window.dispatchEvent(new Event("garimpo:pedagio"));
-      } catch {
-        /* sem armazenamento */
-      }
-      return novo;
-    });
+  const marcar = (id: string, sim: boolean) => {
+    const novo = sim ? [...new Set([...feitos, id])] : feitos.filter((x) => x !== id);
+    setFeitos(novo);
+    try {
+      localStorage.setItem(CHAVE, JSON.stringify(novo));
+    } catch {
+      /* sem armazenamento */
+    }
   };
-  const total = itens.filter((i) => pagos.includes(i.id)).length;
+  const total = itens.filter((i) => feitos.includes(i.id)).length;
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <span className="text-[13px] font-semibold text-tinta-2">
-          {total === itens.length ? "Pedágio pago. Bom garimpo!" : `${total} de ${itens.length} pagos`}
-        </span>
-        <span className="flex gap-1" aria-hidden>
-          {itens.map((i) => (
-            <span key={i.id} className={`h-1.5 w-6 rounded-full transition-colors ${pagos.includes(i.id) ? "bg-[#e3ad35]" : "bg-linha-forte"}`} />
-          ))}
-        </span>
-      </div>
-      <ul className="escalonado flex flex-col gap-2.5">
+    <>
+      <p className="mb-2.5 text-[13px] text-tinta-3" role="status">
+        {total === itens.length ? "Pedágio pago. Bom garimpo!" : `${total} de ${itens.length} feitos`}
+      </p>
+      <ul className="caixa lista">
         {itens.map((i) => {
-          const pago = pagos.includes(i.id);
+          const feito = feitos.includes(i.id);
           return (
-            <li key={i.id} className={`flex items-center gap-3.5 rounded-2xl border p-3 transition-colors ${pago ? "border-[#e3ad35]/50 bg-[#e3ad35]/8" : "border-linha bg-superficie"}`}>
-              <LogoMarca id={i.marca} tamanho={40} />
+            <li key={i.id} className="flex items-center pl-4 sm:pl-5">
+              <LogoMarca id={i.marca} tamanho={28} />
               <div className="min-w-0 flex-1">
-                <p className="display text-[15px] leading-tight">{i.titulo}</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-tinta-3">{i.texto}</p>
+                <Linha titulo={i.titulo} texto={i.texto}>
+                  {feito ? (
+                    <button type="button" className="btn btn-fantasma btn-sm" aria-pressed onClick={() => marcar(i.id, false)} aria-label={`Feito: ${i.titulo}. Clique para desmarcar`}>
+                      <Check className="h-4 w-4 text-ok" strokeWidth={2} aria-hidden /> Feito
+                    </button>
+                  ) : (
+                    <a href={i.link} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm" onClick={() => marcar(i.id, true)}>
+                      {i.acao} <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />
+                    </a>
+                  )}
+                </Linha>
               </div>
-              {pago ? (
-                <button onClick={() => marcar(i.id, false)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e3ad35] text-[#1b1406]" aria-label={`Desmarcar: ${i.titulo}`}>
-                  <Check className="h-4 w-4" strokeWidth={3} />
-                </button>
-              ) : (
-                <a href={i.link} target="_blank" rel="noreferrer" onClick={() => marcar(i.id)} className="btn btn-acao btn-sm shrink-0">
-                  {i.acao} <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
             </li>
           );
         })}
       </ul>
-    </div>
+    </>
   );
 }

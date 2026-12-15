@@ -103,19 +103,3 @@ export function Icone({ nome, className = "h-4 w-4", strokeWidth = 1.8 }: { nome
   const C = MAPA[nome];
   return <C className={className} strokeWidth={strokeWidth} aria-hidden />;
 }
-
-/** Ícone de uma skill pelo assunto dela. */
-export function iconeDaSkill(slug: string, descricao = ""): NomeIcone {
-  const t = slug.toLowerCase();
-  void descricao;
-  if (/operador|api|garimpo/.test(t)) return "robo";
-  if (/prospec|fria|abordag/.test(t)) return "alvo";
-  if (/pesquisa|dossi|lead/.test(t)) return "busca";
-  if (/negocia|fechamento|whatsapp/.test(t)) return "aperto";
-  if (/obje/.test(t)) return "escudo";
-  if (/follow|reconquist|cad[eê]ncia/.test(t)) return "repetir";
-  if (/lista.negra|governan/.test(t)) return "lista";
-  if (/psicolog|perfil/.test(t)) return "bussola";
-  if (/arquitet|24.?7|opera/.test(t)) return "fluxo";
-  return "livro";
-}

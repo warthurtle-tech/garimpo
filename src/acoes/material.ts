@@ -142,11 +142,12 @@ export async function testarTexto(_: Resultado, f: FormData): Promise<Resultado>
 export async function salvarSkillPainel(slugAtual: string | null, _: Resultado, f: FormData): Promise<Resultado> {
   await exigirUsuario();
   const conteudo = String(f.get("conteudo") ?? "");
-  const nome = t(f, "nome");
-  if (conteudo.trim().length < 20) return { ok: false, mensagem: "O SKILL.md está vazio." };
+  // Na criação, o nome é o que a pessoa escreveu (com acento); o endereço sai dele.
+  const nome = t(f, "nome") || (slugAtual ? "" : t(f, "slug"));
+  if (conteudo.trim().length < 20) return { ok: false, mensagem: "O texto da skill está vazio ou curto demais." };
   const s = slugAtual ?? slugSkill(t(f, "slug") || nome);
   if (!s) return { ok: false, mensagem: "Dê um nome à skill." };
-  if (!slugAtual && (await db.skill.findUnique({ where: { slug: s } }))) return { ok: false, mensagem: "Já existe uma skill com esse nome." };
+  if (!slugAtual && (await db.skill.findUnique({ where: { slug: s } }))) return { ok: false, mensagem: "Já existe uma skill com esse nome. Escolha outro." };
   await salvarSkill({ slug: s, conteudo, origem: "painel", nome: nome || undefined, descricao: t(f, "descricao") || undefined, referencias: slugAtual ? JSON.parse((await db.skill.findUnique({ where: { slug: s } }))?.referencias ?? "[]") : [] });
   revalidatePath("/skills");
   return { ok: true, mensagem: "Skill salva.", ir: slugAtual ? undefined : `/skills/${s}` };
@@ -180,7 +181,7 @@ export async function recarregarPasta(): Promise<Resultado> {
   await exigirUsuario();
   const n = await sincronizarPasta();
   revalidatePath("/skills");
-  return { ok: true, mensagem: `${n} ${n === 1 ? "skill carregada" : "skills carregadas"} da pasta skills/.` };
+  return { ok: true, mensagem: `${n} ${n === 1 ? "skill carregada" : "skills carregadas"} da pasta.` };
 }
 
 // ------------------------------------------------------------ chaves de API
@@ -188,7 +189,7 @@ export async function recarregarPasta(): Promise<Resultado> {
 export async function criarChave(_: Resultado, f: FormData): Promise<Resultado> {
   await exigirUsuario();
   const nome = t(f, "nome");
-  if (!nome) return { ok: false, mensagem: "Dê um nome (ex.: Claude Code, n8n)." };
+  if (!nome) return { ok: false, mensagem: "Escreva quem vai usar a chave." };
   const c = await novaChave(nome);
   revalidatePath("/chaves");
   return { ok: true, dados: { chave: c.chave }, mensagem: "Chave criada. Copie agora: ela não aparece de novo." };

@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { novoUsuario, removerUsuario, salvarConta, salvarOQueVende, salvarSistema, trocarSenha } from "@/acoes/material";
-import { Confirmar, Enviar, Form } from "@/components/cliente";
+import { CampoSenha, Confirmar, Enviar, Form } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
 import { Cabecalho, Campo, Linha } from "@/components/ui";
 import { configGeral, configOferta } from "@/lib/config";
@@ -39,12 +39,8 @@ export default async function Conta() {
         <Expansivel dentro titulo="Senha" resumo="Ao trocar, os outros aparelhos saem da conta." acao="Trocar">
           <Form acao={trocarSenha} limparAoSalvar className="flex flex-col gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Campo rotulo="Senha atual">
-                <input name="atual" type="password" className="campo" autoComplete="current-password" required />
-              </Campo>
-              <Campo rotulo="Senha nova" dica="8 caracteres ou mais.">
-                <input name="nova" type="password" className="campo" autoComplete="new-password" minLength={8} required />
-              </Campo>
+              <CampoSenha rotulo="Senha atual" name="atual" autoComplete="current-password" required />
+              <CampoSenha rotulo="Senha nova" dica="8 caracteres ou mais." name="nova" autoComplete="new-password" minLength={8} required />
             </div>
             <Enviar className="btn btn-acao self-start">Trocar senha</Enviar>
           </Form>
@@ -116,9 +112,7 @@ export default async function Conta() {
               <Campo rotulo="E-mail">
                 <input name="email" type="email" className="campo" autoComplete="off" required />
               </Campo>
-              <Campo rotulo="Senha inicial" dica="8 caracteres ou mais. A pessoa pode trocar depois, nesta mesma tela.">
-                <input name="senha" type="password" className="campo" autoComplete="new-password" minLength={8} required />
-              </Campo>
+              <CampoSenha rotulo="Senha inicial" dica="8 caracteres ou mais. A pessoa pode trocar depois, nesta mesma tela." name="senha" autoComplete="new-password" minLength={8} required />
               <Enviar className="btn btn-acao btn-lg">Adicionar pessoa</Enviar>
             </Form>
           </Gaveta>

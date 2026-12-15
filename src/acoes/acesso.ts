@@ -26,8 +26,8 @@ export async function instalar(_: Resultado, f: FormData): Promise<Resultado> {
   if (await instalado()) return { ok: false, mensagem: "Este sistema já foi instalado. Entre com a sua conta." , ir: "/entrar" };
   const r = z
     .object({
-      nome: z.string().trim().min(2, "Diga seu nome.").max(80),
-      email: z.string().trim().toLowerCase().email("E-mail inválido."),
+      nome: z.string().trim().min(2, "Escreva o seu nome.").max(80),
+      email: z.string().trim().toLowerCase().email("Confira o e-mail: falta algo nele."),
       senha: senhaForte,
       sistema: z.string().trim().max(40).optional(),
     })
@@ -43,7 +43,7 @@ export async function instalar(_: Resultado, f: FormData): Promise<Resultado> {
 export async function entrar(_: Resultado, f: FormData): Promise<Resultado> {
   const email = String(f.get("email") ?? "").trim().toLowerCase();
   const senha = String(f.get("senha") ?? "");
-  if (!freio(`login:${email}`)) return { ok: false, mensagem: "Muitas tentativas. Espere 15 minutos." };
+  if (!freio(`login:${email}`)) return { ok: false, mensagem: "Muitas tentativas. Espere 15 minutos e tente de novo." };
   const u = await db.usuario.findUnique({ where: { email } });
   if (!u || !(await conferirSenha(senha, u.senhaHash))) return { ok: false, mensagem: "E-mail ou senha não conferem." };
   await abrirSessao(u.id, u.versaoSessao);
@@ -53,7 +53,7 @@ export async function entrar(_: Resultado, f: FormData): Promise<Resultado> {
 
 export async function pedirNovaSenha(_: Resultado, f: FormData): Promise<Resultado> {
   const email = String(f.get("email") ?? "").trim().toLowerCase();
-  const neutro: Resultado = { ok: true, mensagem: "Se esse e-mail tem conta, o link chegou. Vale por 1 hora." };
+  const neutro: Resultado = { ok: true, mensagem: "Se esse e-mail tem conta, o link chega em instantes. Vale por 1 hora." };
   if (!freio(`senha:${email}`)) return neutro;
   const u = await db.usuario.findUnique({ where: { email } });
   if (!u) return neutro;
@@ -66,10 +66,10 @@ export async function pedirNovaSenha(_: Resultado, f: FormData): Promise<Resulta
     if (e instanceof EmailIndisponivel) {
       // Sem e-mail configurado: o link vai para o terminal de quem roda o sistema.
       console.log(`\n[senha] E-mail não configurado. Link para ${u.email}:\n${link}\n`);
-      return { ok: true, mensagem: "O e-mail ainda não está configurado: o link apareceu no terminal onde o sistema roda. Ou rode npm run senha." };
+      return { ok: true, mensagem: "Pronto. O link apareceu na janela do programa, no computador onde o Garimpo roda. Se preferir, rode npm run senha lá." };
     }
     console.error("[senha]", e);
-    return { ok: false, mensagem: "Não consegui enviar o e-mail. Confira o Resend em Conexões." };
+    return { ok: false, mensagem: "O e-mail não saiu. Confira o Resend em Conexões, ou rode npm run senha no computador onde o Garimpo roda." };
   }
   return neutro;
 }

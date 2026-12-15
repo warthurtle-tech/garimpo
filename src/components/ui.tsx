@@ -12,8 +12,9 @@ export function Cabecalho({ titulo, sub, acoes, voltar }: { titulo: ReactNode; s
         </Link>
       )}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 flex-1 basis-[280px]">
-          <h1 className="text-[24px] leading-9 [overflow-wrap:anywhere]">{titulo}</h1>
+        {/* Sem a linha de apoio, as ações só descem quando não cabem ao lado da maior palavra do título. */}
+        <div className={`min-w-0 flex-1 ${sub ? "basis-[280px]" : "basis-[min-content]"}`}>
+          <h1 className="text-[24px] leading-9 wrap-break-word">{titulo}</h1>
           {sub && <p className="mt-0.5 max-w-[68ch] text-[14px] text-tinta-3">{sub}</p>}
         </div>
         {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}

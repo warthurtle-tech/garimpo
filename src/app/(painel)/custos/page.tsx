@@ -5,7 +5,7 @@ import { restaurarPrecos, salvarPrecosAcao } from "@/acoes/travas";
 import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Expansivel } from "@/components/gaveta";
 import { GraficoDias } from "@/components/grafico-dias";
-import { Aviso, Barras, Cabecalho, Caixa, Numeros, quando } from "@/components/ui";
+import { Aviso, Barras, Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/ui";
 import { GRUPOS } from "@/lib/catalogo";
 import { enderecoPublico } from "@/lib/config";
 import { lerPrecos, resumoCustos, type Periodo } from "@/lib/custos";
@@ -64,68 +64,76 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
         </Aviso>
       )}
 
-      <Numeros
-        className="mb-5"
-        itens={[
-          { rotulo: "Gasto no período", valor: dinheiro(r.total.reais), apoio: contar(r.total.chamadas, "uso", "usos") },
-          { rotulo: "Por resposta recebida", valor: r.porResposta === null ? "Sem respostas" : dinheiro(r.porResposta), apoio: r.respostas ? contar(r.respostas, "resposta", "respostas") : undefined },
-          { rotulo: "Por venda fechada", valor: r.porFechado === null ? "Sem vendas" : dinheiro(r.porFechado), apoio: r.fechados ? contar(r.fechados, "venda", "vendas") : undefined },
-        ]}
-      />
-
-      {r.dias.length > 1 && (
-        <Caixa titulo="Gasto por dia (R$)" className="mb-5">
-          <GraficoDias
-            dias={r.dias.map((d) => ({
-              dia: d.dia,
-              total: reais(d.total),
-              partes: [
-                { nome: "Textos", valor: reais(d.ia) },
-                { nome: "Áudios", valor: reais(d.audio) },
-                { nome: "Programas de fora", valor: reais(d.externo) },
-              ].filter((x) => x.valor > 0),
-            }))}
+      {r.total.chamadas === 0 ? (
+        <div className="mb-5">
+          <Vazio titulo="Nenhum gasto neste período" texto="Cada resposta da IA, áudio e site feito aparece aqui com o valor." />
+        </div>
+      ) : (
+        <>
+          <Numeros
+            className="mb-5"
+            itens={[
+              { rotulo: "Gasto no período", valor: dinheiro(r.total.reais), apoio: contar(r.total.chamadas, "uso", "usos") },
+              { rotulo: "Por resposta recebida", valor: r.porResposta === null ? "Sem respostas" : dinheiro(r.porResposta), apoio: r.respostas ? contar(r.respostas, "resposta", "respostas") : undefined },
+              { rotulo: "Por venda fechada", valor: r.porFechado === null ? "Sem vendas" : dinheiro(r.porFechado), apoio: r.fechados ? contar(r.fechados, "venda", "vendas") : undefined },
+            ]}
           />
-        </Caixa>
-      )}
 
-      <div className="mb-5 grid items-start gap-5 lg:grid-cols-2">
-        <Caixa titulo="No que gastou">
-          {r.porTipo.length ? (
-            <Barras itens={r.porTipo.map((x) => ({ chave: x.tipo, nome: x.nome, dica: contar(x.chamadas, "uso", "usos"), valor: dinheiro(reais(x.usd)), tamanho: x.usd }))} />
-          ) : (
-            <p className="text-[14px] text-tinta-3">Nenhum gasto no período.</p>
+          {r.dias.length > 1 && (
+            <Caixa titulo="Gasto por dia (R$)" className="mb-5">
+              <GraficoDias
+                dias={r.dias.map((d) => ({
+                  dia: d.dia,
+                  total: reais(d.total),
+                  partes: [
+                    { nome: "Textos", valor: reais(d.ia) },
+                    { nome: "Áudios", valor: reais(d.audio) },
+                    { nome: "Programas de fora", valor: reais(d.externo) },
+                  ].filter((x) => x.valor > 0),
+                }))}
+              />
+            </Caixa>
           )}
-        </Caixa>
-        <Caixa titulo="Com quem gastou mais" corpo={r.porNegocio.length ? "" : undefined}>
-          {r.porNegocio.length ? (
-            <ul className="lista">
-              {r.porNegocio.slice(0, 8).map((x) => {
-                const miolo = (
-                  <>
-                    <span className="min-w-0 truncate">{x.nome === "(apagado)" ? "Negócio apagado" : x.nome}</span>
-                    <span className="num shrink-0 text-tinta-2">{dinheiro(reais(x.usd))}</span>
-                  </>
-                );
-                const classe = "flex min-h-11 items-center justify-between gap-4 px-4 py-2 text-[14px] sm:px-5";
-                return (
-                  <li key={x.id}>
-                    {x.nome === "(apagado)" ? (
-                      <div className={`${classe} text-tinta-3`}>{miolo}</div>
-                    ) : (
-                      <Link href={`/conversas?n=${x.id}`} className={`linha-clicavel focus-visible:outline-offset-[-2px] ${classe}`}>
-                        {miolo}
-                      </Link>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="text-[14px] text-tinta-3">Nenhuma conversa com gasto no período.</p>
-          )}
-        </Caixa>
-      </div>
+
+          <div className="mb-5 grid items-start gap-5 lg:grid-cols-2">
+            <Caixa titulo="No que gastou">
+              {r.porTipo.length ? (
+                <Barras itens={r.porTipo.map((x) => ({ chave: x.tipo, nome: x.nome, dica: contar(x.chamadas, "uso", "usos"), valor: dinheiro(reais(x.usd)), tamanho: x.usd }))} />
+              ) : (
+                <p className="text-[14px] text-tinta-3">Nenhum gasto no período.</p>
+              )}
+            </Caixa>
+            <Caixa titulo="Com quem gastou mais" corpo={r.porNegocio.length ? "" : undefined}>
+              {r.porNegocio.length ? (
+                <ul className="lista">
+                  {r.porNegocio.slice(0, 8).map((x) => {
+                    const miolo = (
+                      <>
+                        <span className="min-w-0 truncate">{x.nome === "(apagado)" ? "Negócio apagado" : x.nome}</span>
+                        <span className="num shrink-0 text-tinta-2">{dinheiro(reais(x.usd))}</span>
+                      </>
+                    );
+                    const classe = "flex min-h-11 items-center justify-between gap-4 px-4 py-2 text-[14px] sm:px-5";
+                    return (
+                      <li key={x.id}>
+                        {x.nome === "(apagado)" ? (
+                          <div className={`${classe} text-tinta-3`}>{miolo}</div>
+                        ) : (
+                          <Link href={`/conversas?n=${x.id}`} className={`linha-clicavel focus-visible:outline-offset-[-2px] ${classe}`}>
+                            {miolo}
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-[14px] text-tinta-3">Nenhuma conversa com gasto no período.</p>
+              )}
+            </Caixa>
+          </div>
+        </>
+      )}
 
       <div className="space-y-3">
         {r.porModelo.length > 0 && (

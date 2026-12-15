@@ -1,13 +1,12 @@
-import { CampoCidade } from "@/components/campo-cidade";
 import Link from "next/link";
 
-import { novoNegocio } from "@/acoes/operacao";
 import { BuscaViva } from "@/components/busca-viva";
-import { Atualizar, Enviar, Form } from "@/components/cliente";
+import { Atualizar } from "@/components/cliente";
+import { FormNegocio, SOBRE_O_CADASTRO } from "@/components/form-negocio";
 import { Gaveta } from "@/components/gaveta";
 import { Icone } from "@/components/icones";
 import { Quadro, type Cartao } from "@/components/quadro";
-import { Cabecalho, Campo, quando, Vazio } from "@/components/ui";
+import { Cabecalho, quando, Vazio } from "@/components/ui";
 import { db } from "@/lib/db";
 import type { StatusSite } from "@/lib/briefing";
 import { brl, NOME_MOTIVO, type Motivo } from "@/lib/etapas";
@@ -61,42 +60,20 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
     <div data-quadro className="flex flex-col lg:h-full lg:min-h-0">
       {criando && <Atualizar segundos={6} />}
       <div className="lg:px-10">
-      <Cabecalho
-        titulo="Esteira"
-        acoes={
-          <>
-            <BuscaViva rotulo="Buscar nome ou cidade" className="w-[220px] max-sm:order-last max-sm:w-full" />
-            <Gaveta rotulo="Cadastrar" botao="btn btn-linha" titulo="Cadastrar negócio" descricao="Se já existir um com o mesmo WhatsApp, você cai nele em vez de duplicar.">
-              <Form acao={novoNegocio} className="flex flex-col gap-4">
-                <Campo rotulo="Nome do negócio">
-                  <input name="nome" className="campo" required />
-                </Campo>
-                <Campo rotulo="WhatsApp" dica="DDD + número. Fora do Brasil, com + e o código do país.">
-                  <input name="whatsapp" className="campo num" inputMode="tel" />
-                </Campo>
-                <div className="grid grid-cols-2 gap-3">
-                  <Campo rotulo="Cidade">
-                    <CampoCidade />
-                  </Campo>
-                  <Campo rotulo="Categoria">
-                    <input name="categoria" className="campo" />
-                  </Campo>
-                </div>
-                <Campo rotulo="Instagram">
-                  <input name="instagram" className="campo" placeholder="@" />
-                </Campo>
-                <Campo rotulo="Observações">
-                  <textarea name="observacoes" rows={3} className="campo" />
-                </Campo>
-                <Enviar className="btn btn-acao btn-lg">Cadastrar</Enviar>
-              </Form>
-            </Gaveta>
-            <Link href="/rastro" className="btn btn-acao">
-              <Icone nome="busca" /> Buscar no Maps
-            </Link>
-          </>
-        }
-      />
+        <Cabecalho
+          titulo="Esteira"
+          acoes={
+            <>
+              {(cartoes.length > 0 || q) && <BuscaViva rotulo="Buscar nome ou cidade" className="w-[220px] max-sm:order-last max-sm:w-full" />}
+              <Gaveta rotulo="Cadastrar" botao="btn btn-linha" titulo="Cadastrar negócio" descricao={SOBRE_O_CADASTRO}>
+                <FormNegocio />
+              </Gaveta>
+              <Link href="/rastro" className="btn btn-acao">
+                <Icone nome="busca" /> Buscar no Maps
+              </Link>
+            </>
+          }
+        />
       </div>
       {cartoes.length ? (
         <Quadro cartoes={cartoes} sites={sites} />

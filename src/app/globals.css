@@ -413,7 +413,7 @@
     color: var(--tinta-2);
     cursor: pointer;
   }
-  .abas > :is([aria-current="page"], [aria-current="true"], [aria-pressed="true"], [aria-selected="true"]) {
+  .abas > :is([aria-current="page"], [aria-current="step"], [aria-current="true"], [aria-pressed="true"], [aria-selected="true"]) {
     background: var(--realce);
     color: var(--tinta);
   }

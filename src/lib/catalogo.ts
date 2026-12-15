@@ -146,7 +146,7 @@ export const GRUPOS: Grupo[] = [
   {
     id: "rastro",
     nome: "Rastro",
-    pergunta: "Onde o Rastro procura negócios? Todas as fontes que você ligar buscam juntas.",
+    pergunta: "Onde o Rastro procura negócios?",
     multiplo: true,
     provedores: [
       {

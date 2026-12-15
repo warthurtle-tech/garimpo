@@ -9,6 +9,7 @@ import { confirmarPagamento, criarCobranca } from "@/lib/checkout";
 import { salvarConversa } from "@/lib/config";
 import { EnvioBloqueado, enviarMensagem } from "@/lib/conversa";
 import { db } from "@/lib/db";
+import { lerCentavos } from "@/lib/dinheiro";
 import { ehEtapa, ehMotivo } from "@/lib/etapas";
 import { criarNegocio, EtapaTravada, moverEtapa, registrarEvento } from "@/lib/negocios";
 import { gerarPrevia } from "@/lib/previas";
@@ -267,7 +268,7 @@ export async function marcarStatusNoMapa(
 // ------------------------------------------------------------ Negócios
 
 const esquemaNegocio = z.object({
-  nome: z.string().trim().min(2, "Nome do negócio.").max(200),
+  nome: z.string().trim().min(2, "Escreva o nome do negócio.").max(200),
   whatsapp: z.string().trim().max(30).optional(),
   cidade: z.string().trim().max(120).optional(),
   categoria: z.string().trim().max(120).optional(),
@@ -281,9 +282,11 @@ export async function novoNegocio(_: Resultado, f: FormData): Promise<Resultado>
   const autor = await eu();
   const r = esquemaNegocio.safeParse(Object.fromEntries(f));
   if (!r.success) return { ok: false, mensagem: r.error.issues[0].message };
+  // Sem avisar, o número errado seria jogado fora em silêncio.
+  if (r.data.whatsapp && !normalizarNumero(r.data.whatsapp)) return { ok: false, mensagem: "WhatsApp inválido. Use DDD e número, ou + e o código do país." };
   const vazio = (s?: string) => s || null;
   const n = await criarNegocio({ ...r.data, whatsapp: vazio(r.data.whatsapp), cidade: vazio(r.data.cidade), categoria: vazio(r.data.categoria), endereco: vazio(r.data.endereco), site: vazio(r.data.site), instagram: vazio(r.data.instagram), observacoes: vazio(r.data.observacoes), origem: "manual" }, autor);
-  return { ok: true, ir: `/negocios/${n.negocio.id}`, mensagem: n.novo ? undefined : "Esse negócio já existia." };
+  return { ok: true, ir: `/negocios/${n.negocio.id}${n.novo ? "" : "?ja=1"}` };
 }
 
 export async function editarNegocio(id: string, _: Resultado, f: FormData): Promise<Resultado> {
@@ -291,7 +294,7 @@ export async function editarNegocio(id: string, _: Resultado, f: FormData): Prom
   const r = esquemaNegocio.safeParse(Object.fromEntries(f));
   if (!r.success) return { ok: false, mensagem: r.error.issues[0].message };
   const whatsappNovo = r.data.whatsapp ? normalizarNumero(r.data.whatsapp) : null;
-  if (r.data.whatsapp && !whatsappNovo) return { ok: false, mensagem: "WhatsApp inválido. Use DDD + número (ou +código do país)." };
+  if (r.data.whatsapp && !whatsappNovo) return { ok: false, mensagem: "WhatsApp inválido. Use DDD e número, ou + e o código do país." };
   const antes = await db.negocio.findUnique({ where: { id }, select: { whatsapp: true } });
   await db.negocio.update({
     where: { id },
@@ -317,8 +320,8 @@ export async function mudarEtapa(id: string, _: Resultado, f: FormData): Promise
   if (!ehEtapa(etapa)) return { ok: false, mensagem: "Etapa inválida." };
   const motivo = texto(f, "motivo");
   const valor = texto(f, "valor");
-  const centavos = valor ? Math.round(Number(valor.replace(/\./g, "").replace(",", ".")) * 100) : undefined;
-  if (centavos !== undefined && !Number.isFinite(centavos)) return { ok: false, mensagem: "Valor inválido." };
+  const centavos = valor ? lerCentavos(valor) : undefined;
+  if (centavos === null) return { ok: false, mensagem: "Escreva o valor assim: 497,00." };
   try {
     await moverEtapa(id, etapa, autor, { valorFechado: etapa === "FECHADO" ? (centavos ?? null) : undefined, motivo: ehMotivo(motivo) ? motivo : null });
   } catch (e) {
@@ -470,10 +473,11 @@ export async function publicarPreviaNoPages(id: string, _?: Resultado, __?: Form
 
 export async function novaCobranca(_: Resultado, f: FormData): Promise<Resultado> {
   await exigirUsuario();
-  const valor = Math.round(Number(texto(f, "valor").replace(/\./g, "").replace(",", ".")) * 100);
+  const valor = lerCentavos(texto(f, "valor"));
   const titulo = texto(f, "titulo");
-  if (!titulo) return { ok: false, mensagem: "Diga o que está sendo cobrado." };
-  if (!Number.isFinite(valor) || valor < 100) return { ok: false, mensagem: "Valor mínimo: R$ 1,00." };
+  if (!titulo) return { ok: false, mensagem: "Escreva o que está cobrando." };
+  if (valor === null) return { ok: false, mensagem: "Escreva o valor assim: 497,00." };
+  if (valor < 100) return { ok: false, mensagem: "O menor valor é R$ 1,00." };
   try {
     const c = await criarCobranca({
       titulo,

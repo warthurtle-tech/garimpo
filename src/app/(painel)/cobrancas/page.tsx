@@ -67,7 +67,7 @@ export default async function Cobrancas() {
 
   return (
     <>
-      <Cabecalho titulo="Cobranças" sub={checkout ? undefined : "Para gerar links de pagamento, escolha por onde você recebe: Mercado Pago, Stripe, Asaas ou Pix direto."} acoes={lista.length || checkout ? acao : undefined} />
+      <Cabecalho titulo="Cobranças" sub={checkout ? undefined : "Para gerar links de pagamento, escolha por onde você recebe: Mercado Pago, Stripe, Asaas ou Pix direto."} acoes={lista.length ? acao : undefined} />
       {lista.length ? (
         <>
           <Numeros

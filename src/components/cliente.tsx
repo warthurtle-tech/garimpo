@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useActionState, useContext, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 
 /** Gaveta/expansível em volta: o formulário fecha ela quando salva. */
@@ -33,6 +33,31 @@ export function abrirModal(d: HTMLDialogElement | null) {
     raiz.style.setProperty("--barra", `${window.innerWidth - raiz.clientWidth}px`);
   }
   d.showModal();
+}
+
+/** Campo de senha com "Mostrar": no celular, errar sem ver é o que mais atrapalha para entrar. */
+export function CampoSenha({ rotulo, dica, ...campo }: { rotulo: string; dica?: string } & Omit<ComponentProps<"input">, "type" | "className" | "id">) {
+  const id = useId();
+  const [ver, setVer] = useState(false);
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-[14px] font-medium">
+        {rotulo}
+      </label>
+      <div className="relative">
+        <input {...campo} id={id} type={ver ? "text" : "password"} aria-describedby={dica ? `${id}-dica` : undefined} autoCapitalize="none" spellCheck={false} className="campo pr-[88px]" />
+        <button type="button" className="btn btn-fantasma btn-sm absolute right-1 top-1/2 -translate-y-1/2 text-tinta-3" aria-controls={id} onClick={() => setVer((v) => !v)}>
+          {ver ? "Ocultar" : "Mostrar"}
+          <span className="sr-only"> {rotulo.toLowerCase()}</span>
+        </button>
+      </div>
+      {dica && (
+        <p id={`${id}-dica`} className="mt-1.5 text-[13px] text-tinta-3">
+          {dica}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** Botão de envio que mostra "aguarde" enquanto a ação roda. */
@@ -115,29 +140,45 @@ export function Form({
   );
 }
 
+/**
+ * Sem cadeado no endereço (http na rede de casa), o navegador não deixa usar a
+ * área de transferência: aí vale o jeito antigo, com um campo escondido.
+ */
+async function copiar(texto: string, perto: HTMLElement) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const campo = document.createElement("textarea");
+    campo.value = texto;
+    campo.readOnly = true;
+    campo.style.cssText = "position:fixed;top:0;opacity:0";
+    // Com uma janela aberta, o resto da página não recebe foco.
+    (perto.closest("dialog") ?? document.body).append(campo);
+    campo.select();
+    const deu = document.execCommand("copy");
+    campo.remove();
+    perto.focus({ preventScroll: true });
+    return deu;
+  }
+}
+
 export function Copiar({ texto, rotulo = "Copiar", className = "btn btn-linha btn-sm" }: { texto: string; rotulo?: string; className?: string }) {
-  const [feito, setFeito] = useState(false);
+  const [feito, setFeito] = useState<string | null>(null);
   useEffect(() => {
     if (!feito) return;
-    const t = setTimeout(() => setFeito(false), 1600);
+    const t = setTimeout(() => setFeito(null), 1600);
     return () => clearTimeout(t);
   }, [feito]);
   return (
     <button
       type="button"
       className={className}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(texto);
-          setFeito(true);
-        } catch {
-          /* sem permissão de área de transferência */
-        }
-      }}
+      onClick={async (e) => setFeito((await copiar(texto, e.currentTarget)) ? "Copiado" : "Não copiou")}
     >
-      <DoisTextos um={rotulo} outro="Copiado" trocado={feito} />
+      <DoisTextos um={rotulo} outro={feito ?? "Copiado"} trocado={!!feito} />
       <span className="sr-only" role="status">
-        {feito ? "Copiado" : ""}
+        {feito}
       </span>
     </button>
   );

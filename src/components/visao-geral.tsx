@@ -72,7 +72,7 @@ export async function PainelVisaoGeral() {
   ];
   const restam = [
     { n: esperando.length - POR_ASSUNTO, texto: "conversas", href: "/conversas" },
-    { n: sites.length - POR_ASSUNTO, texto: "sites para aprovar", href: "/previas" },
+    { n: sites.length - POR_ASSUNTO, texto: "sites para aprovar", href: "/previas?f=aprovar" },
     { n: qtdProntas - POR_ASSUNTO, texto: "prévias para enviar", href: "/esteira" },
     { n: qtdMontar - POR_ASSUNTO, texto: "briefings para montar", href: "/esteira" },
   ].filter((r) => r.n > 0);
@@ -83,9 +83,11 @@ export async function PainelVisaoGeral() {
       <Cabecalho
         titulo="Visão geral"
         acoes={
-          <Link href="/rastro" className="btn btn-acao">
-            <Icone nome="busca" /> Buscar negócios
-          </Link>
+          total ? (
+            <Link href="/rastro" className="btn btn-acao">
+              <Icone nome="busca" /> Buscar negócios
+            </Link>
+          ) : undefined
         }
       />
 
@@ -103,8 +105,8 @@ export async function PainelVisaoGeral() {
           titulo="Nenhum negócio ainda"
           texto="Procure empresas por ramo e cidade. As que você escolher entram na esteira."
           acao={
-            <Link href="/rastro" className="btn btn-linha">
-              Buscar os primeiros
+            <Link href="/rastro" className="btn btn-acao">
+              <Icone nome="busca" /> Buscar negócios
             </Link>
           }
         />

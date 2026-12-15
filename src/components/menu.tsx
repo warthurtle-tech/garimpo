@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { abrirModal } from "@/components/cliente";
 import { Icone, type NomeIcone } from "@/components/icones";
+import { Marca } from "@/components/marca";
 import { BotaoTema } from "@/components/tema";
 
 type Item = { href: string; nome: string; icone: NomeIcone; conta?: number; aviso?: string };
@@ -103,12 +104,6 @@ export function Menu({ nomeSistema, usuario, grupos, naoLidas, sair }: { nomeSis
       </dialog>
     </>
   );
-}
-
-/** Marca estática (menu, página de pagamento): o mascote no quadrado grafite. */
-export function Marca({ tamanho = 22 }: { tamanho?: number }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/simbolo.svg" width={tamanho} height={tamanho} alt="" aria-hidden className="shrink-0" />;
 }
 
 function Conta({ n, className = "" }: { n: number; className?: string }) {

@@ -206,7 +206,6 @@ Em **Conexões**, cada provedor mostra o endereço para colar no painel dele. Se
 - **`better-sqlite3` não instala (npm 11 bloqueando scripts):** `npm approve-scripts better-sqlite3 prisma @prisma/engines` e `npm install` de novo.
 - **Rastro "fora do ar":** ele está rodando? `npm run tudo`, ou `npm start` dentro de `servicos/rastro`.
 - **Captcha do Google:** abra a janela do Chromium do Rastro e resolva. Diminua `RASTRO_LIMITE_HORA` no `servicos/rastro/.env`.
-- **Imagem da tela de entrada:** troque `public/entrada.jpg` (ou use .png/.webp).
 - **Logo:** os arquivos ficam em `marca/` (símbolo em SVG) e `docs/` (PNG claro e escuro).
 
 ## Estrutura

@@ -108,7 +108,7 @@ export function Quadro({ cartoes, sites }: { cartoes: Cartao[]; sites: SituacaoS
         </div>
       ) : (
         <div className="mb-3 flex items-center gap-3 lg:px-10">
-          <nav aria-label="Etapas" className="-mx-4 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:-ml-2.5 lg:px-0">
+          <nav aria-label="Etapas" className="-mx-4 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:-ml-2.5 lg:pl-0 lg:pr-8 lg:[mask-image:linear-gradient(to_right,#000_calc(100%-32px),transparent)]">
             {ETAPAS.map((e) => {
               const n = lista.filter((c) => c.etapa === e.id).length;
               return (
