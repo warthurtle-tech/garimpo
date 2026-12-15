@@ -20,6 +20,7 @@ import { AGENTES, brl, ETAPAS, MOTIVOS, NOME_ETAPA, NOME_MOTIVO, ordemEtapa, typ
 import { iaLigada } from "@/lib/ia/modelo";
 import { marcacoes, VARIAVEIS } from "@/lib/modelos";
 import { retomarFila } from "@/lib/sites/fila";
+import { situacaoSites } from "@/lib/sites/montador";
 import { numeroLegivel } from "@/lib/telefone";
 
 export const metadata = { title: "Negócio" };
@@ -40,6 +41,7 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
   });
   if (!n) notFound();
   const [modelos, base, checkout, pages, ia] = await Promise.all([db.modelo.findMany({ where: { ativo: true }, orderBy: { atualizadoEm: "desc" }, select: { id: true, nome: true, html: true } }), enderecoPublico(), ativo("checkout"), configPages(), iaLigada(), retomarFila()]);
+  const sites = await situacaoSites(!!ia);
   const pagesLigado = !!pages;
   const padrao = new Set<string>(VARIAVEIS.map((v) => v.id));
   const listaModelos = modelos.map((m) => ({ id: m.id, nome: m.nome, extras: marcacoes(m.html).filter((v) => !padrao.has(v)) }));
@@ -196,7 +198,9 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
             status={(b?.siteStatus ?? "") as StatusSite}
             erro={b?.siteErro ?? null}
             avisoFotos={b?.midiaAviso ?? null}
-            temIa={!!ia}
+            sites={sites}
+            quem={b?.siteQuem ?? null}
+            pedida={b?.siteIa ?? ""}
             aprovar={n.previas.some((p) => p.aConferir && p.status !== "DESCARTADA")}
           />
 
@@ -216,7 +220,9 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
                       </div>
                       <div className="p-4">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-[14px] font-semibold">{p.modelo.nome}</p>
+                          <p className="truncate text-[14px] font-semibold" title={p.ia ? `Site feito pelo ${p.ia}` : undefined}>
+                            {p.ia ?? p.modelo.nome}
+                          </p>
                           <span className={`selo ${aprovar ? "selo-alerta" : p.status === "APROVADA" ? "selo-ok" : p.status === "ENVIADA" ? "selo-info" : p.status === "DESCARTADA" || vencida ? "selo-erro" : ""}`}>{aprovar ? "para aprovar" : vencida ? "vencida" : p.status.toLowerCase()}</span>
                         </div>
                         {p.linkPublico && (

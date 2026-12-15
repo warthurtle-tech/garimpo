@@ -26,6 +26,13 @@ const soVariavel = (v: string) => v.match(/^\{\{\s*(\w+)\s*\}\}/)?.[1] ?? null;
 const ehFonte = (u: string) => /^https:\/\/fonts\.(googleapis|gstatic)\.com(\/|$)/i.test(u);
 
 /**
+ * A IA costuma pôr width e height na foto e esquecer o height: auto, e ela sai esticada.
+ * O :where() não pesa nada: qualquer regra da página passa por cima.
+ */
+const BASE_CSS = "<style>:where(img){max-width:100%;height:auto}</style>";
+const comBase = (html: string) => (/<head(\s[^>]*)?>/i.test(html) ? html.replace(/<head(\s[^>]*)?>/i, (h) => h + BASE_CSS) : html.replace(/<body[\s>]/i, (b) => BASE_CSS + b));
+
+/**
  * @param tem variáveis com valor neste negócio (nome, whatsapp_link, foto_1…).
  */
 export function limparSite(html: string, tem: Set<string>): string {
@@ -51,7 +58,7 @@ export function limparSite(html: string, tem: Set<string>): string {
 
   s = s.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi, (_, a: string, meio: string, b: string) => a + css(meio) + b);
 
-  return s.replace(RE_TAG, (tag) => {
+  s = s.replace(RE_TAG, (tag) => {
     const nome = tag.match(/^<\/?([a-z0-9-]+)/i)![1].toLowerCase();
     // Formulário não tem para onde ir: vira bloco comum.
     if (nome === "form") return tag.replace(/^(<\/?)form/i, "$1div").replace(/\s(action|method|target)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
@@ -74,6 +81,7 @@ export function limparSite(html: string, tem: Set<string>): string {
     }
     return t;
   });
+  return comBase(s);
 }
 
 /** Aplica fn em cada pedaço de texto visível (fora de tag, style e svg). */

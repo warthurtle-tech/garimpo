@@ -152,6 +152,8 @@ model Previa {
   html      String?
   /// Site da IA esperando a aprovação de alguém: ninguém recebe o link e o lead não vai para "Prévia pronta".
   aConferir Boolean  @default(false)
+  /// Qual IA montou ("Gemini 4 Neon"), quando foi uma das assinaturas.
+  ia        String?
   /// RASCUNHO | ENVIADA | APROVADA | DESCARTADA
   status    String   @default("RASCUNHO")
   visitas   Int      @default(0)
@@ -231,6 +233,8 @@ model ChaveApi {
   prefixo     String
   hash        String    @unique
   ativa       Boolean   @default(true)
+  /// "" = a API toda. "montador" = só pegar e entregar sites (programa do computador).
+  escopo      String    @default("")
   ultimoUsoEm DateTime?
   /// Quantas chamadas à API esta chave fez.
   chamadas    Int       @default(0)
@@ -463,6 +467,16 @@ model Briefing {
   siteErro       String?
   /// Quem pediu o site (nome no painel).
   sitePor        String?
+  /// Quem deve montar: "" (dividir entre as assinaturas) | claude | gemini | chatgpt | api (IA com chave).
+  siteIa         String    @default("")
+  /// Quem está montando agora (ou montou por último).
+  siteQuem       String?
+  /// Código do trabalho entregue ao montador: uma entrega atrasada de outro trabalho não vale.
+  siteTrabalho   String?
+  /// O que foi combinado com a IA (fotos e créditos), para fechar a página na entrega.
+  siteDados      String?
+  /// IAs que já tentaram este pedido e não conseguiram: "claude,gemini".
+  siteTentou     String    @default("")
   criadoEm       DateTime  @default(now())
   atualizadoEm   DateTime  @updatedAt
 

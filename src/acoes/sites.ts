@@ -5,14 +5,17 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { CAMPOS_BRIEFING, lerFotos, type CampoBriefing, type Foto, type TextosBriefing } from "@/lib/briefing";
+import { novaChave } from "@/lib/api";
 import { conferirTeto } from "@/lib/custos";
 import { db } from "@/lib/db";
 import { iaLigada } from "@/lib/ia/modelo";
 import { aprovarSite } from "@/lib/previas";
 import { exigirUsuario } from "@/lib/sessao";
+import { IDS_IA, type ConfigSites, type EscolhaIa } from "@/lib/sites/assinaturas";
 import { garantirBriefing } from "@/lib/sites/briefings";
 import { enfileirar, rodarFila } from "@/lib/sites/fila";
 import { coletarFotos, guardarFoto, MAX_FOTOS, salvarFotos, sincronizarLinks } from "@/lib/sites/fotos";
+import { configSites, salvarSites, situacaoSites, tirarDaFila } from "@/lib/sites/montador";
 
 /** O que as telas recebem: a mensagem e o briefing como ficou no banco. */
 export type RespostaSite = { ok: boolean; mensagem?: string; avisos?: string[]; textos?: TextosBriefing; fotos?: Foto[]; paleta?: string };
@@ -33,10 +36,20 @@ async function gravarTextos(negocioId: string, textos: TextosBriefing) {
   await db.briefing.update({ where: { negocioId }, data: { ...r.data, revisadoEm: new Date() } });
 }
 
-/** Sem IA ou com o teto do dia estourado, avisa na hora em vez de deixar a fila falhar. */
-async function podeGerar() {
-  if (!(await iaLigada())) throw new Error("Nenhuma IA ligada. Conecte uma em Conexões → IA.");
-  await conferirTeto();
+const escolha = z.enum(["", ...IDS_IA]);
+
+/** Confere antes de pôr na fila, em vez de deixar falhar lá. Devolve quem vai montar e o que avisar (montador fechado, limite cheio). */
+async function quemMonta(pedida: EscolhaIa): Promise<{ ia: EscolhaIa | "api"; aviso: string | null }> {
+  const ia = escolha.parse(pedida);
+  const s = await situacaoSites(!!(await iaLigada()));
+  if (!s.pode) throw new Error(s.aviso ?? "Ninguém ligado para montar sites. Confira em Conexões → IA.");
+  if (s.por === "api") {
+    await conferirTeto();
+    return { ia: "api", aviso: null };
+  }
+  const uma = s.ias.find((i) => i.id === ia);
+  if (ia && !uma) throw new Error("Essa IA está desligada para sites. Ligue em Conexões → IA.");
+  return { ia, aviso: !uma ? s.aviso : uma.travada ? `${uma.nome}: ${uma.travada} O site espera na fila até lá.` : s.ligado ? null : s.aviso };
 }
 
 export async function salvarBriefing(negocioId: string, textos: TextosBriefing): Promise<RespostaSite> {
@@ -52,13 +65,14 @@ export async function salvarBriefing(negocioId: string, textos: TextosBriefing):
 }
 
 /** Salva o que está na tela e põe o site na fila. */
-export async function gerarSiteDoLead(negocioId: string, textos: TextosBriefing): Promise<RespostaSite> {
+export async function gerarSiteDoLead(negocioId: string, textos: TextosBriefing, pedida: EscolhaIa = ""): Promise<RespostaSite> {
   const u = await exigirUsuario();
   try {
     await gravarTextos(negocioId, textos);
-    await podeGerar();
-    const n = await enfileirar([negocioId], u.nome);
-    after(rodarFila);
+    // Se for esperar, o próprio card diz por quê.
+    const { ia } = await quemMonta(pedida);
+    const n = await enfileirar([negocioId], u.nome, ia);
+    if (ia === "api") after(rodarFila);
     revalidatePath(`/negocios/${negocioId}`);
     return { ok: true, mensagem: n ? undefined : "Este site já está sendo criado." };
   } catch (e) {
@@ -67,17 +81,17 @@ export async function gerarSiteDoLead(negocioId: string, textos: TextosBriefing)
 }
 
 /** Esteira: só entram os leads que já têm briefing. */
-export async function gerarSitesEmLote(ids: string[]): Promise<RespostaSite> {
+export async function gerarSitesEmLote(ids: string[], pedida: EscolhaIa = ""): Promise<RespostaSite> {
   const u = await exigirUsuario();
   try {
     const lista = z.array(z.string().max(60)).min(1, "Escolha ao menos um lead.").max(50, "No máximo 50 sites por vez.").parse(ids);
-    await podeGerar();
+    const { ia, aviso } = await quemMonta(pedida);
     const com = await db.briefing.findMany({ where: { negocioId: { in: lista } }, select: { negocioId: true } });
     if (!com.length) return { ok: false, mensagem: "Nenhum dos escolhidos tem briefing." };
-    const n = await enfileirar(com.map((b) => b.negocioId), u.nome);
-    after(rodarFila);
+    const n = await enfileirar(com.map((b) => b.negocioId), u.nome, ia);
+    if (ia === "api") after(rodarFila);
     revalidatePath("/esteira");
-    return { ok: true, mensagem: `${n} ${n === 1 ? "site na fila" : "sites na fila"}. Pode fechar a página: eles continuam sendo criados.` };
+    return { ok: true, mensagem: `${n} ${n === 1 ? "site na fila" : "sites na fila"}. ${aviso ?? (ia === "api" ? "Pode fechar a página: eles continuam sendo criados." : "Pode fechar a página, só deixe o montador aberto no computador.")}` };
   } catch (e) {
     return e instanceof z.ZodError ? { ok: false, mensagem: e.issues[0].message } : falha(e);
   }
@@ -94,6 +108,55 @@ export async function aprovarSiteDoLead(previaId: string): Promise<RespostaSite>
     return { ok: true, mensagem: "Site aprovado." };
   } catch (e) {
     return falha(e);
+  }
+}
+
+// ------------------------------------------------------------------ quem monta
+
+/** Desiste do que ainda não começou: um lead, ou a fila toda. */
+export async function cancelarSites(negocioId?: string): Promise<RespostaSite> {
+  await exigirUsuario();
+  try {
+    const n = await tirarDaFila(negocioId && z.string().max(60).parse(negocioId));
+    revalidatePath(negocioId ? `/negocios/${negocioId}` : "/conexoes");
+    revalidatePath("/esteira");
+    return { ok: true, mensagem: n ? (n === 1 ? "Saiu da fila." : `${n} sites saíram da fila.`) : "Nada na fila: o que já começou vai até o fim." };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+const esquemaSites = z.object({
+  por: z.enum(["assinaturas", "api"]),
+  divisao: z.enum(["revezar", "ordem"]),
+  ordem: z.array(z.enum(IDS_IA)).length(IDS_IA.length),
+  ligadas: z.array(z.enum(IDS_IA)),
+  reserva: z.number().int().min(0).max(50),
+  modelos: z.partialRecord(z.enum(IDS_IA), z.string().max(80)),
+});
+
+export async function mudarMontagem(mudanca: Partial<ConfigSites>): Promise<RespostaSite> {
+  await exigirUsuario();
+  try {
+    const m = esquemaSites.partial().parse(mudanca);
+    await salvarSites({ ...m, ...(m.modelos ? { modelos: { ...(await configSites()).modelos, ...m.modelos } } : {}) });
+    revalidatePath("/conexoes");
+    return { ok: true };
+  } catch (e) {
+    return e instanceof z.ZodError ? { ok: false, mensagem: "Opção inválida." } : falha(e);
+  }
+}
+
+/** Chave que só serve para o montador. Uma por vez: criar outra desliga a anterior. */
+export async function criarChaveDoMontador(): Promise<{ ok: boolean; chave?: string; mensagem?: string }> {
+  await exigirUsuario();
+  try {
+    await db.chaveApi.updateMany({ where: { escopo: "montador", ativa: true }, data: { ativa: false } });
+    const { chave } = await novaChave("Montador de sites", "montador");
+    revalidatePath("/chaves");
+    return { ok: true, chave };
+  } catch (e) {
+    return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };
   }
 }
 

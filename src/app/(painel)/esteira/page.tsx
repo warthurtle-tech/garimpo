@@ -10,7 +10,9 @@ import { Cabecalho, Campo, quando, Vazio } from "@/components/ui";
 import { db } from "@/lib/db";
 import type { StatusSite } from "@/lib/briefing";
 import { brl, NOME_MOTIVO, type Motivo } from "@/lib/etapas";
+import { iaLigada } from "@/lib/ia/modelo";
 import { retomarFila } from "@/lib/sites/fila";
+import { situacaoSites } from "@/lib/sites/montador";
 
 export const metadata = { title: "Esteira" };
 // Os sites pedidos em lote são montados depois da resposta (só conta em hospedagem com limite de tempo).
@@ -19,6 +21,7 @@ export const maxDuration = 300;
 export default async function Esteira({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
   await retomarFila();
+  const sites = await situacaoSites(!!(await iaLigada()));
   const negocios = await db.negocio.findMany({
     where: q ? { OR: [{ nome: { contains: q } }, { cidade: { contains: q } }, { categoria: { contains: q } }] } : {},
     orderBy: [{ etapaEm: "desc" }],
@@ -97,7 +100,7 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
           </>
         }
       />
-      {cartoes.length ? <Quadro cartoes={cartoes} /> : <Vazio icone="esteira" titulo={q ? "Nada com esse nome." : "A esteira está vazia."} texto="Busque negócios no Rastro, cadastre à mão ou mande um agente criar pela API (POST /api/v1/negocios)." acao={<Link href="/rastro" className="btn btn-acao btn-sm">Abrir o Rastro</Link>} />}
+      {cartoes.length ? <Quadro cartoes={cartoes} sites={sites} /> : <Vazio icone="esteira" titulo={q ? "Nada com esse nome." : "A esteira está vazia."} texto="Busque negócios no Rastro, cadastre à mão ou mande um agente criar pela API (POST /api/v1/negocios)." acao={<Link href="/rastro" className="btn btn-acao btn-sm">Abrir o Rastro</Link>} />}
     </>
   );
 }

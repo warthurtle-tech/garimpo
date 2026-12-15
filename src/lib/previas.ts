@@ -32,7 +32,7 @@ const validade = (dias: number) => new Date(Date.now() + Math.max(1, dias) * 86_
  * Cria a prévia do modelo para o negócio. Com html, a página é só dele (site montado
  * pela IA), o modelo serve de rótulo e ela fica esperando aprovação (aprovarSite).
  */
-export async function gerarPrevia(negocioId: string, modeloId: string, valores: Record<string, string>, autor: Autor, html?: string) {
+export async function gerarPrevia(negocioId: string, modeloId: string, valores: Record<string, string>, autor: Autor, html?: string, ia?: string) {
   const [n, m, geral] = await Promise.all([
     db.negocio.findUnique({ where: { id: negocioId }, select: { id: true, nome: true } }),
     db.modelo.findUnique({ where: { id: modeloId }, select: { id: true, nome: true } }),
@@ -49,10 +49,11 @@ export async function gerarPrevia(negocioId: string, modeloId: string, valores: 
       valores: JSON.stringify(valores ?? {}),
       html: html ?? null,
       aConferir: !!html,
+      ia: ia ?? null,
       expiraEm: validade(geral.validadePreviaDias),
     },
   });
-  await registrarEvento({ negocioId: n.id, ...autor, tipo: "PREVIA_GERADA", texto: html ? "Site montado pela IA a partir do briefing, esperando aprovação" : `Prévia gerada com o modelo "${m.nome}"` });
+  await registrarEvento({ negocioId: n.id, ...autor, tipo: "PREVIA_GERADA", texto: html ? `Site montado pela IA${ia ? ` (${ia})` : ""} a partir do briefing, esperando aprovação` : `Prévia gerada com o modelo "${m.nome}"` });
   if (html) return previa;
   await avancarEtapa(n.id, "PREVIA_PRONTA", autor);
   const link = await publicarSozinho(previa.id, n.id, autor);

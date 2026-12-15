@@ -1,16 +1,34 @@
 import Link from "next/link";
 
+import { Atualizar } from "@/components/cliente";
 import { Icone, type NomeIcone } from "@/components/icones";
 import { ClonarVoz } from "@/components/clonar-voz";
 import { Integracao } from "@/components/integracao";
+import { QuemMonta } from "@/components/montador";
 import { Cabecalho } from "@/components/ui";
 import { GRUPOS, type GrupoId } from "@/lib/catalogo";
-import { resumoIntegracoes } from "@/lib/config";
+import { enderecoPublico, resumoIntegracoes } from "@/lib/config";
+import { db } from "@/lib/db";
+import { configSites, lerMontador, soltarParados } from "@/lib/sites/montador";
 import { enderecosWebhook } from "@/lib/webhooks";
 
 export const metadata = { title: "Conexões" };
 
 const ICONE: Record<GrupoId, NomeIcone> = { checkout: "cartao", whatsapp: "mensagem", rastro: "rastro", email: "email", ia: "brilho", transcricao: "conversas", voz: "robo", publicacao: "link", instagram: "previas" };
+
+/** Só no grupo IA: quem monta os sites dos leads. */
+async function SitesPelaIa() {
+  await soltarParados();
+  const [cfg, montador, naFila, endereco] = await Promise.all([configSites(), lerMontador(), db.briefing.count({ where: { siteStatus: "na_fila", siteIa: { not: "api" } } }), enderecoPublico()]);
+  return (
+    <>
+      {cfg.por === "assinaturas" && <Atualizar segundos={10} />}
+      <QuemMonta cfg={cfg} montador={montador} naFila={naFila} endereco={endereco} />
+      <h2 className="mb-1 mt-10 text-[20px]">IA com chave</h2>
+      <p className="mb-4 max-w-[70ch] text-[14px] text-tinta-3">Conversa com os leads no WhatsApp: precisa responder a qualquer hora, então não passa pelas assinaturas.</p>
+    </>
+  );
+}
 
 export default async function Conexoes({ searchParams }: { searchParams: Promise<{ g?: string; p?: string }> }) {
   const { g, p } = await searchParams;
@@ -46,6 +64,7 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
           );
         })}
       </nav>
+      {grupoId === "ia" && <SitesPelaIa />}
       <Integracao grupoId={grupoId} resumo={resumo[grupoId]} escolhido={p} hrefDe={(id) => `/conexoes?g=${grupoId}&p=${id}`} webhooks={webhooks} />
       {grupoId === "voz" && (p ?? resumo.voz?.ativo) === "elevenlabs" && (
         <div className="mt-6">

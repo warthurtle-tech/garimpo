@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 
-import { buscarFotosDoLead, enviarFotoDoLead, gerarSiteDoLead, mudarFotoDoLead, salvarBriefing, type RespostaSite } from "@/acoes/sites";
+import { buscarFotosDoLead, cancelarSites, enviarFotoDoLead, gerarSiteDoLead, mudarFotoDoLead, salvarBriefing, type RespostaSite } from "@/acoes/sites";
 import { Atualizar } from "@/components/cliente";
+import { EscolherIa } from "@/components/escolher-ia";
 import { Icone } from "@/components/icones";
 import { CAMPOS_BRIEFING, NOME_ORIGEM, type Foto, type StatusSite, type TextosBriefing } from "@/lib/briefing";
+import { nomeIa, type EscolhaIa } from "@/lib/sites/assinaturas";
+import type { SituacaoSites } from "@/lib/sites/montador";
 
 type Props = {
   negocioId: string;
@@ -21,7 +24,12 @@ type Props = {
   status: StatusSite;
   erro: string | null;
   avisoFotos: string | null;
-  temIa: boolean;
+  /** Quem monta os sites e se dá para pedir agora. */
+  sites: SituacaoSites;
+  /** Qual IA está montando (claude, gemini, chatgpt, api). */
+  quem: string | null;
+  /** IA escolhida à mão neste pedido ("" = dividir). */
+  pedida: string;
   /** Há um site pronto esperando aprovação, logo abaixo em Prévias. */
   aprovar: boolean;
 };
@@ -36,7 +44,8 @@ export function BriefingSite(p: Props) {
   const [fotos, setFotos] = useState(p.fotos);
   const [paleta, setPaleta] = useState(p.paleta);
   const [retorno, setRetorno] = useState<RespostaSite | null>(null);
-  const [fazendo, setFazendo] = useState<"salvar" | "gerar" | "buscar" | "enviar" | null>(null);
+  const [fazendo, setFazendo] = useState<"salvar" | "gerar" | "cancelar" | "buscar" | "enviar" | null>(null);
+  const [ia, setIa] = useState<EscolhaIa>("");
   const [, iniciar] = useTransition();
   const arquivos = useRef<HTMLInputElement>(null);
   const criando = p.status === "na_fila" || p.status === "gerando";
@@ -77,7 +86,7 @@ export function BriefingSite(p: Props) {
   };
 
   const salvar = () => rodar("salvar", () => salvarBriefing(p.negocioId, textos), () => setSalvo(textos));
-  const gerar = () => rodar("gerar", () => gerarSiteDoLead(p.negocioId, textos), () => setSalvo(textos));
+  const gerar = () => rodar("gerar", () => gerarSiteDoLead(p.negocioId, textos, ia), () => setSalvo(textos));
   const buscar = () =>
     rodar("buscar", () => buscarFotosDoLead(p.negocioId), (r) => {
       // O Google pode ter trazido o horário: completa só o campo que está vazio na tela.
@@ -103,6 +112,11 @@ export function BriefingSite(p: Props) {
     });
   };
   const mudar = (f: Foto, acao: "logo" | "foto" | "remover") => rodar("enviar", () => mudarFotoDoLead(p.negocioId, f.arquivo, acao));
+
+  const cancelar = () => rodar("cancelar", () => cancelarSites(p.negocioId));
+
+  const pedida = p.sites.ias.find((i) => i.id === p.pedida);
+  const porqueEspera = pedida ? (pedida.travada ? `Esperando o ${pedida.nome}. ${pedida.travada}` : p.sites.ligado ? null : p.sites.aviso) : p.sites.aviso;
 
   const preenchidos = CAMPOS_BRIEFING.filter((c) => textos[c.id].trim()).length;
   const selo = criando ? (
@@ -138,21 +152,30 @@ export function BriefingSite(p: Props) {
             {preenchidos} de {CAMPOS_BRIEFING.length} campos · {fotos.length ? `${fotos.length} ${fotos.length === 1 ? "imagem" : "imagens"}` : "sem imagens"}
           </span>
         </button>
-        <button type="button" className="btn btn-acao" onClick={gerar} disabled={!!fazendo || criando || !p.temIa} title={p.temIa ? "A IA monta o site inteiro a partir deste briefing" : "Ligue uma IA em Conexões → IA"}>
-          {criando || fazendo === "gerar" ? "Criando…" : p.status === "pronto" ? "Gerar de novo" : "Gerar site"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {!criando && <EscolherIa ias={p.sites.ias} valor={ia} aoMudar={setIa} desligado={!!fazendo} />}
+          {p.status === "na_fila" && (
+            <button type="button" className="btn btn-linha" onClick={cancelar} disabled={!!fazendo}>
+              Tirar da fila
+            </button>
+          )}
+          <button type="button" className="btn btn-acao" onClick={gerar} disabled={!!fazendo || criando || !p.sites.pode} title={p.sites.pode ? "A IA monta o site inteiro a partir deste briefing" : (p.sites.aviso ?? undefined)}>
+            {p.status === "na_fila" ? "Na fila…" : criando || fazendo === "gerar" ? "Criando…" : p.status === "pronto" ? "Gerar de novo" : "Gerar site"}
+          </button>
+        </div>
       </header>
 
-      {criando && <p className="border-t border-linha px-5 py-3 text-[13px] text-tinta-2">A IA está montando a página. Costuma levar de 1 a 3 minutos; pode sair daqui, ela aparece em Prévias quando ficar pronta.</p>}
+      {p.status === "gerando" && <p className="border-t border-linha px-5 py-3 text-[13px] text-tinta-2">{p.quem && p.quem !== "api" ? `O ${nomeIa(p.quem)} está` : "A IA está"} montando a página. Leva alguns minutos; pode sair daqui, ela aparece em Prévias quando ficar pronta.</p>}
+      {p.status === "na_fila" && <p className="border-t border-linha px-5 py-3 text-[13px] text-tinta-2">{porqueEspera ?? "Na fila: começa assim que uma IA estiver livre."}</p>}
       {p.aprovar && !criando && <p className="border-t border-linha px-5 py-3 text-[13px] text-tinta-2">Confira o site em Prévias, aqui embaixo, e aprove. Só depois disso o lead vai para “Prévia pronta” e o link pode ser enviado.</p>}
       {p.status === "erro" && p.erro && !fazendo && (
         <p role="alert" className="border-t border-linha px-5 py-3 text-[13px] text-erro">
           {p.erro}
         </p>
       )}
-      {!p.temIa && (
+      {!criando && p.sites.aviso && !retorno && (
         <p className="border-t border-linha px-5 py-3 text-[13px] text-tinta-2">
-          Para gerar o site, ligue uma IA em <Link className="link" href="/conexoes?g=ia">Conexões → IA</Link>.
+          {p.sites.aviso} <Link className="link" href="/conexoes?g=ia">Abrir Conexões → IA</Link>
         </p>
       )}
       {retorno && (retorno.mensagem || retorno.avisos?.length) ? (

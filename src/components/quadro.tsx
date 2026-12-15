@@ -7,10 +7,13 @@ import { useOptimistic, useState, useTransition } from "react";
 import { moverCartao } from "@/acoes/operacao";
 import { gerarSitesEmLote, type RespostaSite } from "@/acoes/sites";
 import { AprovarSite } from "@/components/aprovar-site";
+import { EscolherIa } from "@/components/escolher-ia";
 import { Icone } from "@/components/icones";
 import { Avatar } from "@/components/ui";
 import type { StatusSite } from "@/lib/briefing";
 import { ETAPAS } from "@/lib/etapas";
+import type { EscolhaIa } from "@/lib/sites/assinaturas";
+import type { SituacaoSites } from "@/lib/sites/montador";
 
 export type Cartao = { id: string; nome: string; cidade: string | null; etapa: string; ultimo: string | null; quando: string; valor: string | null; alerta: string | null; briefing: { revisado: boolean; site: StatusSite; erro: string | null } | null; /** Site da IA esperando aprovação. */ aprovar: { id: string; slug: string } | null };
 
@@ -30,7 +33,7 @@ function SeloBriefing({ c }: { c: Cartao }) {
 }
 
 /** Esteira: arrasta o cartão entre colunas (no celular, troca pela lista de etapas). */
-export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
+export function Quadro({ cartoes, sites }: { cartoes: Cartao[]; sites: SituacaoSites }) {
   const [, iniciar] = useTransition();
   const [lista, mover] = useOptimistic(cartoes, (atual, { id, etapa }: { id: string; etapa: string }) => atual.map((c) => (c.id === id ? { ...c, etapa } : c)));
   const [sobre, setSobre] = useState<string | null>(null);
@@ -38,6 +41,7 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
   const router = useRouter();
   const [selecionando, setSelecionando] = useState(false);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [ia, setIa] = useState<EscolhaIa>("");
   const [retorno, setRetorno] = useState<RespostaSite | null>(null);
   const [pedindo, pedir] = useTransition();
   const aptos = lista.filter(podeGerar);
@@ -55,7 +59,7 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
   };
   const gerar = () =>
     pedir(async () => {
-      const r = await gerarSitesEmLote(escolhidos.map((c) => c.id)).catch((): RespostaSite => ({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." }));
+      const r = await gerarSitesEmLote(escolhidos.map((c) => c.id), ia).catch((): RespostaSite => ({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." }));
       setRetorno(r);
       if (r.ok) sair();
       router.refresh();
@@ -76,16 +80,17 @@ export function Quadro({ cartoes }: { cartoes: Cartao[] }) {
     <div className="mb-4 flex min-h-[38px] flex-wrap items-center gap-2 text-[14px]">
       {selecionando ? (
         <>
-          <button type="button" className="btn btn-acao btn-sm" onClick={gerar} disabled={!escolhidos.length || pedindo}>
+          <button type="button" className="btn btn-acao btn-sm" onClick={gerar} disabled={!escolhidos.length || pedindo || !sites.pode}>
             {pedindo ? "Enviando…" : escolhidos.length ? `Gerar ${escolhidos.length} ${escolhidos.length === 1 ? "site" : "sites"}` : "Gerar sites"}
           </button>
           <button type="button" className="btn btn-linha btn-sm" onClick={() => setMarcados(new Set(escolhidos.length === aptos.length ? [] : aptos.map((c) => c.id)))} disabled={!aptos.length || pedindo}>
             {aptos.length > 0 && escolhidos.length === aptos.length ? "Desmarcar todos" : `Marcar todos com briefing (${aptos.length})`}
           </button>
+          <EscolherIa ias={sites.ias} valor={ia} aoMudar={setIa} desligado={pedindo} />
           <button type="button" className="btn btn-fantasma btn-sm" onClick={sair} disabled={pedindo}>
             Cancelar
           </button>
-          <span className="text-[13px] text-tinta-3">Só dá para marcar quem tem briefing. Cada site é uma chamada à IA, com custo em Custos.</span>
+          <span className="text-[13px] text-tinta-3">{sites.aviso ?? (sites.por === "api" ? "Só dá para marcar quem tem briefing. Cada site é uma chamada à IA, com custo em Custos." : "Só dá para marcar quem tem briefing. Os sites saem das suas assinaturas, sem custo extra.")}</span>
         </>
       ) : (
         <button

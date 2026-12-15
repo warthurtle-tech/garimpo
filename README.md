@@ -87,6 +87,7 @@ Sistema de prospecção completo, aberto e grátis. Você baixa, sobe onde quise
 - **Rastreamento:** quem abriu, onde clicou (mapa de calor), até onde rolou e quanto tempo ficou em cada prévia.
 - **Conversas:** com cara de WhatsApp. QR code (Baileys), Evolution API, API oficial da Meta ou Z-API. Toda mensagem passa por travas (modo teste, limite por dia, intervalo entre mensagens frias) e pela lista negra. Áudio chega transcrito; dá para responder em voz.
 - **IA nas conversas:** conecte Claude, ChatGPT, Gemini, Grok, DeepSeek, OpenRouter ou qualquer IA compatível. Ela responde em rascunho ou sozinha, dentro das travas, sabendo o que você vende.
+- **Sites dos leads com as suas assinaturas:** a IA monta o site inteiro a partir do briefing usando o Claude, o Gemini e o ChatGPT que você já paga, pelo [T3 Code](https://github.com/pingdotgg/t3code). Você escolhe como dividir. Veja [`servicos/montador`](servicos/montador/README.md).
 - **Voz:** grave áudio, deixe a IA falar (voz grátis no seu computador, ElevenLabs ou a sua voz clonada).
 - **Travas e Custos:** cada trava liga e desliga sozinha, com teto de gasto por dia; e cada token gasto aparece em Custos.
 - **Lista negra:** o que nunca pode sair num texto. Bloqueia o envio.
@@ -217,6 +218,7 @@ src/lib            regras: conversa, travas, checkout, WhatsApp, prévias, lista
 prisma/            banco (schema.base.prisma vira SQLite ou Postgres)
 servicos/rastro    buscador do Google Maps (Playwright)
 servicos/whatsapp  WhatsApp por QR code (Baileys)
+servicos/montador  monta os sites com as assinaturas, pelo T3 Code (roda no seu computador)
 skills/            skills que entram na instalação
 ```
 
