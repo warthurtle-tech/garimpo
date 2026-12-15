@@ -13,7 +13,7 @@ import { ehEtapa, ehMotivo } from "@/lib/etapas";
 import { criarNegocio, EtapaTravada, moverEtapa, registrarEvento } from "@/lib/negocios";
 import { gerarPrevia } from "@/lib/previas";
 import { apagarBuscaDaMemoria, guardarBusca, ligarAchado } from "@/lib/achados";
-import { buscarPorNome, buscarPorTipo, FONTES_RASTRO, NOME_FONTE, type Lugar, type ProvedorRastroId, type ResultadoRastro } from "@/lib/rastro";
+import { buscarPorNome, buscarPorTipo, FONTES_RASTRO, type Lugar, type ProvedorRastroId, type ResultadoRastro } from "@/lib/rastro";
 import { temSiteProprio } from "@/lib/site";
 import { apagarFotosDo } from "@/lib/sites/fotos";
 import { exigirUsuario } from "@/lib/sessao";
@@ -84,12 +84,12 @@ export async function buscarNoRastro(_: ResultadoBusca, f: FormData): Promise<Re
     lugares = lugares.slice(0, limite);
 
     const avisos: string[] = [];
-    for (const [fonte, erro] of Object.entries(res.erros)) avisos.push(`${NOME_FONTE[fonte] ?? fonte} falhou: ${erro}`);
-    if (res.parcial) avisos.push("O Rastro passou do tempo: veio só o que deu para pegar.");
+    avisos.push(...Object.values(res.erros));
+    if (res.parcial) avisos.push("O Google Maps demorou demais e a busca parou. Veio o que deu para pegar.");
     const base = { buscaId: memoria?.buscaId, total: res.lugares.length, novos: memoria?.novos ?? 0, fontes: res.fontes, avisos };
     if (!res.lugares.length) return { ok: true, mensagem: "Nada encontrado. Tente outro termo ou cidade.", ...base };
     if (!lugares.length) {
-      return { ok: true, mensagem: `Achei ${res.lugares.length} lugares (guardados em Oportunidades), mas nenhum passou nos filtros. Afrouxe um filtro ou tente outra cidade.`, ...base };
+      return { ok: true, mensagem: `Achei ${res.lugares.length} lugares, mas nenhum passou no filtro. Eles ficaram guardados em Oportunidades.`, ...base };
     }
     const ids = lugares.map((l) => l.placeId).filter(Boolean) as string[];
     const existentesRows = ids.length
@@ -133,7 +133,7 @@ export async function garimparAoRedor(p: PedidoRaio): Promise<ResultadoRaio> {
   const raioKm = Math.min(100, Math.max(1, Number(p.raioKm) || 10));
   const lat = Number(p.lat);
   const lng = Number(p.lng);
-  if (termo.length < 2) return { ok: false, mensagem: "Diga o nicho." };
+  if (termo.length < 2) return { ok: false, mensagem: "Diga o tipo de negócio." };
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return { ok: false, mensagem: "Ponto do mapa inválido." };
   const limite = Math.min(40, Math.max(1, Number(p.limite) || 20));
   const cidade = String(p.cidade ?? "").trim().slice(0, 120) || "perto do alvo";
@@ -142,8 +142,8 @@ export async function garimparAoRedor(p: PedidoRaio): Promise<ResultadoRaio> {
     const ja = await db.negocio.findMany({ where: { placeId: { not: null } }, select: { placeId: true }, take: 20, orderBy: { criadoEm: "desc" } });
     const res = await buscarPorTipo(termo, cidade, limite, ja.map((x) => x.placeId!), { semSite: !!p.semSite, perto: { lat, lng, raioKm } });
     const memoria = res.lugares.length ? await guardarBusca({ termo, cidade: `${raioKm} km de ${origem}`, modo: "raio", autor: u.nome, resultado: res }) : null;
-    const avisos = Object.entries(res.erros).map(([f, e]) => `${NOME_FONTE[f] ?? f} falhou: ${e}`);
-    if (res.parcial) avisos.push("O Rastro passou do tempo: veio só o que deu para pegar.");
+    const avisos: string[] = Object.values(res.erros);
+    if (res.parcial) avisos.push("O Google Maps demorou demais e a busca parou. Veio o que deu para pegar.");
     revalidatePath("/oportunidades");
     return { ok: true, buscaId: memoria?.buscaId, encontrados: res.lugares.length, novos: memoria?.novos ?? 0, avisos };
   } catch (e) {

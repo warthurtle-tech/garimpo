@@ -35,11 +35,11 @@ export class RastroErro extends Error {
 }
 
 const EXPLICA: Record<string, string> = {
-  captcha: "O Google pediu verificação humana. Abra a janela do Chromium do Rastro e resolva o captcha.",
-  acao_manual: "O Google Maps pediu uma ação manual na janela do Rastro.",
-  limite_por_hora: "Limite de buscas por hora do Rastro atingido. Espere um pouco.",
-  timeout: "A busca demorou demais. Tente de novo.",
-  nao_autorizado: "Token do Rastro errado. Confira em Conexões → Rastro.",
+  captcha: "O Google pediu uma verificação humana. Abra a janela do buscador e resolva para continuar.",
+  acao_manual: "O Google Maps pediu uma confirmação na janela do buscador. Abra a janela e resolva para continuar.",
+  limite_por_hora: "O limite de buscas por hora no Google Maps acabou. Espere um pouco e tente de novo.",
+  timeout: "O Google Maps demorou demais. Tente de novo.",
+  nao_autorizado: "A chave de acesso do buscador do Google Maps está errada. Confira em Conexões.",
 };
 
 function extrairCoordenadas(linkMaps: string | null | undefined): { latitude: number | null; longitude: number | null } {
@@ -63,7 +63,7 @@ function comCoordenadas(lugares: Lugar[]): Lugar[] {
 async function chamarChromium(caminho: string, corpo: unknown, valores: Record<string, unknown>): Promise<{ lugares: Lugar[]; parcial: boolean }> {
   const base = String(valores.url || process.env.RASTRO_URL || "").replace(/\/+$/, "");
   const token = String(valores.token || process.env.RASTRO_TOKEN || "");
-  if (!base) throw new RastroErro("sem_configuracao", "O Rastro não está configurado. Ligue em Conexões → Rastro.", 503);
+  if (!base) throw new RastroErro("sem_configuracao", "A busca no Google Maps não está ligada. Ligue em Conexões.", 503);
   let r: Response;
   try {
     r = await fetch(`${base}${caminho}`, {
@@ -74,12 +74,12 @@ async function chamarChromium(caminho: string, corpo: unknown, valores: Record<s
       cache: "no-store",
     });
   } catch {
-    throw new RastroErro("fora_do_ar", `O Rastro não respondeu em ${base}. Ele está rodando? (npm run tudo, ou npm start em servicos/rastro)`, 503);
+    throw new RastroErro("fora_do_ar", "O buscador do Google Maps não respondeu. Confira em Conexões se ele está ligado.", 503);
   }
   const dados = (await r.json().catch(() => ({}))) as { lugares?: Lugar[]; parcial?: boolean; motivo?: string; detalhe?: string };
   if (!r.ok) {
     const motivo = dados.motivo ?? `http_${r.status}`;
-    throw new RastroErro(motivo, EXPLICA[motivo] ?? dados.detalhe ?? `O Rastro respondeu ${r.status}.`, r.status === 429 ? 429 : 502);
+    throw new RastroErro(motivo, EXPLICA[motivo] ?? dados.detalhe ?? `O Google Maps deu erro (${r.status}). Tente de novo.`, r.status === 429 ? 429 : 502);
   }
   return { lugares: comCoordenadas(dados.lugares ?? []), parcial: !!dados.parcial };
 }
@@ -124,7 +124,7 @@ async function buscarGooglePlaces(consulta: string, limite: number, apiKey: stri
   });
   const dados = (await r.json().catch(() => ({}))) as { places?: GooglePlace[]; error?: { message?: string } };
   if (!r.ok) {
-    throw new RastroErro("google_places_erro", dados.error?.message ?? `Google Places respondeu ${r.status}.`, r.status === 429 ? 429 : 502);
+    throw new RastroErro("google_places_erro", `O Google Places recusou a busca: ${dados.error?.message ?? `erro ${r.status}`}`, r.status === 429 ? 429 : 502);
   }
   const lugares: Lugar[] = (dados.places ?? [])
     .filter((p) => p.displayName?.text)
@@ -174,7 +174,7 @@ async function buscarSerper(consulta: string, limite: number, apiKey: string, ex
   });
   const dados = (await r.json().catch(() => ({}))) as { places?: SerperPlace[]; message?: string };
   if (!r.ok) {
-    throw new RastroErro("serper_erro", dados.message ?? `Serper respondeu ${r.status}.`, r.status === 429 ? 429 : 502);
+    throw new RastroErro("serper_erro", `O Serper recusou a busca: ${dados.message ?? `erro ${r.status}`}`, r.status === 429 ? 429 : 502);
   }
   const lugares: Lugar[] = (dados.places ?? [])
     .filter((p) => p.title)
@@ -277,7 +277,7 @@ async function buscarOsm(termo: string, cidade: string, limite: number, excluir:
     signal: AbortSignal.timeout(30_000),
     cache: "no-store",
   });
-  if (!r.ok) throw new RastroErro("osm_erro", `OpenStreetMap Overpass respondeu ${r.status}. Tente de novo em alguns segundos.`, r.status === 429 ? 429 : 502);
+  if (!r.ok) throw new RastroErro("osm_erro", r.status === 429 || r.status >= 500 ? "O OpenStreetMap está sobrecarregado agora. Tente de novo em alguns minutos." : `O OpenStreetMap deu erro (${r.status}).`, r.status === 429 ? 429 : 502);
   const dados = (await r.json().catch(() => ({}))) as { elements?: OverpassEl[] };
 
   const vistos = new Set<string>();
@@ -321,7 +321,15 @@ async function buscarOsm(termo: string, cidade: string, limite: number, excluir:
 // ------------------------------------------------------------ Todas as fontes juntas
 
 export const FONTES_RASTRO: ProvedorRastroId[] = ["rastro", "google_places", "serper", "osm"];
-export const NOME_FONTE: Record<string, string> = { rastro: "Rastro", google_places: "Google Places", serper: "Serper", osm: "OpenStreetMap" };
+export const NOME_FONTE: Record<string, string> = { rastro: "Google Maps", google_places: "Google Places", serper: "Serper", osm: "OpenStreetMap" };
+
+/** A falha de uma fonte em palavras de gente (a internet e o Node avisam em inglês). */
+function explicarFalha(id: ProvedorRastroId, e: unknown) {
+  if (e instanceof RastroErro || !(e instanceof Error)) return e instanceof Error ? e.message : String(e);
+  if (e.name === "TimeoutError" || e.name === "AbortError") return `O ${NOME_FONTE[id]} demorou demais para responder. Tente de novo em alguns minutos.`;
+  if (e.message === "fetch failed") return `Não deu para conectar ao ${NOME_FONTE[id]}. Confira a internet e tente de novo.`;
+  return `O ${NOME_FONTE[id]} falhou: ${e.message}`;
+}
 
 /** O que cada busca devolve: os lugares já juntados entre as fontes, e o que deu certo ou errado em cada uma. */
 export type ResultadoRastro = {
@@ -358,7 +366,7 @@ async function rodarFonte(id: ProvedorRastroId, valores: Record<string, unknown>
 async function buscarEmTodas(q: { modo: "tipo" | "nome"; termo: string; cidade: string; limite: number; excluir: string[]; semSite: boolean; fontes?: ProvedorRastroId[]; perto?: Perto }): Promise<ResultadoRastro> {
   let ligadas = await fontesLigadas();
   if (q.fontes?.length) ligadas = ligadas.filter((f) => q.fontes!.includes(f.id));
-  if (!ligadas.length) throw new RastroErro("sem_configuracao", "Nenhuma fonte do Rastro ligada. Ligue o Rastro, o Google Places ou o OpenStreetMap em Conexões → Rastro.", 503);
+  if (!ligadas.length) throw new RastroErro("sem_configuracao", "Nenhum lugar de busca está ligado. Ligue o Google Maps ou o OpenStreetMap em Conexões.", 503);
   const respostas = await Promise.allSettled(ligadas.map((f) => rodarFonte(f.id, f.valores, q)));
   const fontes: ProvedorRastroId[] = [];
   const erros: ResultadoRastro["erros"] = {};
@@ -371,14 +379,14 @@ async function buscarEmTodas(q: { modo: "tipo" | "nome"; termo: string; cidade: 
       parcial ||= r.value.parcial;
       listas.push(r.value.lugares.map((l) => ({ ...l, fontes: [id] })));
     } else {
-      erros[id] = r.reason instanceof Error ? r.reason.message : String(r.reason);
+      erros[id] = explicarFalha(id, r.reason);
     }
   });
   // Todas falharam: a primeira explica (captcha, token errado…) com o status certo.
   if (!fontes.length) {
     const primeira = respostas.find((r): r is PromiseRejectedResult => r.status === "rejected")?.reason;
     if (primeira instanceof RastroErro) throw primeira;
-    throw new RastroErro("todas_falharam", Object.entries(erros).map(([f, m]) => `${NOME_FONTE[f]}: ${m}`).join(" · "), 502);
+    throw new RastroErro("todas_falharam", Object.values(erros).join(" "), 502);
   }
   let lugares = juntarLugares(listas);
   // Em volta de um ponto: fica só quem cai dentro do raio (as fontes às vezes trazem gente de fora).

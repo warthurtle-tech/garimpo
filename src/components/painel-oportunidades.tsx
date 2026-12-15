@@ -1,45 +1,39 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight, Clock, Crosshair, ExternalLink, Flame, Globe, History, MapPin, Phone, Search, Star, Trash2 } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
-import { IconeFonte } from "@/components/fontes-rastro";
-import { IconeNegocio } from "@/components/icone-negocio";
-import { MiraGarimpo, type AlvoMira } from "@/components/mira-garimpo";
 import { adicionarLugar, apagarBusca, marcarStatusNoMapa } from "@/acoes/operacao";
-import {
-  ehQuente,
-  idLugar,
-  MapaRastro,
-  resolverEtapa,
-  scoreOportunidade,
-  statusTerritorial,
-  temCelular,
-  type AreaBusca,
-  type LugarBusca,
-  type StatusOverride,
-} from "@/components/mapa-rastro";
+import { BuscasFeitas, nomeBusca } from "@/components/buscas-feitas";
+import { DetalheLugar, type Marca } from "@/components/detalhe-lugar";
+import { Gaveta } from "@/components/gaveta";
+import { Sinais } from "@/components/lugar";
+import { boaChance, idLugar, MapaRastro, resolverEtapa, scoreOportunidade, statusTerritorial, temCelular, type AreaBusca, type LugarBusca, type PesoSite, type StatusOverride } from "@/components/mapa-rastro";
+import { MiraGarimpo, type AlvoMira } from "@/components/mira-garimpo";
+import { SeloEtapa } from "@/components/ui";
+import { NOME_ETAPA, type Etapa } from "@/lib/etapas";
 import type { BuscaResumo, Pista } from "@/lib/oportunidades";
-import { classificarSite, temSiteProprio } from "@/lib/site";
+import { temSiteProprio } from "@/lib/site";
+import { semAcento } from "@/lib/texto";
 
-const NOME_FONTE: Record<string, string> = { rastro: "Rastro", google_places: "Google Places", serper: "Serper", osm: "OpenStreetMap" };
 /** Pontos no mapa ao mesmo tempo: acima disso o navegador sofre. A lista mostra tudo. */
 const MAX_MAPA = 700;
-/** Divide por 2 e por 3: as páginas fecham certinho nas grades de 2 e 3 colunas. */
-const POR_PAGINA = 24;
+const POR_VEZ = 50;
 
-type Etapa = "ENCONTRADO" | "CONTATADO" | "RESPONDEU" | "FECHADO" | "DESCARTADO";
 type Ordem = "chance" | "recentes" | "vistos";
-type Status = "todos" | "virgem" | "esteira";
+type Situacao = "todos" | "fora" | "esteira";
+export type LugarPista = LugarBusca & { pista: Pista };
 
-const data = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "America/Sao_Paulo" });
-const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+const num = (n: number) => n.toLocaleString("pt-BR");
+const contar = (n: number, um: string, varios: string) => `${num(n)} ${n === 1 ? um : varios}`;
 
-type LugarPista = LugarBusca & { pista: Pista };
-
-export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cortado, pesoSite = "forte", buscaInicial }: { pistas: Pista[]; buscas: BuscaResumo[]; total: number; cortado: boolean; pesoSite?: "forte" | "medio" | "neutro"; buscaInicial?: string }) {
+/**
+ * Tudo o que o Rastro já achou. À esquerda, a lista (que dá lugar aos detalhes do lugar escolhido ou à
+ * busca ao redor dele); à direita, o mapa. No celular, um de cada vez.
+ */
+export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado, pesoSite = "forte" }: { pistas: Pista[]; buscas: BuscaResumo[]; total: number; cortado: boolean; pesoSite?: PesoSite }) {
   // Voltou para a aba (ex.: buscou no Rastro em outra aba): puxa o que chegou de novo, no máximo a cada 15 s.
   const roteador = useRouter();
   useEffect(() => {
@@ -56,42 +50,83 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
       window.removeEventListener("focus", atualizar);
     };
   }, [roteador]);
-  const [buscas, setBuscas] = useState(buscasIniciais);
-  // Buscas novas do servidor (ex.: depois de garimpar ao redor) entram na lista.
-  const [buscasRecebidas, setBuscasRecebidas] = useState(buscasIniciais);
-  if (buscasRecebidas !== buscasIniciais) {
-    setBuscasRecebidas(buscasIniciais);
-    setBuscas(buscasIniciais);
+
+  const [apagadas, setApagadas] = useState<Set<string>>(new Set());
+  const buscas = useMemo(() => recebidas.filter((b) => !apagadas.has(b.id)), [recebidas, apagadas]);
+  const buscaPorId = useMemo(() => new Map(buscas.map((b) => [b.id, b])), [buscas]);
+
+  // O lugar aberto e a busca escolhida ficam no endereço: o "voltar" do celular fecha o lugar e o link pode ser guardado.
+  const params = useSearchParams();
+  const idAberto = params.get("l");
+  const busca = buscaPorId.get(params.get("busca") ?? "") ?? null;
+  const buscaId = busca?.id ?? null;
+  const empilhou = useRef(false);
+  function ir(mudar: { l?: string | null; busca?: string | null }) {
+    const u = new URLSearchParams(window.location.search);
+    const jaAberto = u.has("l");
+    for (const [chave, valor] of Object.entries(mudar)) {
+      if (valor) u.set(chave, valor);
+      else u.delete(chave);
+    }
+    const url = `${window.location.pathname}${u.size ? `?${u}` : ""}`;
+    if (mudar.l && !jaAberto) {
+      window.history.pushState(null, "", url);
+      empilhou.current = true;
+    } else window.history.replaceState(null, "", url);
   }
-  const [aba, setAba] = useState<"lugares" | "buscas">("lugares");
-  // Veio do Rastro com ?busca=: já abre filtrado naquela busca.
-  const [buscaId, setBuscaId] = useState<string>(buscaInicial && buscasIniciais.some((b) => b.id === buscaInicial) ? buscaInicial : "todas");
-  const [cidade, setCidade] = useState<string>("todas");
+  function fecharLugar() {
+    if (empilhou.current) window.history.back();
+    else ir({ l: null });
+  }
+  // Fechou (pelo botão ou pelo "voltar" do navegador): o foco volta para a linha de onde saiu.
+  const abertoAntes = useRef<string | null>(null);
+  useEffect(() => {
+    if (!idAberto) {
+      empilhou.current = false;
+      const linha = abertoAntes.current && document.getElementById(`lugar-${abertoAntes.current}`);
+      if (linha) {
+        linha.focus({ preventScroll: true });
+        linha.scrollIntoView({ block: "nearest" });
+      }
+    }
+    abertoAntes.current = idAberto;
+  }, [idAberto]);
+
+  const [cidade, setCidade] = useState("todas");
   const [texto, setTexto] = useState("");
-  const [status, setStatus] = useState<Status>("todos");
-  const [soQuentes, setSoQuentes] = useState(false);
+  const [situacao, setSituacao] = useState<Situacao>("todos");
+  const [soBoas, setSoBoas] = useState(false);
   const [soSemSite, setSoSemSite] = useState(false);
   const [soCelular, setSoCelular] = useState(false);
   const [ordem, setOrdem] = useState<Ordem>("chance");
+  const [quantos, setQuantos] = useState(POR_VEZ);
 
-  const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
   const [destacadoId, setDestacadoId] = useState<string | null>(null);
   const [adicionados, setAdicionados] = useState<Record<string, string>>({});
   const [statusOverrides, setStatusOverrides] = useState<Record<string, StatusOverride>>({});
-  const [adicionandoId, setAdicionandoId] = useState<string | null>(null);
-  const [marcandoId, setMarcandoId] = useState<string | null>(null);
-  const [apagados, setApagados] = useState<Set<string>>(new Set());
+  const [ocupadoId, setOcupadoId] = useState<string | null>(null);
   const [, iniciar] = useTransition();
-  const [aviso, setAviso] = useState<{ texto: string; erro: boolean } | null>(null);
-  const avisar = (texto: string, erro = false) => {
-    setAviso({ texto, erro });
-    setTimeout(() => setAviso((a) => (a?.texto === texto ? null : a)), 4000);
-  };
+  const [aviso, setAviso] = useState<{ texto: string; erro?: boolean; ficha?: string } | null>(null);
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(null), aviso.erro ? 8000 : 4000);
+    return () => clearTimeout(t);
+  }, [aviso]);
   /** Ação do servidor nunca derruba a página: erro vira aviso. */
-  const falhou = (e: unknown) => avisar(e instanceof Error && e.message && !e.message.includes("NEXT_REDIRECT") ? `Não deu certo: ${e.message}` : "Não deu certo. Sua sessão pode ter expirado: recarregue a página.", true);
+  const falhou = (e: unknown) => setAviso({ erro: true, texto: e instanceof Error && e.message && !e.message.includes("NEXT_REDIRECT") ? `Não deu certo: ${e.message}` : "Não deu certo. Recarregue a página: pode ser que você precise entrar de novo." });
 
-  const categoriasConhecidas = useMemo(() => pistas.map((p) => p.categoria), [pistas]);
-  const buscaPorId = useMemo(() => new Map(buscas.map((b) => [b.id, b])), [buscas]);
+  // Celular: lista ou mapa. Escolher na lista abre os detalhes na tela toda; escolher no mapa, só um cartão por cima dele.
+  const [vista, setVista] = useState<"lista" | "mapa">("lista");
+  const [telaCheia, setTelaCheia] = useState(true);
+  // O mapa só carrega quando vai aparecer (no celular, depois de tocar em Mapa).
+  const [comMapa, setComMapa] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const ver = () => mq.matches && setComMapa(true);
+    ver();
+    mq.addEventListener("change", ver);
+    return () => mq.removeEventListener("change", ver);
+  }, []);
 
   // Área varrida por cada busca: centro dos lugares que ela achou e raio até o mais distante.
   const areas = useMemo<AreaBusca[]>(() => {
@@ -110,13 +145,13 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
       return Math.sqrt(x * x + y * y) * 6_371_000;
     };
     return buscas
-      .filter((b) => buscaId === "todas" || b.id === buscaId)
+      .filter((b) => !buscaId || b.id === buscaId)
       .flatMap((b) => {
         const pts = porBusca.get(b.id);
         if (!pts?.length) return [];
         const centro: [number, number] = [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
         const raioM = Math.max(300, Math.max(...pts.map((p) => metros(centro, p))) * 1.12);
-        return [{ id: b.id, rotulo: `${b.termo} · ${pts.length}`, centro, raioM }];
+        return [{ id: b.id, rotulo: `${b.termo} (${pts.length})`, centro, raioM }];
       });
   }, [pistas, buscas, buscaId]);
 
@@ -124,7 +159,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
     () =>
       pistas
         // Igual ao servidor: apagar a busca não apaga quem já está na esteira.
-        .filter((p) => !!p.negocioId || !p.buscas.length || p.buscas.some((b) => !apagados.has(b)))
+        .filter((p) => !!p.negocioId || !p.buscas.length || p.buscas.some((b) => !apagadas.has(b)))
         .map((p) => ({
           id: p.id,
           placeId: p.placeId,
@@ -146,7 +181,7 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
           etapaEm: p.etapaEm,
           pista: p,
         })),
-    [pistas, apagados],
+    [pistas, apagadas],
   );
 
   const cidades = useMemo(() => {
@@ -156,447 +191,416 @@ export function PainelOportunidades({ pistas, buscas: buscasIniciais, total, cor
   }, [todos]);
 
   const etapaDe = (l: LugarPista) => resolverEtapa(l, statusOverrides[idLugar(l)], adicionados[idLugar(l)]);
+  const fichaDe = (l: LugarPista) => statusOverrides[idLugar(l)]?.negocioId || adicionados[idLugar(l)] || l.negocioId;
+  const ehBoa = (l: LugarPista) => !etapaDe(l) && boaChance(l, pesoSite);
 
-  const filtrados = useMemo(() => {
-    const q = texto.trim().toLowerCase();
-    const lista = todos.filter((l) => {
-      if (buscaId !== "todas" && !l.pista.buscas.includes(buscaId)) return false;
-      if (cidade !== "todas" && l.pista.cidade !== cidade) return false;
-      const st = statusTerritorial(etapaDe(l));
-      if (status === "virgem" && st !== "virgem") return false;
-      if (status === "esteira" && st === "virgem") return false;
-      if (soQuentes && !(ehQuente(l) || scoreOportunidade(l, pesoSite) >= 75)) return false;
-      if (soSemSite && temSiteProprio(l.site)) return false;
-      if (soCelular && !temCelular(l.telefone)) return false;
-      if (q && !`${l.nome} ${l.categoria ?? ""} ${l.endereco ?? ""} ${l.telefone ?? ""}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
+  const ordenados = useMemo(() => {
     const chave: Record<Ordem, (l: LugarPista) => number> = {
       chance: (l) => scoreOportunidade(l, pesoSite),
       recentes: (l) => new Date(l.pista.ultimaVez).getTime(),
       vistos: (l) => l.pista.vezes * 1000 + scoreOportunidade(l, pesoSite),
     };
-    return [...lista].sort((a, b) => chave[ordem](b) - chave[ordem](a));
+    return [...todos].sort((a, b) => chave[ordem](b) - chave[ordem](a));
+  }, [todos, ordem, pesoSite]);
+
+  const passaram = useMemo(() => {
+    const q = semAcento(texto.trim());
+    return ordenados.filter((l) => {
+      if (buscaId && !l.pista.buscas.includes(buscaId)) return false;
+      if (cidade !== "todas" && l.pista.cidade !== cidade) return false;
+      const fora = statusTerritorial(etapaDe(l)) === "virgem";
+      if (situacao === "fora" && !fora) return false;
+      if (situacao === "esteira" && fora) return false;
+      if (soBoas && !ehBoa(l)) return false;
+      if (soSemSite && temSiteProprio(l.site)) return false;
+      if (soCelular && !temCelular(l.telefone)) return false;
+      if (q && !semAcento(`${l.nome} ${l.categoria ?? ""} ${l.endereco ?? ""} ${l.telefone ?? ""}`).includes(q)) return false;
+      return true;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [todos, buscaId, cidade, status, soQuentes, soSemSite, soCelular, texto, ordem, statusOverrides, adicionados]);
+  }, [ordenados, buscaId, cidade, situacao, soBoas, soSemSite, soCelular, texto, statusOverrides, adicionados]);
 
-  const noMapa = useMemo(() => filtrados.filter((l) => l.latitude != null && l.longitude != null).slice(0, MAX_MAPA), [filtrados]);
-  const comPin = useMemo(() => filtrados.filter((l) => l.latitude != null && l.longitude != null).length, [filtrados]);
+  const aberto = useMemo(() => (idAberto ? (todos.find((l) => idLugar(l) === idAberto) ?? null) : null), [todos, idAberto]);
+  // O lugar aberto fica na lista até ser fechado: mudou de etapa, e o "próximo" ainda sabe de onde partir.
+  const filtrados = useMemo(() => {
+    if (!aberto || passaram.includes(aberto)) return passaram;
+    const dentro = new Set(passaram);
+    return ordenados.filter((l) => l === aberto || dentro.has(l));
+  }, [passaram, ordenados, aberto]);
 
-  const placar = useMemo(() => {
-    let virgensQuentes = 0;
-    let esteira = 0;
-    let clientes = 0;
-    for (const l of todos) {
-      const st = statusTerritorial(etapaDe(l));
-      if (st === "virgem" && (ehQuente(l) || scoreOportunidade(l, pesoSite) >= 75)) virgensQuentes++;
-      else if (st === "cliente") clientes++;
-      if (st !== "virgem") esteira++;
-    }
-    return { virgensQuentes, esteira, clientes };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [todos, statusOverrides, adicionados]);
+  const comPosicao = useMemo(() => filtrados.filter((l) => l.latitude != null && l.longitude != null), [filtrados]);
+  const noMapa = useMemo(() => comPosicao.slice(0, MAX_MAPA), [comPosicao]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const boas = useMemo(() => todos.filter(ehBoa).length, [todos, statusOverrides, adicionados]);
 
-  function aoAdicionar(lugar: LugarBusca) {
-    const l = lugar as LugarPista;
-    const id = idLugar(l);
-    setAdicionandoId(id);
-    iniciar(async () => {
-      try {
-        const r = await adicionarLugar(semExtras(l), l.pista.cidade ?? "");
-        if (!r?.ok) avisar(r?.mensagem || "Não entrou na esteira.", true);
-        else avisar(`${l.nome}: ${r.mensagem ?? "entrou na esteira."}`);
-        if (r?.ok && r.dados?.id) {
-          const nid = String(r.dados.id);
-          setAdicionados((prev) => ({ ...prev, [id]: nid }));
-          setStatusOverrides((prev) => ({ ...prev, [id]: { negocioId: nid, etapa: String(r.dados?.etapa || "ENCONTRADO"), etapaEm: new Date().toISOString() } }));
-        }
-      } catch (e) {
-        falhou(e);
-      } finally {
-        setAdicionandoId((atual) => (atual === id ? null : atual));
-      }
-    });
+  // Filtro mudou: a lista volta a mostrar só o começo.
+  const filtro = [texto, cidade, situacao, soBoas, soSemSite, soCelular, buscaId].join("|");
+  const [filtroVisto, setFiltroVisto] = useState(filtro + ordem);
+  if (filtroVisto !== filtro + ordem) {
+    setFiltroVisto(filtro + ordem);
+    setQuantos(POR_VEZ);
   }
 
-  function aoMarcarStatus(lugar: LugarBusca, etapa: Etapa) {
-    const l = lugar as LugarPista;
-    const id = idLugar(l);
-    const existente = statusOverrides[id]?.negocioId || adicionados[id] || l.negocioId;
-    setMarcandoId(id);
-    iniciar(async () => {
-      try {
-        const r = await marcarStatusNoMapa(semExtras(l), l.pista.cidade ?? "", etapa, existente);
-        if (!r?.ok) avisar(r?.mensagem || "Não deu para marcar.", true);
-        else avisar(`${l.nome}: ${{ ENCONTRADO: "na esteira", CONTATADO: "marcado como abordado", RESPONDEU: "marcado como respondeu", FECHADO: "virou cliente", DESCARTADO: "descartado" }[etapa]}.`);
-        if (r?.ok && r.dados?.id) {
-          const nid = String(r.dados.id);
-          setAdicionados((prev) => ({ ...prev, [id]: nid }));
-          setStatusOverrides((prev) => ({
-            ...prev,
-            [id]: {
-              negocioId: nid,
-              etapa: String(r.dados?.etapa || etapa),
-              contatadoEm: (r.dados?.contatadoEm as string | null | undefined) ?? null,
-              etapaEm: (r.dados?.etapaEm as string | null | undefined) ?? new Date().toISOString(),
-            },
-          }));
-        }
-      } catch (e) {
-        falhou(e);
-      } finally {
-        setMarcandoId((atual) => (atual === id ? null : atual));
-      }
-    });
+  const posicao = aberto ? filtrados.findIndex((l) => idLugar(l) === idAberto) : -1;
+
+  // Buscar ao redor: o centro é o lugar aberto; clicar em outro no mapa muda o centro (menos no meio da busca).
+  const [mira, setMira] = useState<{ alvo: AlvoMira; raioKm: number; rodando: boolean } | null>(null);
+  const alvoDe = (l: LugarPista): AlvoMira | null => (l.latitude != null && l.longitude != null ? { id: idLugar(l), nome: l.nome, categoria: l.categoria, lat: l.latitude, lng: l.longitude, cidade: l.pista.cidade } : null);
+  const circulo = useMemo(() => (mira ? { centro: [mira.alvo.lng, mira.alvo.lat] as [number, number], raioKm: mira.raioKm } : null), [mira?.alvo, mira?.raioKm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const categoriasConhecidas = useMemo(() => pistas.map((p) => p.categoria), [pistas]);
+
+  function abrir(id: string, cheia: boolean) {
+    setTelaCheia(cheia);
+    ir({ l: id });
+  }
+  function escolherNoMapa(id: string | null) {
+    if (mira) {
+      const l = id && !mira.rodando ? todos.find((x) => idLugar(x) === id) : null;
+      const alvo = l && alvoDe(l);
+      if (!alvo) return;
+      setMira({ ...mira, alvo });
+      ir({ l: id });
+    } else if (id) abrir(id, false);
+    else if (aberto) fecharLugar();
+  }
+  function verBusca(id: string | null) {
+    setMira(null);
+    setCidade("todas");
+    ir({ busca: id, l: null });
   }
 
-  function aoApagarBusca(id: string) {
-    setApagados((prev) => new Set(prev).add(id));
-    setBuscas((prev) => prev.filter((b) => b.id !== id));
-    if (buscaId === id) setBuscaId("todas");
-    const antes = buscas;
-    iniciar(async () => {
-      try {
-        const r = await apagarBusca(id);
-        if (!r?.ok) throw new Error(r?.mensagem || "busca não apagada");
-        avisar("Busca apagada. Os lugares que estão na esteira continuam aqui.");
-      } catch (e) {
-        // Volta como estava: a tela não pode mostrar apagado o que o servidor não apagou.
-        setApagados((prev) => {
-          const n = new Set(prev);
-          n.delete(id);
-          return n;
-        });
-        setBuscas(antes);
-        falhou(e);
-      }
-    });
-  }
-
-  // Página volta para a 1 sempre que um filtro muda (sem efeito: a chave dos filtros decide).
-  const chaveFiltro = [texto, cidade, status, ordem, soQuentes, soSemSite, soCelular, buscaId].join("|");
-  const [pag, setPag] = useState({ chave: chaveFiltro, n: 0 });
-  // Filtro mudou: grava a chave nova já na página 1 (senão, voltar ao filtro antigo ressuscitava a página antiga).
-  if (pag.chave !== chaveFiltro) setPag({ chave: chaveFiltro, n: 0 });
-  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
-  const pagina = pag.chave === chaveFiltro ? Math.min(pag.n, totalPaginas - 1) : 0;
-  const listaRef = useRef<HTMLDivElement>(null);
-  const irPara = (n: number) => {
-    setPag({ chave: chaveFiltro, n });
-    listaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-  const daPagina = filtrados.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
-
-  // Garimpar ao redor: o alvo segue o negócio clicado enquanto a mira está aberta e parada.
-  const [mira, setMira] = useState<{ aberta: boolean; alvo: AlvoMira | null; raioKm: number; rodando: boolean }>({ aberta: false, alvo: null, raioKm: 10, rodando: false });
-  const miraRef = useRef<HTMLDivElement>(null);
-  const alvoDe = (l: LugarBusca): AlvoMira | null =>
-    l.latitude != null && l.longitude != null ? { id: idLugar(l), nome: l.nome, categoria: l.categoria, lat: l.latitude, lng: l.longitude, cidade: (l as LugarPista).pista?.cidade ?? null } : null;
-  const [selVisto, setSelVisto] = useState(selecionadoId);
-  if (selVisto !== selecionadoId) {
-    setSelVisto(selecionadoId);
-    if (mira.aberta && !mira.rodando && selecionadoId) {
-      const l = todos.find((x) => idLugar(x) === selecionadoId);
-      const a = l && alvoDe(l);
-      if (a) setMira((m) => ({ ...m, alvo: a }));
-    }
-  }
-  function abrirMira(l?: LugarBusca | null) {
-    const alvo = l ? alvoDe(l) : null;
-    setMira((m) => ({ ...m, aberta: true, alvo: alvo ?? m.alvo }));
-    requestAnimationFrame(() => miraRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  }
-
-  const temFiltro = !!texto || cidade !== "todas" || status !== "todos" || soQuentes || soSemSite || soCelular || buscaId !== "todas";
+  const comFiltro = !!texto || cidade !== "todas" || situacao !== "todos" || soBoas || soSemSite || soCelular || !!buscaId;
   function limparFiltros() {
     setTexto("");
     setCidade("todas");
-    setStatus("todos");
-    setSoQuentes(false);
+    setSituacao("todos");
+    setSoBoas(false);
     setSoSemSite(false);
     setSoCelular(false);
-    setBuscaId("todas");
+    ir({ busca: null });
   }
 
-  function verBusca(id: string) {
-    setBuscaId(id);
-    setCidade("todas");
-    setAba("lugares");
-    setSelecionadoId(null);
+  function porNaEsteira(l: LugarPista) {
+    const id = idLugar(l);
+    setOcupadoId(id);
+    iniciar(async () => {
+      try {
+        const r = await adicionarLugar(semExtras(l), l.pista.cidade ?? "");
+        if (!r?.ok || !r.dados?.id) return setAviso({ erro: true, texto: r?.mensagem || "Não entrou na esteira. Tente de novo." });
+        const ficha = String(r.dados.id);
+        setAdicionados((a) => ({ ...a, [id]: ficha }));
+        setStatusOverrides((s) => ({ ...s, [id]: { negocioId: ficha, etapa: String(r.dados?.etapa || "ENCONTRADO"), etapaEm: new Date().toISOString() } }));
+        setAviso({ texto: `${l.nome} está na esteira.`, ficha });
+      } catch (e) {
+        falhou(e);
+      } finally {
+        setOcupadoId((atual) => (atual === id ? null : atual));
+      }
+    });
   }
 
-  const dossie = (lugar: LugarBusca) => {
-    const p = (lugar as LugarPista).pista;
-    if (!p) return null;
-    const ondeApareceu = p.buscas.map((id) => buscaPorId.get(id)).filter((b): b is BuscaResumo => !!b);
-    const eAlvo = mira.aberta && mira.alvo?.id === idLugar(lugar);
-    return (
-      <div className="mt-3 border-t border-linha pt-2.5 text-[12px] text-tinta-2">
-        {lugar.latitude != null && (
-          <button
-            type="button"
-            onClick={() => abrirMira(lugar)}
-            disabled={mira.rodando}
-            className={`btn btn-sm mb-3 w-full ${eAlvo ? "btn-linha" : "btn-acao"}`}
-            style={eAlvo ? { borderColor: "#f97316", color: "#f97316" } : undefined}
-          >
-            <Crosshair className="h-3.5 w-3.5" /> {eAlvo ? "É o alvo: ajuste a mira embaixo do mapa" : "Garimpar ao redor deste"}
-          </button>
-        )}
-        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-tinta-3">Pistas</p>
-        <p>
-          Apareceu em <b className="num font-semibold text-tinta">{p.vezes}</b> {p.vezes === 1 ? "busca" : "buscas"} · visto pela 1ª vez em{" "}
-          <span className="num">{data(p.primeiraVez)}</span>
-        </p>
-        {p.fontes.length > 0 && (
-          <p className="mt-1">
-            <span className="mr-1 inline-flex translate-y-[3px] items-center gap-0.5">
-              {p.fontes.map((f) => (
-                <IconeFonte key={f} id={f} tamanho={10} />
-              ))}
-            </span>
-            Achado por {p.fontes.map((f) => NOME_FONTE[f] ?? f).join(", ")}
-            {p.fontes.length > 1 && <span className="text-ok"> · confirmado em {p.fontes.length} fontes</span>}
-          </p>
-        )}
-        {ondeApareceu.length > 0 && (
-          <ul className="mt-1.5 space-y-0.5">
-            {ondeApareceu.slice(0, 4).map((b) => (
-              <li key={b.id}>
-                <button type="button" onClick={() => verBusca(b.id)} className="link text-left text-[12px]">
-                  “{b.termo}” em {b.cidade}
-                </button>{" "}
-                <span className="num text-tinta-3">{data(b.criadaEm)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    );
-  };
-
-  if (!todos.length) {
-    return (
-      <div className="caixa flex flex-col items-start gap-3 p-8">
-        <p className="display text-[20px]">Nada garimpado ainda</p>
-        <p className="max-w-[520px] text-[14px] text-tinta-3">
-          Toda busca no Rastro fica guardada aqui, com todos os lugares que ela trouxe, mesmo os que você não pôs na esteira. Com o tempo vira o mapa de onde você já
-          procurou e de quem ainda ninguém abordou.
-        </p>
-        <Link href="/rastro" className="btn btn-acao">
-          Fazer a primeira busca
-        </Link>
-      </div>
-    );
+  function marcar(l: LugarPista, etapa: Marca) {
+    const id = idLugar(l);
+    setOcupadoId(id);
+    iniciar(async () => {
+      try {
+        const r = await marcarStatusNoMapa(semExtras(l), l.pista.cidade ?? "", etapa, fichaDe(l));
+        if (!r?.ok || !r.dados?.id) return setAviso({ erro: true, texto: r?.mensagem || "Não deu para mudar a etapa. Tente de novo." });
+        const ficha = String(r.dados.id);
+        const nova = String(r.dados.etapa || etapa);
+        setAdicionados((a) => ({ ...a, [id]: ficha }));
+        setStatusOverrides((s) => ({
+          ...s,
+          [id]: {
+            negocioId: ficha,
+            etapa: nova,
+            contatadoEm: (r.dados?.contatadoEm as string | null | undefined) ?? null,
+            etapaEm: (r.dados?.etapaEm as string | null | undefined) ?? new Date().toISOString(),
+          },
+        }));
+        setAviso({ texto: `${l.nome} agora está em ${NOME_ETAPA[nova as Etapa] ?? nova}.`, ficha });
+      } catch (e) {
+        falhou(e);
+      } finally {
+        setOcupadoId((atual) => (atual === id ? null : atual));
+      }
+    });
   }
 
+  function apagar(id: string) {
+    setApagadas((a) => new Set(a).add(id));
+    if (buscaId === id) ir({ busca: null });
+    iniciar(async () => {
+      try {
+        const r = await apagarBusca(id);
+        if (!r?.ok) throw new Error(r?.mensagem || "a busca não foi apagada");
+        setAviso({ texto: "Busca apagada." });
+      } catch (e) {
+        // Volta como estava: a tela não pode mostrar apagado o que o servidor não apagou.
+        setApagadas((a) => {
+          const n = new Set(a);
+          n.delete(id);
+          return n;
+        });
+        falhou(e);
+      }
+    });
+  }
 
-  const buscaAtiva = buscaId !== "todas" ? buscaPorId.get(buscaId) : undefined;
-
-  const placar_itens = [
-    ["lugares", total],
-    ["buscas", buscas.length],
-    [cidades.length === 1 ? "cidade" : "cidades", cidades.length],
-    ["virgens quentes", placar.virgensQuentes],
-    ["na esteira", placar.esteira],
-    [placar.clientes === 1 ? "cliente" : "clientes", placar.clientes],
-  ] as const;
+  const cobreTudo = !!mira || (!!aberto && telaCheia);
+  const soMapa = vista === "mapa" && !cobreTudo;
+  const textoLugar = (l: LugarPista) => [l.categoria, cidades.length > 1 ? l.pista.cidade : l.endereco].filter(Boolean).join(" · ");
 
   return (
-    <div className="space-y-5">
-      {aviso && (
-        <div
-          role="status"
-          className={`fixed bottom-5 left-1/2 z-50 max-w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-[12px] border px-4 py-2.5 text-[13px] font-medium shadow-[var(--sombra-alta)] ${
-            aviso.erro ? "border-erro/40 bg-erro-suave text-erro" : "border-linha bg-superficie text-tinta"
-          }`}
-        >
-          {aviso.texto}
-        </div>
-      )}
-      {/* Placar em uma linha */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-tinta-3">
-          {placar_itens.map(([rotulo, valor]) => (
-            <span key={rotulo}>
-              <b className="num font-semibold text-tinta">{valor.toLocaleString("pt-BR")}</b> {rotulo}
-            </span>
-          ))}
-        </p>
-        <button type="button" className="btn btn-acao btn-sm" onClick={() => abrirMira(selecionadoId ? todos.find((x) => idLugar(x) === selecionadoId) : null)} aria-expanded={mira.aberta}>
-          <Crosshair className="h-3.5 w-3.5" /> Garimpar mais
-        </button>
-      </div>
-
-      {/* Mapa primeiro */}
-      <div>
-        <MapaRastro
-          lugares={noMapa}
-          selecionadoId={selecionadoId}
-          destacadoId={destacadoId}
-          adicionados={adicionados}
-          statusOverrides={statusOverrides}
-          adicionandoId={adicionandoId}
-          marcandoId={marcandoId}
-          aoSelecionar={setSelecionadoId}
-          aoDestacar={setDestacadoId}
-          aoAdicionar={aoAdicionar}
-          aoMarcarStatus={aoMarcarStatus}
-          dossieExtra={dossie}
-          areas={areas}
-          pesoSite={pesoSite}
-          mira={mira.aberta && mira.alvo ? { centro: [mira.alvo.lng, mira.alvo.lat], raioKm: mira.raioKm } : null}
-          alturaClass="h-[440px] md:h-[540px] xl:h-[600px]"
-        />
-        {(comPin < filtrados.length || comPin > MAX_MAPA || cortado) && (
-          <p className="mt-1.5 text-[12px] text-tinta-3">
-            {comPin < filtrados.length && <>{(filtrados.length - comPin).toLocaleString("pt-BR")} sem coordenada não aparecem no mapa. </>}
-            {comPin > MAX_MAPA && <>Mapa mostrando os {MAX_MAPA} primeiros de {comPin.toLocaleString("pt-BR")}: filtre por cidade ou busca para ver o resto. </>}
-            {cortado && <>Carregados os {pistas.length.toLocaleString("pt-BR")} vistos por último de {total.toLocaleString("pt-BR")}.</>}
-          </p>
-        )}
-      </div>
-
-      {mira.aberta && (
-        <div ref={miraRef} className="scroll-mt-4">
-          <MiraGarimpo
-            alvo={mira.alvo}
-            raioKm={mira.raioKm}
-            aoMudarRaio={(km) => setMira((m) => ({ ...m, raioKm: km }))}
-            aoRodar={(rodando) => setMira((m) => ({ ...m, rodando }))}
-            aoFechar={() => setMira((m) => ({ ...m, aberta: false, alvo: null }))}
-            aoVerBusca={verBusca}
-            categoriasConhecidas={categoriasConhecidas}
-          />
-        </div>
-      )}
-
-      {/* Abas, busca e filtros: uma caixa só, em duas linhas organizadas */}
-      <div ref={listaRef} className="caixa scroll-mt-4 space-y-3 p-3 sm:p-3.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div role="tablist" className="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-linha bg-rebaixo p-0.5 text-[13px] font-medium">
-            {(
-              [
-                ["lugares", "Lugares", filtrados.length],
-                ["buscas", "Buscas", buscas.length],
-              ] as const
-            ).map(([id, rotulo, n]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={aba === id}
-                onClick={() => setAba(id)}
-                className={`h-full rounded-[8px] px-3 transition-colors ${aba === id ? "bg-superficie text-tinta shadow-sm" : "text-tinta-3 hover:text-tinta"}`}
-              >
-                {rotulo} <span className="num text-tinta-3">{n.toLocaleString("pt-BR")}</span>
+    <div data-mapa className="flex h-full flex-col lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+      <section className={`relative min-h-0 flex-col border-linha bg-superficie lg:flex lg:border-r ${soMapa ? "flex flex-none" : "flex flex-1"}`}>
+        <div className="contents" inert={cobreTudo || undefined}>
+          <header className="shrink-0 px-4 pb-3 pt-4 lg:px-5 lg:pt-6">
+            <div className="flex items-center justify-between gap-3">
+              <h1 className="text-[22px] leading-9">Oportunidades</h1>
+              <Link href="/rastro" className="btn btn-acao btn-sm">
+                Nova busca
+              </Link>
+            </div>
+            <p className="text-[14px] text-tinta-3">
+              {contar(total, "lugar", "lugares")} em{" "}
+              <Gaveta icone={null} botao="link" rotulo={contar(buscas.length, "busca", "buscas")} titulo="Buscas feitas" descricao="Escolha uma para ver só os lugares dela.">
+                <BuscasFeitas buscas={buscas} atual={buscaId} aoVer={verBusca} aoApagar={apagar} />
+              </Gaveta>
+            </p>
+            <div className="segmento mt-3 flex lg:hidden" role="group" aria-label="Ver como">
+              <button type="button" aria-pressed={vista === "lista"} onClick={() => setVista("lista")}>
+                Lista
               </button>
-            ))}
+              <button
+                type="button"
+                aria-pressed={vista === "mapa"}
+                onClick={() => {
+                  setComMapa(true);
+                  setVista("mapa");
+                }}
+              >
+                Mapa
+              </button>
+            </div>
+          </header>
+
+          <div className={`min-h-0 flex-1 flex-col lg:flex ${soMapa ? "hidden" : "flex"}`}>
+            <div className="shrink-0 border-b border-linha px-4 pb-3 lg:px-5">
+              <input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nome, rua ou telefone" aria-label="Buscar nos lugares" enterKeyHint="search" className="campo" />
+            </div>
+            <div className="rolagem min-h-0 flex-1">
+              <div className="space-y-3 px-4 pt-3 lg:px-5">
+                <div className="flex gap-2">
+                  {cidades.length > 1 && (
+                    <select value={cidade} onChange={(e) => setCidade(e.target.value)} aria-label="Cidade" className="campo campo-sm min-w-0 flex-1">
+                      <option value="todas">Todas as cidades</option>
+                      {cidades.map(([c, n]) => (
+                        <option key={c} value={c}>
+                          {c} ({n})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <select value={situacao} onChange={(e) => setSituacao(e.target.value as Situacao)} aria-label="Situação" className="campo campo-sm min-w-0 flex-1">
+                    <option value="todos">Todos os lugares</option>
+                    <option value="fora">Fora da esteira</option>
+                    <option value="esteira">Na esteira</option>
+                  </select>
+                </div>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros">
+                  <button type="button" aria-pressed={soBoas} onClick={() => setSoBoas((v) => !v)} className="chip" title="Sem site próprio, bem avaliado e com celular">
+                    Boa chance <span className="num opacity-70">{num(boas)}</span>
+                  </button>
+                  <button type="button" aria-pressed={soSemSite} onClick={() => setSoSemSite((v) => !v)} className="chip">
+                    Sem site
+                  </button>
+                  <button type="button" aria-pressed={soCelular} onClick={() => setSoCelular((v) => !v)} className="chip">
+                    Com celular
+                  </button>
+                </div>
+                {busca && (
+                  <div className="flex items-center gap-2 rounded-lg bg-rebaixo py-1 pl-3 pr-1 text-[13px]">
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">Só a busca: {nomeBusca(busca)}</span>
+                    <button type="button" onClick={() => ir({ busca: null })} className="btn btn-fantasma btn-sm btn-icone" aria-label="Ver os lugares de todas as buscas" title="Ver todas as buscas">
+                      <X className="h-4 w-4" strokeWidth={1.8} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-[13px] text-tinta-3 lg:px-5">
+                <p aria-live="polite">
+                  {comFiltro ? `${num(filtrados.length)} de ${num(todos.length)}` : contar(filtrados.length, "lugar", "lugares")}
+                  {comFiltro && (
+                    <button type="button" onClick={limparFiltros} className="link ml-2">
+                      Limpar filtros
+                    </button>
+                  )}
+                </p>
+                <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordem" className="campo campo-sm w-auto">
+                  <option value="chance">Maior chance</option>
+                  <option value="recentes">Vistos por último</option>
+                  <option value="vistos">Em mais buscas</option>
+                </select>
+              </div>
+
+              {filtrados.length ? (
+                <ul className="lista border-t border-linha">
+                  {filtrados.slice(0, quantos).map((l) => {
+                    const id = idLugar(l);
+                    return (
+                      <Linha
+                        key={id}
+                        id={id}
+                        lugar={l}
+                        texto={textoLugar(l)}
+                        etapa={etapaDe(l)}
+                        boa={ehBoa(l)}
+                        destacado={destacadoId === id}
+                        ocupado={ocupadoId === id}
+                        aoDestacar={setDestacadoId}
+                        aoAbrir={() => abrir(id, true)}
+                        aoPor={() => porNaEsteira(l)}
+                      />
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="border-t border-linha px-5 py-10 text-center text-[14px] text-tinta-3">Nenhum lugar com esses filtros.</p>
+              )}
+              {(filtrados.length > quantos || comPosicao.length < filtrados.length || comPosicao.length > MAX_MAPA || cortado) && (
+                <div className="space-y-3 border-t border-linha px-4 py-4 text-[13px] text-tinta-3 lg:px-5">
+                  {filtrados.length > quantos && (
+                    <button type="button" onClick={() => setQuantos((q) => q + POR_VEZ)} className="btn btn-linha w-full">
+                      Mostrar mais {num(Math.min(POR_VEZ, filtrados.length - quantos))}
+                    </button>
+                  )}
+                  {comPosicao.length < filtrados.length && <p>{contar(filtrados.length - comPosicao.length, "lugar veio sem posição e não aparece", "lugares vieram sem posição e não aparecem")} no mapa.</p>}
+                  {comPosicao.length > MAX_MAPA && <p>O mapa mostra os {MAX_MAPA} primeiros desta lista. Filtre por cidade para ver os outros.</p>}
+                  {cortado && (
+                    <p>
+                      Aqui estão os {num(pistas.length)} vistos por último, de {num(total)}.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-          {aba === "lugares" && (
-            <label className="flex h-9 min-w-[220px] flex-1 items-center gap-2 rounded-[10px] border border-linha bg-superficie px-3 text-[13px] focus-within:border-linha-forte">
-              <Search className="h-4 w-4 shrink-0 text-tinta-3" />
-              <input
-                type="search"
-                value={texto}
-                onChange={(e) => setTexto(e.target.value)}
-                placeholder="Nome, categoria, rua, telefone…"
-                className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-tinta-3"
-              />
-            </label>
-          )}
-          {aba === "lugares" && temFiltro && (
-            <button type="button" onClick={limparFiltros} className="btn btn-fantasma btn-sm h-9 text-tinta-3">
-              Limpar filtros
-            </button>
-          )}
         </div>
 
-        {aba === "lugares" && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-linha pt-3">
-            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-tinta-3">Filtrar</span>
-            <Seletor valor={cidade} aoMudar={setCidade} rotulo="Cidade">
-              <option value="todas">Todas as cidades</option>
-              {cidades.map(([c, n]) => (
-                <option key={c} value={c}>
-                  {c} ({n})
-                </option>
-              ))}
-            </Seletor>
-            <Seletor valor={status} aoMudar={(v) => setStatus(v as Status)} rotulo="Situação">
-              <option value="todos">Virgens e abordados</option>
-              <option value="virgem">Só virgens</option>
-              <option value="esteira">Só na esteira</option>
-            </Seletor>
-            <span className="mx-1 hidden h-5 w-px bg-linha sm:block" aria-hidden />
-            <Chip ativo={soQuentes} onClick={() => setSoQuentes((v) => !v)}>
-              <Flame className="h-3.5 w-3.5" /> Quentes
-            </Chip>
-            <Chip ativo={soSemSite} onClick={() => setSoSemSite((v) => !v)}>
-              <Globe className="h-3.5 w-3.5" /> Sem site
-            </Chip>
-            <Chip ativo={soCelular} onClick={() => setSoCelular((v) => !v)}>
-              <Phone className="h-3.5 w-3.5" /> Celular
-            </Chip>
-            <span className="ml-auto flex items-center gap-2">
-              <span className="text-[12px] text-tinta-3">Ordem</span>
-              <Seletor valor={ordem} aoMudar={(v) => setOrdem(v as Ordem)} rotulo="Ordem">
-                <option value="chance">Maior chance</option>
-                <option value="recentes">Vistos por último</option>
-                <option value="vistos">Mais vezes vistos</option>
-              </Seletor>
-            </span>
+        {mira ? (
+          <Cobre>
+            <MiraGarimpo
+              alvo={mira.alvo}
+              raioKm={mira.raioKm}
+              aoMudarRaio={(raioKm) => setMira((m) => m && { ...m, raioKm })}
+              aoRodar={(rodando) => setMira((m) => m && { ...m, rodando })}
+              aoFechar={() => setMira(null)}
+              aoVerBusca={verBusca}
+              categoriasConhecidas={categoriasConhecidas}
+            />
+          </Cobre>
+        ) : (
+          aberto && (
+            <Cobre soNoMonitor={!telaCheia && vista === "mapa"}>
+              <DetalheLugar
+                lugar={aberto}
+                etapa={etapaDe(aberto)}
+                ficha={fichaDe(aberto)}
+                boa={ehBoa(aberto)}
+                ocupado={ocupadoId === idAberto}
+                posicao={posicao}
+                quantos={filtrados.length}
+                aoVoltar={() => (telaCheia && vista === "mapa" ? setTelaCheia(false) : fecharLugar())}
+                voltarPara={telaCheia && vista === "mapa" ? "Mapa" : "Lista"}
+                aoAndar={(passo) => ir({ l: idLugar(filtrados[(posicao + passo + filtrados.length) % filtrados.length]) })}
+                aoPor={() => porNaEsteira(aberto)}
+                aoMarcar={(etapa) => marcar(aberto, etapa)}
+                aoBuscarAoRedor={() => {
+                  const alvo = alvoDe(aberto);
+                  if (alvo) setMira({ alvo, raioKm: 10, rodando: false });
+                }}
+                buscas={aberto.pista.buscas.map((id) => buscaPorId.get(id)).filter((b): b is BuscaResumo => !!b)}
+                aoVerBusca={verBusca}
+              />
+            </Cobre>
+          )
+        )}
+      </section>
+
+      <div role="region" aria-label="Mapa" className={`relative min-h-0 flex-1 ${soMapa ? "" : "hidden lg:block"}`}>
+        {comMapa && (
+          <MapaRastro
+            lugares={noMapa}
+            selecionadoId={aberto ? idAberto : null}
+            destacadoId={destacadoId}
+            adicionados={adicionados}
+            statusOverrides={statusOverrides}
+            aoSelecionar={escolherNoMapa}
+            aoDestacar={setDestacadoId}
+            areas={areas}
+            pesoSite={pesoSite}
+            mira={circulo}
+            quadro={`${filtro}|${buscas[0]?.id ?? ""}`}
+          />
+        )}
+        {/* Celular: o lugar tocado no mapa, sem cobrir o mapa todo */}
+        {aberto && soMapa && (
+          <div className="absolute inset-x-3 bottom-3 z-30 rounded-xl bg-superficie p-4 shadow-[var(--sombra-alta)] lg:hidden">
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-[15px] font-medium [overflow-wrap:anywhere]">{aberto.nome}</p>
+                <p className="truncate text-[13px] text-tinta-3">{textoLugar(aberto)}</p>
+              </div>
+              <button type="button" onClick={fecharLugar} className="btn btn-fantasma btn-sm btn-icone -mr-2 -mt-2" aria-label="Fechar">
+                <X className="h-4 w-4" strokeWidth={1.8} />
+              </button>
+            </div>
+            <div className="mt-1">
+              <Sinais lugar={aberto} />
+            </div>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={() => setTelaCheia(true)} className="btn btn-linha flex-1">
+                Ver detalhes
+              </button>
+              {fichaDe(aberto) ? (
+                <Link href={`/negocios/${fichaDe(aberto)}`} className="btn btn-acao flex-1">
+                  Abrir ficha
+                </Link>
+              ) : (
+                <button type="button" onClick={() => porNaEsteira(aberto)} disabled={ocupadoId === idAberto} aria-busy={ocupadoId === idAberto} className="btn btn-acao flex-1">
+                  Pôr na esteira
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
 
-      {buscaAtiva && (
-        <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-acao/30 bg-acao-suave px-3 py-2 text-[13px] text-acao">
-          <History className="h-4 w-4" />
-          Só a busca “{buscaAtiva.termo}” em {buscaAtiva.cidade}, de {dataHora(buscaAtiva.criadaEm)}
-          <button type="button" onClick={() => setBuscaId("todas")} className="link ml-auto text-[13px] text-acao">
-            Ver tudo
-          </button>
-        </div>
-      )}
-
-      {aba === "lugares" ? (
-        <>
-          {filtrados.length === 0 && <p className="caixa p-5 text-[14px] text-tinta-3">Nenhum lugar com esses filtros.</p>}
-          <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-            {daPagina.map((l) => {
-              const id = idLugar(l);
-              return (
-                <CartaoPista
-                  key={id}
-                  pesoSite={pesoSite}
-                  lugar={l}
-                  etapa={etapaDe(l)}
-                  selecionado={selecionadoId === id}
-                  ativo={destacadoId === id}
-                  feitoId={statusOverrides[id]?.negocioId || adicionados[id] || l.negocioId}
-                  rodando={adicionandoId === id}
-                  aoDestacar={(sim) => setDestacadoId(sim ? id : null)}
-                  aoFocar={() => {
-                    setSelecionadoId(id);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  aoAdicionar={() => aoAdicionar(l)}
-                />
-              );
-            })}
-          </ul>
-          {totalPaginas > 1 && <Paginacao pagina={pagina} total={totalPaginas} itens={filtrados.length} porPagina={POR_PAGINA} aoIr={irPara} />}
-        </>
-      ) : (
-        <ol className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {buscas.map((b) => (
-            <LinhaBusca key={b.id} busca={b} ativa={b.id === buscaId} aoVer={() => { verBusca(b.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} aoApagar={() => aoApagarBusca(b.id)} />
-          ))}
-        </ol>
-      )}
+      <div role={aviso?.erro ? "alert" : "status"} className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center">
+        {aviso && (
+          <div className="pointer-events-auto flex max-w-[480px] items-center gap-4 rounded-lg bg-superficie py-2 pl-4 pr-2 text-[14px] shadow-[var(--sombra-alta)] transition-opacity duration-150 starting:opacity-0">
+            <span className={`min-w-0 py-1 [overflow-wrap:anywhere] ${aviso.erro ? "text-erro" : ""}`}>{aviso.texto}</span>
+            {aviso.ficha ? (
+              <Link href={`/negocios/${aviso.ficha}`} className="btn btn-linha btn-sm">
+                Abrir ficha
+              </Link>
+            ) : (
+              <button type="button" onClick={() => setAviso(null)} className="btn btn-fantasma btn-sm btn-icone" aria-label="Fechar aviso">
+                <X className="h-4 w-4" strokeWidth={1.8} />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
+}
+
+/** Ocupa o lugar da lista sem desmontá-la: ao voltar, ela está na mesma altura. */
+function Cobre({ children, soNoMonitor = false }: { children: React.ReactNode; soNoMonitor?: boolean }) {
+  return <div className={`absolute inset-0 z-20 flex-col bg-superficie ${soNoMonitor ? "hidden lg:flex" : "flex"}`}>{children}</div>;
 }
 
 /** Tira os campos da tela antes de mandar para a ação do servidor. */
@@ -605,223 +609,51 @@ function semExtras(l: LugarPista) {
   return lugar;
 }
 
-function Paginacao({ pagina, total, itens, porPagina, aoIr }: { pagina: number; total: number; itens: number; porPagina: number; aoIr: (n: number) => void }) {
-  // 1 … 4 5 [6] 7 8 … 20
-  const nums: (number | "…")[] = [];
-  for (let i = 0; i < total; i++) {
-    if (i === 0 || i === total - 1 || Math.abs(i - pagina) <= 1) nums.push(i);
-    else if (nums[nums.length - 1] !== "…") nums.push("…");
-  }
-  const de = pagina * porPagina + 1;
-  const ate = Math.min(itens, (pagina + 1) * porPagina);
-  const botao = "grid h-8 min-w-8 place-items-center rounded-[8px] px-2 text-[13px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40";
-  return (
-    <nav aria-label="Páginas" className="flex flex-wrap items-center justify-between gap-3 pt-1">
-      <p className="num text-[12px] text-tinta-3">
-        {de.toLocaleString("pt-BR")}–{ate.toLocaleString("pt-BR")} de {itens.toLocaleString("pt-BR")}
-      </p>
-      <div className="flex items-center gap-1">
-        <button type="button" onClick={() => aoIr(pagina - 1)} disabled={pagina === 0} className={`${botao} text-tinta-2 hover:bg-rebaixo`} aria-label="Página anterior">
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        {nums.map((n, i) =>
-          n === "…" ? (
-            <span key={`r${i}`} className="px-1 text-[13px] text-tinta-3">
-              …
-            </span>
-          ) : (
-            <button
-              key={n}
-              type="button"
-              onClick={() => aoIr(n)}
-              aria-current={n === pagina ? "page" : undefined}
-              className={`${botao} num ${n === pagina ? "bg-tinta text-superficie" : "text-tinta-2 hover:bg-rebaixo"}`}
-            >
-              {n + 1}
-            </button>
-          ),
-        )}
-        <button type="button" onClick={() => aoIr(pagina + 1)} disabled={pagina >= total - 1} className={`${botao} text-tinta-2 hover:bg-rebaixo`} aria-label="Próxima página">
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
-    </nav>
-  );
-}
-
-function Seletor({ valor, aoMudar, rotulo, children }: { valor: string; aoMudar: (v: string) => void; rotulo: string; children: React.ReactNode }) {
-  return (
-    <select
-      value={valor}
-      onChange={(e) => aoMudar(e.target.value)}
-      aria-label={rotulo}
-      className="h-9 cursor-pointer rounded-[10px] border border-linha bg-superficie px-2.5 text-[13px] text-tinta-2 outline-none hover:border-linha-forte focus:border-linha-forte"
-    >
-      {children}
-    </select>
-  );
-}
-
-function Chip({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={ativo}
-      onClick={onClick}
-      className={`inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-medium transition-colors ${
-        ativo ? "border-acao/50 bg-acao-suave text-acao" : "border-linha bg-superficie text-tinta-2 hover:border-linha-forte"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function LinhaBusca({ busca: b, ativa, aoVer, aoApagar }: { busca: BuscaResumo; ativa: boolean; aoVer: () => void; aoApagar: () => void }) {
-  const [armado, setArmado] = useState(false);
-  const falhas = Object.keys(b.erros);
-  return (
-    <li className={`caixa p-3.5 ${ativa ? "border-acao/50" : ""}`}>
-      <div className="flex items-start justify-between gap-2">
-        <button type="button" onClick={aoVer} className="min-w-0 text-left">
-          <p className="display truncate text-[15px] leading-snug">
-            {b.termo} <span className="text-tinta-3">em {b.cidade}</span>
-          </p>
-          <p className="mt-0.5 flex items-center gap-1 text-[12px] text-tinta-3">
-            <Clock className="h-3 w-3" />
-            <span className="num">{dataHora(b.criadaEm)}</span>
-            {b.autor && <> · {b.autor}</>}
-          </p>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (armado) aoApagar();
-            else {
-              setArmado(true);
-              setTimeout(() => setArmado(false), 3000);
-            }
-          }}
-          className={`shrink-0 rounded-lg px-2 py-1 text-[12px] ${armado ? "bg-erro-suave font-semibold text-erro" : "text-tinta-3 hover:bg-rebaixo hover:text-tinta"}`}
-          aria-label={`Apagar busca ${b.termo}`}
-        >
-          {armado ? "Apagar?" : <Trash2 className="h-3.5 w-3.5" />}
-        </button>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        <span className="selo num">{b.encontrados} achados</span>
-        {b.novos > 0 && <span className="selo selo-ok num">{b.novos} novos</span>}
-        {b.fontes.map((f) => (
-          <span key={f} className="selo">
-            {NOME_FONTE[f] ?? f}
-          </span>
-        ))}
-        {b.parcial && <span className="selo selo-alerta">parcial</span>}
-        {falhas.length > 0 && (
-          <span className="selo selo-erro" title={Object.entries(b.erros).map(([f, m]) => `${NOME_FONTE[f] ?? f}: ${m}`).join("\n")}>
-            {falhas.map((f) => NOME_FONTE[f] ?? f).join(", ")} falhou
-          </span>
-        )}
-      </div>
-    </li>
-  );
-}
-
-function CartaoPista({
+function Linha({
+  id,
   lugar,
+  texto,
   etapa,
-  selecionado,
-  ativo,
-  feitoId,
-  rodando,
+  boa,
+  destacado,
+  ocupado,
   aoDestacar,
-  aoFocar,
-  aoAdicionar,
-  pesoSite,
+  aoAbrir,
+  aoPor,
 }: {
-  pesoSite: "forte" | "medio" | "neutro";
+  id: string;
   lugar: LugarPista;
+  texto: string;
   etapa: string | null;
-  selecionado: boolean;
-  ativo: boolean;
-  feitoId?: string;
-  rodando: boolean;
-  aoDestacar: (sim: boolean) => void;
-  aoFocar: () => void;
-  aoAdicionar: () => void;
+  boa: boolean;
+  destacado: boolean;
+  ocupado: boolean;
+  aoDestacar: (id: string | null) => void;
+  aoAbrir: () => void;
+  aoPor: () => void;
 }) {
-  const p = lugar.pista;
-  const temPin = lugar.latitude != null && lugar.longitude != null;
-  const celular = temCelular(lugar.telefone);
-  const score = scoreOportunidade(lugar, pesoSite);
-  const st = statusTerritorial(etapa);
-  const site = classificarSite(lugar.site);
-  const rotulo = { cliente: "Cliente", respondeu: "Respondeu", abordado: "Abordado", esteira: "Na esteira", descartado: "Descartado", virgem: null }[st];
-
   return (
-    <li
-      onMouseEnter={() => aoDestacar(true)}
-      onMouseLeave={() => aoDestacar(false)}
-      onClick={() => temPin && aoFocar()}
-      className={`caixa flex flex-col p-3.5 ${temPin ? "cursor-pointer" : ""} ${selecionado ? "border-acao ring-2 ring-acao/20" : ativo ? "border-linha-forte" : ""}`}
-    >
-      <div className="flex items-start justify-between gap-2.5">
-        <IconeNegocio categoria={lugar.categoria} nome={lugar.nome} />
-        <div className="min-w-0 flex-1">
-          <p className="display truncate text-[15px] leading-snug">{lugar.nome}</p>
-          <p className="mt-0.5 truncate text-[12px] text-tinta-3">
-            {[lugar.categoria, p.cidade].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        {lugar.nota !== null && (
-          <span className="num inline-flex shrink-0 items-center gap-1 rounded-full bg-rebaixo px-2 py-0.5 text-[12px] font-medium">
-            <Star className="h-3 w-3 fill-current text-alerta" />
-            {lugar.nota.toLocaleString("pt-BR")}
-          </span>
-        )}
+    <li onMouseEnter={() => aoDestacar(id)} onMouseLeave={() => aoDestacar(null)} className={`linha-clicavel relative px-4 py-3 lg:px-5 ${destacado ? "bg-rebaixo" : ""}`}>
+      <div className="flex items-start justify-between gap-3">
+        <button
+          id={`lugar-${id}`}
+          type="button"
+          onClick={aoAbrir}
+          className="min-w-0 text-left text-[15px] font-medium [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-foco"
+        >
+          {lugar.nome}
+        </button>
+        {etapa ? <SeloEtapa etapa={etapa} nome={NOME_ETAPA[etapa as Etapa] ?? etapa} /> : boa && <span className="selo selo-ok">Boa chance</span>}
       </div>
-
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
-        {rotulo && <span className={`selo font-semibold ${st === "cliente" || st === "respondeu" ? "selo-ok" : st === "abordado" ? "selo-alerta" : ""}`}>{rotulo}</span>}
-        <span className={`selo num ${score >= 78 ? "selo-ok" : ""}`}>{score}% chance</span>
-        {site.tipo === "nenhum" ? (
-          <span className="selo selo-ok">
-            <Globe className="h-3 w-3" /> sem site
-          </span>
-        ) : (
-          <a href={site.url} target="_blank" rel="noopener noreferrer" title={site.url} onClick={(e) => e.stopPropagation()} className={`selo max-w-full ${site.tipo === "social" ? "selo-ok" : ""}`}>
-            <Globe className="h-3 w-3 shrink-0" />
-            <span className="truncate">{site.tipo === "social" ? site.rotulo : site.exibicao}</span>
-          </a>
-        )}
-        <span className={`selo ${!lugar.telefone ? "selo-erro" : celular ? "" : "selo-alerta"}`}>
-          <Phone className="h-3 w-3" /> {!lugar.telefone ? "sem telefone" : celular ? "celular" : "fixo"}
-        </span>
-        {p.vezes > 1 && <span className="selo num" title="Em quantas buscas apareceu">visto {p.vezes}×</span>}
-      </div>
-
-      <div className="mt-auto flex items-center gap-1.5 pt-3" onClick={(e) => e.stopPropagation()}>
-        {feitoId ? (
-          <Link href={`/negocios/${feitoId}`} className="btn btn-linha btn-sm">
-            <Check className="h-3.5 w-3.5 text-ok" /> Abrir ficha
-          </Link>
-        ) : (
-          <button type="button" className="btn btn-acao btn-sm" disabled={rodando} onClick={aoAdicionar}>
-            {rodando ? "Salvando…" : "Pôr na esteira"}
+      <p className="truncate text-[13px] text-tinta-3">{texto}</p>
+      <div className="mt-1 flex min-h-8 items-center justify-between gap-3">
+        <Sinais lugar={lugar} />
+        {!etapa && (
+          <button type="button" onClick={aoPor} disabled={ocupado} aria-busy={ocupado} className="btn btn-linha btn-sm relative z-10">
+            Pôr na esteira
+            <span className="sr-only"> {lugar.nome}</span>
           </button>
         )}
-        <span className="ml-auto flex items-center gap-0.5">
-          {temPin && (
-            <button type="button" onClick={aoFocar} title="Ver no mapa" aria-label="Ver no mapa" className="grid h-8 w-8 place-items-center rounded-[8px] text-tinta-3 hover:bg-rebaixo hover:text-tinta">
-              <MapPin className="h-4 w-4" />
-            </button>
-          )}
-          {lugar.linkMaps && (
-            <a href={lugar.linkMaps} target="_blank" rel="noreferrer" title="Abrir no Google Maps" aria-label="Abrir no Google Maps" className="grid h-8 w-8 place-items-center rounded-[8px] text-tinta-3 hover:bg-rebaixo hover:text-tinta">
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          )}
-        </span>
       </div>
     </li>
   );

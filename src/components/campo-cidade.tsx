@@ -1,6 +1,5 @@
 "use client";
 
-import { MapPin } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 const CAPITAIS = new Set(["Rio Branco|AC", "Maceió|AL", "Macapá|AP", "Manaus|AM", "Salvador|BA", "Fortaleza|CE", "Brasília|DF", "Vitória|ES", "Goiânia|GO", "São Luís|MA", "Cuiabá|MT", "Campo Grande|MS", "Belo Horizonte|MG", "Belém|PA", "João Pessoa|PB", "Curitiba|PR", "Recife|PE", "Teresina|PI", "Rio de Janeiro|RJ", "Natal|RN", "Porto Alegre|RS", "Porto Velho|RO", "Boa Vista|RR", "Florianópolis|SC", "São Paulo|SP", "Aracaju|SE", "Palmas|TO"]);
@@ -23,7 +22,6 @@ export function CampoCidade({
   className = "campo",
   placeholder = "Cidade",
   required,
-  semIcone = false,
 }: {
   name?: string;
   valor?: string;
@@ -31,7 +29,6 @@ export function CampoCidade({
   className?: string;
   placeholder?: string;
   required?: boolean;
-  semIcone?: boolean;
 }) {
   const [texto, setTexto] = useState(valor ?? "");
   const [lista, setLista] = useState<string[]>([]);
@@ -90,7 +87,7 @@ export function CampoCidade({
         aria-controls={id}
         aria-autocomplete="list"
         aria-activedescendant={mostrar ? `${id}-${ativo}` : undefined}
-        className={`${className} focus-visible:outline-none`}
+        className={className}
         onFocus={() => {
           void carregar().then(setLista);
           setAberto(true);
@@ -116,7 +113,7 @@ export function CampoCidade({
         }}
       />
       {mostrar && (
-        <ul id={id} role="listbox" className="entra absolute left-0 right-0 top-[calc(100%+8px)] z-40 max-h-[320px] overflow-y-auto rounded-[14px] border border-linha bg-superficie p-1.5 shadow-[var(--sombra-alta)]">
+        <ul id={id} role="listbox" className="absolute inset-x-0 top-[calc(100%+6px)] z-40 max-h-[300px] overflow-y-auto overscroll-contain rounded-[10px] bg-superficie p-1 shadow-[var(--sombra-alta)]">
           {opcoes.map((c, i) => {
             const [nome, uf] = c.split("|");
             return (
@@ -130,12 +127,10 @@ export function CampoCidade({
                   escolher(c);
                 }}
                 onMouseEnter={() => setAtivo(i)}
-                className={`flex cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] ${i === ativo ? "bg-rebaixo" : ""}`}
+                className={`flex min-h-9 cursor-pointer items-baseline gap-1.5 rounded-md px-2.5 py-1.5 text-[14px] pointer-coarse:min-h-11 pointer-coarse:py-2.5 ${i === ativo ? "bg-rebaixo" : ""}`}
               >
-                {!semIcone && <MapPin className="h-4 w-4 shrink-0 text-tinta-3" />}
-                <span className="min-w-0 flex-1 truncate text-tinta">{nome}</span>
-                <span className="num rounded-md bg-rebaixo px-1.5 text-[12px] text-tinta-3">{uf}</span>
-                {CAPITAIS.has(c) && <span className="text-[11px] text-tinta-3">capital</span>}
+                <span className="min-w-0 truncate">{nome}</span>
+                <span className="text-[13px] text-tinta-3">{uf}</span>
               </li>
             );
           })}

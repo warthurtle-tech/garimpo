@@ -562,8 +562,8 @@
     margin-inline: auto;
     padding: 24px 16px calc(96px + env(safe-area-inset-bottom, 0px));
   }
-  /* Conversas: a tela toda é a lista e a conversa, e cada uma rola por dentro. */
-  .pagina:has(> [data-conversas]) {
+  /* Conversas e Oportunidades: a tela toda é a lista e o que está aberto ao lado, e cada parte rola por dentro. */
+  .pagina:has(> :is([data-conversas], [data-mapa])) {
     max-width: none;
     height: calc(100dvh - 57px - env(safe-area-inset-top, 0px));
     padding: 0;
@@ -648,7 +648,7 @@
       height: 100dvh;
       padding: 28px 0 0;
     }
-    .pagina:has(> [data-conversas]) {
+    .pagina:has(> :is([data-conversas], [data-mapa])) {
       height: 100dvh;
       padding: 0;
     }

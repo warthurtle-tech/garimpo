@@ -70,7 +70,7 @@ export function tipoDoLink(href: string | null) {
   if (h.startsWith("mailto:")) return "E-mail";
   if (h.includes("instagram.com")) return "Instagram";
   if (h.includes("maps.google") || h.includes("google.com/maps") || h.includes("goo.gl/maps")) return "Mapa";
-  if (h.startsWith("#")) return "Âncora";
+  if (h.startsWith("#")) return "menu da página";
   return "Link";
 }
 

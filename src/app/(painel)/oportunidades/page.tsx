@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { PainelOportunidades } from "@/components/painel-oportunidades";
+import { Cabecalho, Vazio } from "@/components/ui";
 import { configOferta } from "@/lib/config";
 import { pesoDoSite } from "@/lib/oferta";
 import { carregarOportunidades } from "@/lib/oportunidades";
@@ -8,22 +9,22 @@ import { carregarOportunidades } from "@/lib/oportunidades";
 export const metadata = { title: "Oportunidades" };
 export const dynamic = "force-dynamic";
 
-export default async function Oportunidades({ searchParams }: { searchParams: Promise<{ busca?: string }> }) {
-  const { busca } = await searchParams;
+export default async function Oportunidades() {
   const [{ pistas, buscas, total, cortado }, oferta] = await Promise.all([carregarOportunidades(), configOferta()]);
-  return (
-    <>
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="max-w-[760px]">
-          <p className="text-[15px] text-tinta-3">
-            Tudo o que o Rastro já achou, de todas as buscas e fontes, num mapa só. O calor mostra onde ainda tem gente para abordar e onde você já passou. Clique num negócio e garimpe em volta dele.
-          </p>
-        </div>
-        <Link href="/rastro" className="btn btn-linha btn-sm">
-          Buscar por cidade
-        </Link>
-      </header>
-      <PainelOportunidades pistas={pistas} buscas={buscas} total={total} cortado={cortado} pesoSite={pesoDoSite(oferta.tipo)} buscaInicial={busca} />
-    </>
-  );
+  if (!pistas.length)
+    return (
+      <>
+        <Cabecalho titulo="Oportunidades" />
+        <Vazio
+          titulo="Nenhum lugar ainda"
+          texto="Tudo o que o Rastro achar fica guardado aqui, na lista e no mapa, mesmo o que você não pôs na esteira."
+          acao={
+            <Link href="/rastro" className="btn btn-acao">
+              Fazer a primeira busca
+            </Link>
+          }
+        />
+      </>
+    );
+  return <PainelOportunidades pistas={pistas} buscas={buscas} total={total} cortado={cortado} pesoSite={pesoDoSite(oferta.tipo)} />;
 }

@@ -18,7 +18,7 @@ export const NOVIDADES: Novidade[] = [
       "Vende qualquer coisa: diga o que você vende (site, marketing, produto, serviço…) e a chance no mapa e a IA se ajustam.",
       "Topo novo com o tema claro/escuro numa pílula, e a troca de tema sem piscar (inclusive no mapa).",
       "Ícones de cada tipo de negócio e de cada fonte de busca.",
-      "Rastreamento: veja quem abriu cada prévia, onde clicou (mapa de calor), até onde rolou e quem foi pro WhatsApp.",
+      "Visitas: veja quem abriu cada prévia, onde clicou (mapa de calor), até onde rolou e quem foi pro WhatsApp.",
       "Visão geral nova: números, caminho das etapas com os rostos de cada negócio e o painel dos mais quentes.",
     ],
   },

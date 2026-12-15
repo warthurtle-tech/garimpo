@@ -1,29 +1,25 @@
 "use client";
 
-import { Monitor, Smartphone } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 export type Clique = { x: number; y: number; largura: number | null };
 
 const VISTAS = {
-  computador: { nome: "Computador", largura: 1280, icone: Monitor, cabe: (l: number | null) => (l ?? 1280) >= 640 },
-  celular: { nome: "Celular", largura: 390, icone: Smartphone, cabe: (l: number | null) => (l ?? 1280) < 640 },
+  computador: { nome: "Computador", largura: 1280, cabe: (l: number | null) => (l ?? 1280) >= 640 },
+  celular: { nome: "Celular", largura: 390, cabe: (l: number | null) => (l ?? 1280) < 640 },
 } as const;
 type Vista = keyof typeof VISTAS;
 
-/** Cores do calor: frio (azul) → quente (vermelho). */
+/** Cores do calor: de poucos cliques (âmbar) a muitos (vermelho). */
+const CORES = ["#f5b83d", "#f08a24", "#dc3c22", "#a01818"];
+
 function paleta() {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 1;
   const g = c.getContext("2d")!;
   const gr = g.createLinearGradient(0, 0, 256, 0);
-  gr.addColorStop(0, "rgba(59,130,246,0)");
-  gr.addColorStop(0.2, "#3b82f6");
-  gr.addColorStop(0.45, "#22d3ee");
-  gr.addColorStop(0.65, "#a3e635");
-  gr.addColorStop(0.82, "#facc15");
-  gr.addColorStop(1, "#ef4444");
+  CORES.forEach((c, i) => gr.addColorStop(i / (CORES.length - 1), c));
   g.fillStyle = gr;
   g.fillRect(0, 0, 256, 1);
   return g.getImageData(0, 0, 256, 1).data;
@@ -109,32 +105,26 @@ export function MapaCalor({ html, cliques }: { html: string; cliques: Clique[] }
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Tamanho da tela" className="inline-flex rounded-full border border-linha bg-rebaixo/60 p-1">
-          {(Object.keys(VISTAS) as Vista[]).map((k) => {
-            const I = VISTAS[k].icone;
-            return (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={vista === k}
-                onClick={() => setVista(k)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${vista === k ? "bg-superficie text-tinta shadow-[var(--sombra)]" : "text-tinta-3 hover:text-tinta"}`}
-              >
-                <I className="h-3.5 w-3.5" /> {VISTAS[k].nome} <span className="num text-tinta-3">{porVista[k]}</span>
-              </button>
-            );
-          })}
+        <div className="segmento" role="group" aria-label="Tamanho da tela">
+          {(Object.keys(VISTAS) as Vista[]).map((k) => (
+            <button key={k} type="button" aria-pressed={vista === k} onClick={() => setVista(k)}>
+              {VISTAS[k].nome} <span className="num text-tinta-3">{porVista[k]}</span>
+            </button>
+          ))}
         </div>
-        <span className="flex items-center gap-2 text-[12px] text-tinta-3">
-          pouco
-          <span className="h-2 w-24 rounded-full" style={{ background: "linear-gradient(90deg,#3b82f6,#22d3ee,#a3e635,#facc15,#ef4444)" }} />
-          muito
+        <span className="flex items-center gap-2 text-[13px] text-tinta-3">
+          Poucos cliques
+          <span className="flex overflow-hidden rounded-sm" aria-hidden>
+            {CORES.map((c) => (
+              <span key={c} className="h-2.5 w-4" style={{ background: c }} />
+            ))}
+          </span>
+          Muitos
         </span>
       </div>
-      <div ref={caixa} className="relative max-h-[760px] overflow-y-auto overflow-x-hidden rounded-[14px] border border-linha bg-rebaixo/40">
+      <div ref={caixa} className="relative max-h-[70dvh] overflow-y-auto overflow-x-hidden rounded-lg border border-linha bg-rebaixo">
         <div className="relative mx-auto" style={{ width: v.largura * escala, height: altura * escala }}>
-          <div className="absolute left-0 top-0 origin-top-left" style={{ width: v.largura, height: altura, transform: `scale(${escala})` }}>
+          <div inert className="absolute left-0 top-0 origin-top-left" style={{ width: v.largura, height: altura, transform: `scale(${escala})` }}>
             <iframe ref={quadro} title="Prévia" srcDoc={doc} sandbox="allow-scripts" className="pointer-events-none block border-0 bg-white" style={{ width: v.largura, height: altura }} />
             <canvas ref={tela} className="pointer-events-none absolute inset-0" style={{ width: v.largura, height: altura }} aria-hidden />
           </div>
