@@ -10,7 +10,7 @@ import { enderecosWebhook } from "@/lib/webhooks";
 
 export const metadata = { title: "Conexões" };
 
-const ICONE: Record<GrupoId, NomeIcone> = { checkout: "cartao", whatsapp: "mensagem", rastro: "rastro", email: "email", ia: "brilho", transcricao: "conversas", voz: "robo", publicacao: "link" };
+const ICONE: Record<GrupoId, NomeIcone> = { checkout: "cartao", whatsapp: "mensagem", rastro: "rastro", email: "email", ia: "brilho", transcricao: "conversas", voz: "robo", publicacao: "link", instagram: "previas" };
 
 export default async function Conexoes({ searchParams }: { searchParams: Promise<{ g?: string; p?: string }> }) {
   const { g, p } = await searchParams;

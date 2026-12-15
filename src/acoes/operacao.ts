@@ -15,6 +15,7 @@ import { gerarPrevia } from "@/lib/previas";
 import { apagarBuscaDaMemoria, guardarBusca, ligarAchado } from "@/lib/achados";
 import { buscarPorNome, buscarPorTipo, FONTES_RASTRO, NOME_FONTE, type Lugar, type ProvedorRastroId, type ResultadoRastro } from "@/lib/rastro";
 import { temSiteProprio } from "@/lib/site";
+import { apagarFotosDo } from "@/lib/sites/fotos";
 import { exigirUsuario } from "@/lib/sessao";
 import { normalizarNumero } from "@/lib/telefone";
 import { whatsapp } from "@/lib/whatsapp";
@@ -174,6 +175,7 @@ export async function adicionarLugar(lugar: Lugar, cidade: string): Promise<Resu
       avaliacoes: lugar.totalAvaliacoes,
       linkMaps: lugar.linkMaps,
       placeId: lugar.placeId,
+      horario: lugar.horario,
       origem: "rastro",
     },
     { agente: "RASTRO", agenteNome: u.agenteNome },
@@ -221,6 +223,7 @@ export async function marcarStatusNoMapa(
         avaliacoes: lugar.totalAvaliacoes,
         linkMaps: lugar.linkMaps,
         placeId: lugar.placeId,
+        horario: lugar.horario,
         origem: "rastro",
       },
       { agente: "RASTRO", agenteNome: autor.agenteNome },
@@ -349,6 +352,7 @@ export async function pausarConversa(id: string, pausar: boolean) {
 export async function apagarNegocio(id: string) {
   await exigirUsuario();
   await db.negocio.delete({ where: { id } });
+  await apagarFotosDo(id);
   revalidatePath("/esteira");
   redirect("/esteira");
 }

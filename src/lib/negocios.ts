@@ -3,6 +3,8 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
+import { garantirBriefing } from "@/lib/sites/briefings";
+import { temSiteProprio } from "@/lib/site";
 import { normalizarNumero, variantes } from "@/lib/telefone";
 
 type Cliente = Prisma.TransactionClient | typeof db;
@@ -95,6 +97,8 @@ export type NovoNegocio = {
   foto?: string | null;
   observacoes?: string | null;
   origem?: string;
+  /** Só entra no briefing do site. */
+  horario?: string | null;
 };
 
 /**
@@ -133,6 +137,10 @@ export async function criarNegocio(dados: NovoNegocio, autor: Autor): Promise<{ 
     select: { id: true, nome: true },
   });
   await registrarEvento({ negocioId: n.id, ...autor, tipo: "NEGOCIO_CRIADO", texto: `Entrou na esteira${dados.cidade ? ` (${dados.cidade})` : ""}` });
+  // Lead do Rastro sem site próprio já nasce com o briefing do site pré-preenchido.
+  if (dados.origem === "rastro" && !temSiteProprio(dados.site)) {
+    await garantirBriefing(n.id, { horario: dados.horario }).catch((e) => console.error("[briefing]", e instanceof Error ? e.message : e));
+  }
   return { negocio: n, novo: true };
 }
 

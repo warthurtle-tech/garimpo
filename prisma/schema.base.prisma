@@ -79,6 +79,7 @@ model Negocio {
   previas            Previa[]
   cobrancas          Cobranca[]
   bot                ConversaBot?
+  briefing           Briefing?
 
   @@index([etapa])
   @@index([whatsapp])
@@ -147,6 +148,8 @@ model Previa {
   negocio   Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
   /// Valores que sobrescrevem os do negócio: { "nome": "...", "slogan": "..." }.
   valores   String   @default("{}")
+  /// Site montado pela IA: o HTML próprio desta prévia (null = usa o do modelo).
+  html      String?
   /// RASCUNHO | ENVIADA | APROVADA | DESCARTADA
   status    String   @default("RASCUNHO")
   visitas   Int      @default(0)
@@ -425,4 +428,41 @@ model ConversaBot {
 
   @@index([responderEm])
   @@index([status, ultimaBotEm])
+}
+
+/// Briefing do site de um negócio (um por negócio). Nasce pré-preenchido com o que o
+/// Maps trouxe; daqui a IA monta o site inteiro, que vira uma Previa com HTML próprio.
+model Briefing {
+  id             String    @id @default(cuid())
+  negocioId      String    @unique
+  negocio        Negocio   @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+  servicos       String    @default("")
+  diferenciais   String    @default("")
+  publico        String    @default("")
+  estilo         String    @default("")
+  horario        String    @default("")
+  textos         String    @default("")
+  /// Um link por linha.
+  linksFotos     String    @default("")
+  observacoes    String    @default("")
+  /// Quando alguém conferiu e salvou à mão (null = só o pré-preenchimento).
+  revisadoEm     DateTime?
+  /// Logo e fotos, em dados/sites/{negocioId}/: [{ arquivo, tipo, origem, credito, fonte, largura, altura }]
+  midia          String    @default("[]")
+  /// Cores tiradas do logo e do Instagram: "#1f5c46,#f7f5f0".
+  paleta         String    @default("")
+  /// Bio e legendas do Instagram: material para a IA escrever.
+  instagramTexto String    @default("")
+  midiaEm        DateTime?
+  midiaAviso     String?
+  /// "" | na_fila | gerando | pronto | erro
+  siteStatus     String    @default("")
+  siteEm         DateTime?
+  siteErro       String?
+  /// Quem pediu o site (nome no painel).
+  sitePor        String?
+  criadoEm       DateTime  @default(now())
+  atualizadoEm   DateTime  @updatedAt
+
+  @@index([siteStatus])
 }

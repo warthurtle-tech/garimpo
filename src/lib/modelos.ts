@@ -10,6 +10,8 @@
  * Sem "server-only": a tela de importação usa as mesmas funções.
  */
 
+import { usuarioInstagram } from "@/lib/briefing";
+
 export const VARIAVEIS = [
   { id: "nome", rotulo: "Nome do negócio", exemplo: "Ateliê Lume" },
   { id: "cidade", rotulo: "Cidade", exemplo: "Campinas" },
@@ -24,6 +26,7 @@ export const VARIAVEIS = [
   { id: "maps_link", rotulo: "Link do Google Maps", exemplo: "https://maps.google.com/?cid=..." },
   { id: "site", rotulo: "Site atual", exemplo: "https://..." },
   { id: "instagram", rotulo: "Instagram", exemplo: "@atelielume" },
+  { id: "instagram_link", rotulo: "Link do Instagram", exemplo: "https://instagram.com/atelielume" },
   { id: "foto", rotulo: "Foto (URL)", exemplo: "https://..." },
   { id: "iniciais", rotulo: "Iniciais", exemplo: "BZ" },
   { id: "ano", rotulo: "Ano atual", exemplo: String(new Date().getFullYear()) },
@@ -97,6 +100,7 @@ export type DadosNegocio = {
 export function valoresDoNegocio(n: DadosNegocio): Record<string, string> {
   const fone = (n.whatsapp ?? n.telefone ?? "").replace(/\D/g, "");
   const br = fone.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
+  const perfil = usuarioInstagram(n.instagram, n.site);
   const iniciais = n.nome
     .split(/\s+/)
     .filter((p) => p.length > 2)
@@ -117,6 +121,7 @@ export function valoresDoNegocio(n: DadosNegocio): Record<string, string> {
     maps_link: n.linkMaps ?? "",
     site: n.site ?? "",
     instagram: n.instagram ?? "",
+    instagram_link: perfil ? `https://instagram.com/${perfil}` : "",
     foto: n.foto ?? "",
     iniciais: iniciais || n.nome.slice(0, 2).toUpperCase(),
     ano: String(new Date().getFullYear()),

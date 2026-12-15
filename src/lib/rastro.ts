@@ -1,5 +1,6 @@
 import "server-only";
 
+import { resumirHorario } from "@/lib/briefing";
 import { integracao } from "@/lib/config";
 
 /** Lugar normalizado retornado por qualquer provedor do Rastro. */
@@ -15,6 +16,8 @@ export type Lugar = {
   categoria: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Horário de funcionamento (só o Google Places traz). */
+  horario?: string | null;
   /** Fontes que acharam este lugar (rastro, google_places, serper, osm). */
   fontes?: string[];
 };
@@ -95,6 +98,7 @@ type GooglePlace = {
   googleMapsUri?: string;
   primaryTypeDisplayName?: { text?: string };
   location?: { latitude?: number; longitude?: number };
+  regularOpeningHours?: { weekdayDescriptions?: string[] };
 };
 
 async function buscarGooglePlaces(consulta: string, limite: number, apiKey: string, excluir: string[] = [], perto?: Perto): Promise<Lugar[]> {
@@ -106,7 +110,7 @@ async function buscarGooglePlaces(consulta: string, limite: number, apiKey: stri
       "content-type": "application/json",
       "x-goog-api-key": apiKey,
       "x-goog-fieldmask":
-        "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.websiteUri,places.nationalPhoneNumber,places.internationalPhoneNumber,places.googleMapsUri,places.primaryTypeDisplayName,places.location",
+        "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.websiteUri,places.nationalPhoneNumber,places.internationalPhoneNumber,places.googleMapsUri,places.primaryTypeDisplayName,places.location,places.regularOpeningHours.weekdayDescriptions",
     },
     body: JSON.stringify({
       textQuery: consulta,
@@ -136,6 +140,7 @@ async function buscarGooglePlaces(consulta: string, limite: number, apiKey: stri
       categoria: p.primaryTypeDisplayName?.text ?? null,
       latitude: typeof p.location?.latitude === "number" ? p.location.latitude : null,
       longitude: typeof p.location?.longitude === "number" ? p.location.longitude : null,
+      horario: resumirHorario(p.regularOpeningHours?.weekdayDescriptions),
     }))
     .filter((l) => !(l.placeId && excl.has(l.placeId)));
   return comCoordenadas(lugares).slice(0, limite);
@@ -435,6 +440,7 @@ export function fundirLugar(a: Lugar, b: Lugar): Lugar {
     categoria: a.categoria ?? b.categoria,
     latitude: a.latitude ?? b.latitude,
     longitude: a.longitude ?? b.longitude,
+    horario: a.horario ?? b.horario,
     fontes: [...new Set([...(a.fontes ?? []), ...(b.fontes ?? [])])],
   };
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { corpo, ErroApi, ok, rota } from "@/lib/api";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
+import { apagarFotosDo } from "@/lib/sites/fotos";
 import { normalizarNumero } from "@/lib/telefone";
 
 export const dynamic = "force-dynamic";
@@ -39,5 +40,6 @@ export const PATCH = rota<{ id: string }>(async (req, _, { id }) => {
 
 export const DELETE = rota<{ id: string }>(async (_, __, { id }) => {
   await db.negocio.delete({ where: { id } }).catch(() => null);
+  await apagarFotosDo(id);
   return ok();
 });

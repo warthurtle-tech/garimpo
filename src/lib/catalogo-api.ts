@@ -75,7 +75,7 @@ export const ROTAS: RotaApi[] = [
   { area: "cobrancas", metodo: "PATCH", caminho: "/api/v1/cobrancas/{id}", faz: "Marca como paga (Pix direto) ou cancela.", corpo: { status: "PAGA|CANCELADA" } },
   // Conexões e sistema
   { area: "conexoes", metodo: "GET", caminho: "/api/v1/conexoes", faz: "Provedores ligados e campos preenchidos (segredos só com os 4 últimos caracteres)." },
-  { area: "conexoes", metodo: "PUT", caminho: "/api/v1/conexoes/{grupo}/{provedor}", faz: "Salva as chaves de um provedor e liga. grupo: checkout|whatsapp|rastro|email|ia|transcricao|voz.", corpo: { valores: { accessToken: "APP_USR-…" }, ativar: true } },
+  { area: "conexoes", metodo: "PUT", caminho: "/api/v1/conexoes/{grupo}/{provedor}", faz: "Salva as chaves de um provedor e liga. grupo: checkout|whatsapp|rastro|email|ia|transcricao|voz|publicacao|instagram.", corpo: { valores: { accessToken: "APP_USR-…" }, ativar: true } },
   { area: "conexoes", metodo: "POST", caminho: "/api/v1/conexoes/{grupo}/{provedor}/testar", faz: "Testa as chaves salvas." },
   { area: "sistema", metodo: "GET", caminho: "/api/v1/sistema", faz: "Nome, endereço público e números da semana." },
   { area: "sistema", metodo: "PUT", caminho: "/api/v1/sistema", faz: "Muda nome do sistema, endereço público e validade das prévias.", corpo: { nomeSistema: "Garimpo", appUrl: "https://…", validadePreviaDias: 30 } },

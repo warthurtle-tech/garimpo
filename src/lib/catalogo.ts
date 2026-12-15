@@ -37,7 +37,7 @@ export type Grupo = {
   provedores: Provedor[];
 };
 
-export type GrupoId = "checkout" | "whatsapp" | "rastro" | "email" | "ia" | "transcricao" | "voz" | "publicacao";
+export type GrupoId = "checkout" | "whatsapp" | "rastro" | "email" | "ia" | "transcricao" | "voz" | "publicacao" | "instagram";
 
 export const GRUPOS: Grupo[] = [
   {
@@ -401,6 +401,24 @@ export const GRUPOS: Grupo[] = [
           { id: "projeto", rotulo: "Nome do projeto", exemplo: "garimpo-previas", opcional: true, dica: "Letras minúsculas, números e hífen. Se não existir, o Garimpo cria. Vazio = garimpo-previas." },
           { id: "dominio", rotulo: "Endereço das prévias", exemplo: "https://preview.seudominio.com.br", opcional: true, dica: "Seu domínio na frente das prévias: o link sai como esse-endereço/nome-da-prévia. Precisa de um Worker nesse domínio que repasse para o Pages (veja docs/previas-no-seu-dominio.md). Vazio = nome.projeto.pages.dev." },
           { id: "automatico", rotulo: "Publicar sozinho cada prévia nova", tipo: "booleano", opcional: true },
+        ],
+      },
+    ],
+  },
+  {
+    id: "instagram",
+    nome: "Instagram",
+    pergunta: "De qual conta o sistema consulta o perfil dos leads?",
+    multiplo: false,
+    provedores: [
+      {
+        id: "meta_instagram",
+        nome: "API oficial do Instagram",
+        resumo: "Traz logo, bio e últimas fotos do perfil do lead para montar o site. A sua conta precisa ser profissional e ligada a uma página do Facebook; a do lead também precisa ser profissional.",
+        ondePegar: { texto: "Meta for Developers → Business Discovery", link: "https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login/business-discovery" },
+        campos: [
+          { id: "contaId", rotulo: "ID da sua conta do Instagram", exemplo: "17841400000000000", dica: "O número da conta profissional na API da Meta (não é o @)." },
+          { id: "token", rotulo: "Token de acesso", secreto: true, dica: "De preferência o de usuário do sistema, que não vence. Permissões: instagram_basic, instagram_manage_insights e pages_read_engagement." },
         ],
       },
     ],
