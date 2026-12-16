@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { Campo } from "@/components/blocos";
 import { Enviar } from "@/components/cliente";
-import { Campo } from "@/components/ui";
+import { Escolha } from "@/components/escolhas";
+import { Input } from "@/components/ui/input";
 
 /** "horario_de_abertura" vira "Horario de abertura". */
 const legivel = (v: string) => {
@@ -18,7 +20,7 @@ export function CamposPrevia({ modelos }: { modelos: { id: string; nome: string;
   const m = modelos.find((x) => x.id === id);
   if (!modelos.length)
     return (
-      <p className="text-[14px] text-tinta-2">
+      <p className="text-foreground/80">
         Nenhum modelo ainda.{" "}
         <Link href="/previas/modelos/novo" className="link">
           Importar um modelo
@@ -26,24 +28,16 @@ export function CamposPrevia({ modelos }: { modelos: { id: string; nome: string;
       </p>
     );
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <Campo rotulo="Modelo">
-        <select name="modeloId" value={id} onChange={(e) => setId(e.target.value)} className="campo">
-          {modelos.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.nome}
-            </option>
-          ))}
-        </select>
+        <Escolha name="modeloId" valor={id} aoMudar={setId} opcoes={modelos.map((x) => ({ valor: x.id, rotulo: x.nome }))} />
       </Campo>
       {m?.extras.map((v) => (
         <Campo key={v} rotulo={legivel(v)}>
-          <input name={`v_${v}`} className="campo" />
+          <Input name={`v_${v}`} />
         </Campo>
       ))}
-      <div>
-        <Enviar pendente="Gerando…">Gerar prévia</Enviar>
-      </div>
-    </div>
+      <Enviar pendente="Gerando…">Gerar prévia</Enviar>
+    </>
   );
 }

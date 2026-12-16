@@ -6,7 +6,7 @@ import { Enviar, Form } from "@/components/cliente";
 import { Dias } from "@/components/dias";
 import { Expansivel } from "@/components/gaveta";
 import { Interruptor } from "@/components/interruptor";
-import { Cabecalho, Campo, Linha } from "@/components/ui";
+import { Cabecalho, Campo, Linha } from "@/components/blocos";
 import { configBot } from "@/lib/bot/config";
 import { enviosDeHoje } from "@/lib/conversa";
 import { gastoDeHojeUsd, lerPrecos } from "@/lib/custos";
@@ -43,9 +43,9 @@ function Trava({ id, ligado, titulo, agora, children }: { id: IdTrava; ligado: b
 function Grupo({ titulo, children, nota }: { titulo: string; children: ReactNode; nota?: ReactNode }) {
   return (
     <section className="mb-8">
-      <h2 className="mb-2.5 text-[15px]">{titulo}</h2>
+      <h2 className="mb-2.5">{titulo}</h2>
       <div className="caixa lista">{children}</div>
-      {nota && <p className="mt-2.5 text-[13px] text-tinta-3">{nota}</p>}
+      {nota && <p className="mt-2.5 text-muted-foreground">{nota}</p>}
     </section>
   );
 }
@@ -54,10 +54,10 @@ function DeAte({ min, max, nomes, unidade, minimo }: { min: number; max: number;
   return (
     <div className="grid grid-cols-2 gap-3">
       <Campo rotulo={`De (${unidade})`}>
-        <input name={nomes[0]} type="number" inputMode="numeric" min={minimo} step="any" required defaultValue={min} className="campo num" />
+        <input name={nomes[0]} type="number" inputMode="numeric" min={minimo} step="any" required defaultValue={min} className="campo tabular-nums" />
       </Campo>
       <Campo rotulo={`Até (${unidade})`}>
-        <input name={nomes[1]} type="number" inputMode="numeric" min={minimo} step="any" required defaultValue={max} className="campo num" />
+        <input name={nomes[1]} type="number" inputMode="numeric" min={minimo} step="any" required defaultValue={max} className="campo tabular-nums" />
       </Campo>
     </div>
   );
@@ -93,7 +93,7 @@ export default async function PaginaTravas() {
           }
         >
           <Campo rotulo="Números de teste" dica="Um por linha, com DDD.">
-            <textarea name="numeros" rows={3} inputMode="tel" className="campo num" defaultValue={t.modoTeste.numeros.map(numeroLegivel).join("\n")} />
+            <textarea name="numeros" rows={3} inputMode="tel" className="campo tabular-nums" defaultValue={t.modoTeste.numeros.map(numeroLegivel).join("\n")} />
           </Campo>
         </Trava>
         <Trava
@@ -114,7 +114,7 @@ export default async function PaginaTravas() {
               </>
             }
           >
-            <input name="reaisDia" type="number" inputMode="decimal" step="0.5" min={0.5} required defaultValue={t.teto.reaisDia} className="campo num" />
+            <input name="reaisDia" type="number" inputMode="decimal" step="0.5" min={0.5} required defaultValue={t.teto.reaisDia} className="campo tabular-nums" />
           </Campo>
         </Trava>
       </Grupo>
@@ -141,7 +141,7 @@ export default async function PaginaTravas() {
         />
         <Trava id="limiteDia" ligado={t.limiteDia.ligado} titulo="Limite por dia" agora={t.limiteDia.ligado ? `${hoje} de ${t.limiteDia.valor} hoje.` : `${hoje} hoje, sem limite.`}>
           <Campo rotulo="Mensagens por dia">
-            <input name="valor" type="number" inputMode="numeric" min={1} max={1000} required defaultValue={t.limiteDia.valor} className="campo num" />
+            <input name="valor" type="number" inputMode="numeric" min={1} max={1000} required defaultValue={t.limiteDia.valor} className="campo tabular-nums" />
           </Campo>
         </Trava>
         <Trava
@@ -164,10 +164,10 @@ export default async function PaginaTravas() {
         >
           <div className="grid grid-cols-2 gap-3">
             <Campo rotulo="Das">
-              <input name="inicio" type="time" required defaultValue={t.horario.inicio} className="campo num" />
+              <input name="inicio" type="time" required defaultValue={t.horario.inicio} className="campo tabular-nums" />
             </Campo>
             <Campo rotulo="Às">
-              <input name="fim" type="time" required defaultValue={t.horario.fim} className="campo num" />
+              <input name="fim" type="time" required defaultValue={t.horario.fim} className="campo tabular-nums" />
             </Campo>
           </div>
           <Dias marcados={t.horario.dias} domingo={0} />
@@ -184,12 +184,12 @@ export default async function PaginaTravas() {
             agora={t.iaPorConversa.ligado ? `Até ${t.iaPorConversa.valor} por dia em cada conversa. Depois, a IA para e avisa você.` : "Sem limite por conversa."}
           >
             <Campo rotulo="Mensagens por conversa, por dia">
-              <input name="valor" type="number" inputMode="numeric" min={1} max={50} required defaultValue={t.iaPorConversa.valor} className="campo num" />
+              <input name="valor" type="number" inputMode="numeric" min={1} max={50} required defaultValue={t.iaPorConversa.valor} className="campo tabular-nums" />
             </Campo>
           </Trava>
           <Trava id="iaPorDia" ligado={t.iaPorDia.ligado} titulo="Limite da IA por dia" agora={t.iaPorDia.ligado ? `${iaHoje} de ${t.iaPorDia.valor} hoje, somando todas as conversas.` : `${iaHoje} hoje, sem limite.`}>
             <Campo rotulo="Mensagens por dia">
-              <input name="valor" type="number" inputMode="numeric" min={1} max={1000} required defaultValue={t.iaPorDia.valor} className="campo num" />
+              <input name="valor" type="number" inputMode="numeric" min={1} max={1000} required defaultValue={t.iaPorDia.valor} className="campo tabular-nums" />
             </Campo>
           </Trava>
           <Trava

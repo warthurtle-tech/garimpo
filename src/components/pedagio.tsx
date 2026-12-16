@@ -4,7 +4,7 @@ import { ArrowUpRight, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { LogoMarca } from "@/components/marcas";
-import { Linha } from "@/components/ui";
+import { Linha } from "@/components/blocos";
 
 export type ItemPedagio = { id: string; titulo: string; texto: string; acao: string; link: string; marca: string };
 
@@ -32,7 +32,7 @@ export function ListaPedagio({ itens }: { itens: ItemPedagio[] }) {
   const total = itens.filter((i) => feitos.includes(i.id)).length;
   return (
     <>
-      <p className="mb-2.5 text-[13px] text-tinta-3" role="status">
+      <p className="mb-2.5 text-muted-foreground" role="status">
         {total === itens.length ? "Pedágio pago. Bom garimpo!" : `${total} de ${itens.length} feitos`}
       </p>
       <ul className="caixa lista">
@@ -45,11 +45,11 @@ export function ListaPedagio({ itens }: { itens: ItemPedagio[] }) {
                 <Linha titulo={i.titulo} texto={i.texto}>
                   {feito ? (
                     <button type="button" className="btn btn-fantasma btn-sm" aria-pressed onClick={() => marcar(i.id, false)} aria-label={`Feito: ${i.titulo}. Clique para desmarcar`}>
-                      <Check className="h-4 w-4 text-ok" strokeWidth={2} aria-hidden /> Feito
+                      <Check className="size-4 text-success" strokeWidth={2} aria-hidden /> Feito
                     </button>
                   ) : (
                     <a href={i.link} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm" onClick={() => marcar(i.id, true)}>
-                      {i.acao} <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />
+                      {i.acao} <ArrowUpRight className="size-3.5" aria-hidden />
                     </a>
                   )}
                 </Linha>

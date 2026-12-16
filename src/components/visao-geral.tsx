@@ -1,17 +1,18 @@
+import { SearchIcon } from "lucide-react";
 import Link from "next/link";
 
-import { Icone, type NomeIcone } from "@/components/icones";
-import { Aviso, Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/ui";
+import { Aviso, BotaoLink, Cabecalho, Caixa, Conta, Linha, Linhas, Numeros, quando, Vazio } from "@/components/blocos";
 import { resumoIntegracoes } from "@/lib/config";
 import { db } from "@/lib/db";
 import { AGENTES, brl, ETAPAS, ganhou, type Etapa } from "@/lib/etapas";
 import { numerosDaSemana } from "@/lib/negocios";
 import { conversasEsperando } from "@/lib/pendencias";
+import { cn } from "@/lib/utils";
 
 /** Quantas linhas de cada assunto aparecem antes de virar "mais N". */
 const POR_ASSUNTO = 4;
 
-type Pendencia = { chave: string; icone: NomeIcone; nome: string; texto: string; em: Date | null; href: string; botao: string };
+type Pendencia = { chave: string; nome: string; texto: string; em: Date | null; href: string; botao: string };
 
 /** O conteúdo da Visão geral (separado da sessão para dar para testar a tela sozinha). */
 export async function PainelVisaoGeral() {
@@ -43,7 +44,6 @@ export async function PainelVisaoGeral() {
   const pendencias: Pendencia[] = [
     ...esperando.slice(0, POR_ASSUNTO).map((c) => ({
       chave: `c-${c.negocioId}`,
-      icone: "conversas" as const,
       nome: c.nome,
       texto: c.rascunho ? "Resposta escrita pela IA, falta você enviar" : c.texto,
       em: c.em,
@@ -52,17 +52,15 @@ export async function PainelVisaoGeral() {
     })),
     ...sites.slice(0, POR_ASSUNTO).map(([p, ...outros]) => ({
       chave: `a-${p.id}`,
-      icone: "previas" as const,
       nome: p.negocio.nome,
       texto: outros.length ? `${outros.length + 1} sites prontos, falta escolher um` : p.ia ? `Site feito pelo ${p.ia}, falta aprovar` : "Site pronto, falta aprovar",
       em: p.criadoEm,
       href: `/negocios/${p.negocio.id}#sites`,
       botao: "Conferir",
     })),
-    ...prontas.map((n) => ({ chave: `p-${n.id}`, icone: "enviar" as const, nome: n.nome, texto: "Prévia pronta, falta enviar", em: n.etapaEm, href: `/conversas?n=${n.id}`, botao: "Enviar" })),
+    ...prontas.map((n) => ({ chave: `p-${n.id}`, nome: n.nome, texto: "Prévia pronta, falta enviar", em: n.etapaEm, href: `/conversas?n=${n.id}`, botao: "Enviar" })),
     ...paraMontar.map((n) => ({
       chave: `m-${n.id}`,
-      icone: "livro" as const,
       nome: n.nome,
       texto: n.briefing?.siteStatus === "erro" ? "A IA não conseguiu montar o site" : "Briefing recebido, falta montar a prévia",
       em: n.etapaEm,
@@ -78,66 +76,48 @@ export async function PainelVisaoGeral() {
   ].filter((r) => r.n > 0);
   const qtd = esperando.length + sites.length + qtdProntas + qtdMontar;
 
+  const buscar = (
+    <BotaoLink href="/rastro">
+      <SearchIcon data-icon="inline-start" />
+      Buscar negócios
+    </BotaoLink>
+  );
+
   return (
     <>
-      <Cabecalho
-        titulo="Visão geral"
-        acoes={
-          total ? (
-            <Link href="/rastro" className="btn btn-acao">
-              <Icone nome="busca" /> Buscar negócios
-            </Link>
-          ) : undefined
-        }
-      />
+      <Cabecalho titulo="Visão geral" acoes={total ? buscar : undefined} />
 
       {!resumo.whatsapp?.ativo && (
-        <Aviso tipo="alerta" className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          O WhatsApp está desligado: nada entra nem sai.
-          <Link href="/conexoes?g=whatsapp" className="font-medium underline underline-offset-2">
-            Ligar o WhatsApp
-          </Link>
+        <Aviso tipo="alerta" className="mb-6">
+          O WhatsApp está desligado: nada entra nem sai. <Link href="/conexoes?g=whatsapp">Ligar o WhatsApp</Link>
         </Aviso>
       )}
 
       {!total ? (
-        <Vazio
-          titulo="Nenhum negócio ainda"
-          texto="Procure empresas por ramo e cidade. As que você escolher entram na esteira."
-          acao={
-            <Link href="/rastro" className="btn btn-acao">
-              <Icone nome="busca" /> Buscar negócios
-            </Link>
-          }
-        />
+        <Vazio titulo="Nenhum negócio ainda" texto="Procure empresas por ramo e cidade. As que você escolher entram na esteira." acao={buscar} />
       ) : (
         <div className="flex flex-col gap-6">
-          <Caixa titulo={qtd ? `Precisa de você (${qtd})` : "Precisa de você"} corpo="">
+          <Caixa rente titulo={<>Precisa de você {qtd > 0 && <Conta>{qtd}</Conta>}</>}>
             {pendencias.length ? (
-              <ul className="divide-y divide-linha">
+              <Linhas>
                 {pendencias.map((p) => (
-                  <li key={p.chave} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-                    <Icone nome={p.icone} className="h-[18px] w-[18px] shrink-0 text-tinta-3 max-sm:hidden" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium">{p.nome}</span>
-                      <span className="block truncate text-[13px] text-tinta-3">{p.texto}</span>
-                    </span>
-                    {p.em && <span className="num shrink-0 text-[13px] text-tinta-3 max-sm:hidden">{quando(p.em)}</span>}
-                    <Link href={p.href} className="btn btn-linha btn-sm min-w-[92px]" aria-label={`${p.botao}: ${p.nome}`}>
+                  <Linha key={p.chave} curta titulo={p.nome} texto={p.texto}>
+                    {p.em && <span className="text-muted-foreground tabular-nums max-sm:hidden">{quando(p.em)}</span>}
+                    <BotaoLink href={p.href} variant="outline" size="sm" className="min-w-24" aria-label={`${p.botao}: ${p.nome}`}>
                       {p.botao}
-                    </Link>
-                  </li>
+                    </BotaoLink>
+                  </Linha>
                 ))}
                 {restam.length > 0 && (
-                  <li className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-3 text-[13px] sm:px-5">
+                  <div role="listitem" className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
                     {restam.map((r) => (
-                      <Link key={r.texto} href={r.href} className="link toque">
+                      <Link key={r.texto} href={r.href} className="link pointer-coarse:py-2">
                         Mais {r.n} {r.texto}
                       </Link>
                     ))}
-                  </li>
+                  </div>
                 )}
-              </ul>
+              </Linhas>
             ) : (
               <Vazio dentro titulo="Tudo em dia" texto="Nenhuma conversa esperando, nenhum site para aprovar e nenhuma prévia parada." />
             )}
@@ -153,15 +133,21 @@ export async function PainelVisaoGeral() {
           />
 
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-            <Caixa titulo="Esteira" corpo="">
+            <Caixa titulo="Esteira" rente>
               <ul className="py-1.5">
                 {etapas.map((e) => {
                   const v = conta[e.id] ?? 0;
                   return (
                     <li key={e.id}>
-                      <Link href={`/esteira#${e.id}`} className="linha-clicavel flex h-9 items-center justify-between gap-3 px-4 text-[14px] focus-visible:outline-offset-[-2px] sm:px-5">
-                        <span className={v ? "" : "text-tinta-3"}>{e.nome}</span>
-                        <span className={`num ${v ? "font-medium" : "text-tinta-3"}`}>{v}</span>
+                      <Link
+                        href={`/esteira#${e.id}`}
+                        className={cn(
+                          "flex min-h-9 items-center justify-between gap-3 px-4 transition-colors hover:bg-muted focus-visible:-outline-offset-2 sm:px-5 pointer-coarse:min-h-11",
+                          !v && "text-muted-foreground",
+                        )}
+                      >
+                        {e.nome}
+                        <span className={cn("tabular-nums", v && "font-medium")}>{v}</span>
                       </Link>
                     </li>
                   );
@@ -169,23 +155,15 @@ export async function PainelVisaoGeral() {
               </ul>
             </Caixa>
 
-            <Caixa titulo="Últimos acontecimentos" corpo="">
+            <Caixa titulo="Últimos acontecimentos" rente>
               {ultimos.length ? (
-                <ol className="divide-y divide-linha">
+                <Linhas>
                   {ultimos.map((e) => (
-                    <li key={e.id}>
-                      <Link href={`/negocios/${e.negocio.id}`} className="linha-clicavel flex items-baseline gap-4 px-4 py-2.5 focus-visible:outline-offset-[-2px] sm:px-5">
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[14px] font-medium">{e.negocio.nome}</span>
-                          <span className="block truncate text-[13px] text-tinta-3">
-                            {autor(e)}: {e.midia === "audio" ? (e.transcricao ?? "mensagem de voz") : e.texto}
-                          </span>
-                        </span>
-                        <span className="num shrink-0 text-[13px] text-tinta-3">{quando(e.criadoEm)}</span>
-                      </Link>
-                    </li>
+                    <Linha key={e.id} curta href={`/negocios/${e.negocio.id}`} titulo={e.negocio.nome} texto={`${autor(e)}: ${e.midia === "audio" ? (e.transcricao ?? "mensagem de voz") : e.texto}`}>
+                      <span className="text-muted-foreground tabular-nums">{quando(e.criadoEm)}</span>
+                    </Linha>
                   ))}
-                </ol>
+                </Linhas>
               ) : (
                 <Vazio dentro titulo="Nada aconteceu ainda" texto="O que você, o bot e os clientes fizerem aparece aqui." />
               )}

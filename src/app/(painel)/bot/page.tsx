@@ -6,7 +6,7 @@ import { Enviar, Form } from "@/components/cliente";
 import { Dias } from "@/components/dias";
 import { Expansivel } from "@/components/gaveta";
 import { Interruptor } from "@/components/interruptor";
-import { Cabecalho, Caixa, Campo, dataHora, Linha, quando, Vazio } from "@/components/ui";
+import { Cabecalho, Caixa, Campo, dataHora, Linha, quando, Vazio } from "@/components/blocos";
 import { CHAVE_PROMPT, configBot, type ConfigBot } from "@/lib/bot/config";
 import { ativo, configConversa } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -41,7 +41,7 @@ export default async function PaginaBot({ searchParams }: { searchParams: Promis
         >
           <Interruptor ligado={cfg.ligado} acao={ligarBot} rotulo="Bot" />
         </Linha>
-        <Suspense fallback={<p className="px-4 py-3 text-[13px] text-tinta-3 sm:px-5">Conferindo WhatsApp, IA e roteiros…</p>}>
+        <Suspense fallback={<p className="px-4 py-3 text-muted-foreground sm:px-5">Conferindo WhatsApp, IA e roteiros…</p>}>
           <Preparo cfg={cfg} />
         </Suspense>
       </section>
@@ -74,26 +74,26 @@ async function Preparo({ cfg }: { cfg: ConfigBot }) {
   const pronto: string[] = [];
 
   if (wa.estado === "conectado") pronto.push("WhatsApp");
-  else if (wa.estado === "sem_configuracao") falta.push({ texto: "Falta ligar o WhatsApp.", href: "/conexoes?g=whatsapp", botao: "Ligar", cor: "bg-erro" });
-  else if (wa.estado === "fora_do_ar") falta.push({ texto: "O programa do WhatsApp não responde: nada entra nem sai.", href: "/conexoes?g=whatsapp", botao: "Conferir", cor: "bg-erro" });
-  else falta.push({ texto: wa.estado === "reconectando" ? "O WhatsApp está reconectando." : "O WhatsApp está desconectado. Leia o QR code com o celular.", href: "/conversas", botao: "Conectar", cor: wa.estado === "reconectando" ? "bg-alerta" : "bg-erro" });
+  else if (wa.estado === "sem_configuracao") falta.push({ texto: "Falta ligar o WhatsApp.", href: "/conexoes?g=whatsapp", botao: "Ligar", cor: "bg-destructive" });
+  else if (wa.estado === "fora_do_ar") falta.push({ texto: "O programa do WhatsApp não responde: nada entra nem sai.", href: "/conexoes?g=whatsapp", botao: "Conferir", cor: "bg-destructive" });
+  else falta.push({ texto: wa.estado === "reconectando" ? "O WhatsApp está reconectando." : "O WhatsApp está desconectado. Leia o QR code com o celular.", href: "/conversas", botao: "Conectar", cor: wa.estado === "reconectando" ? "bg-warning" : "bg-destructive" });
 
   if (ia) pronto.push("IA");
-  else falta.push({ texto: "Falta uma IA com chave: é ela que escreve as respostas.", href: "/conexoes?g=ia", botao: "Ligar", cor: "bg-erro" });
+  else falta.push({ texto: "Falta uma IA com chave: é ela que escreve as respostas.", href: "/conexoes?g=ia", botao: "Ligar", cor: "bg-destructive" });
 
   if ((sites?.valor.trim().length ?? 0) > 200) pronto.push("roteiro");
-  else falta.push({ texto: "O roteiro de sites está vazio: o bot não sabe o que dizer.", href: "/bot?ver=roteiros", botao: "Escrever", cor: "bg-erro" });
+  else falta.push({ texto: "O roteiro de sites está vazio: o bot não sabe o que dizer.", href: "/bot?ver=roteiros", botao: "Escrever", cor: "bg-destructive" });
 
   if (cfg.numeroAlerta) pronto.push(`avisos para ${numeroLegivel(cfg.numeroAlerta)}`);
-  else falta.push({ texto: "Falta o seu número: o bot não consegue chamar você.", href: "/bot#quem", botao: "Colocar", cor: "bg-erro" });
+  else falta.push({ texto: "Falta o seu número: o bot não consegue chamar você.", href: "/bot#quem", botao: "Colocar", cor: "bg-destructive" });
 
   if (checkout) pronto.push("link de pagamento");
-  else falta.push({ texto: "Sem um jeito de receber ligado, ele pede para você mandar o link de pagamento.", href: "/conexoes?g=checkout", botao: "Ligar", cor: "bg-alerta" });
+  else falta.push({ texto: "Sem um jeito de receber ligado, ele pede para você mandar o link de pagamento.", href: "/conexoes?g=checkout", botao: "Ligar", cor: "bg-warning" });
 
   if (cc.somenteTeste) {
     const [primeiro, ...resto] = cc.numerosTeste;
     const quem = resto.length ? `${numeroLegivel(primeiro)} e mais ${resto.length}` : numeroLegivel(primeiro);
-    falta.push({ texto: primeiro ? `Modo teste ligado: só responde ${quem}.` : "Modo teste ligado sem nenhum número: ele não responde ninguém.", href: "/travas", botao: "Ver travas", cor: "bg-alerta" });
+    falta.push({ texto: primeiro ? `Modo teste ligado: só responde ${quem}.` : "Modo teste ligado sem nenhum número: ele não responde ninguém.", href: "/travas", botao: "Ver travas", cor: "bg-warning" });
   }
 
   return (
@@ -101,13 +101,13 @@ async function Preparo({ cfg }: { cfg: ConfigBot }) {
       {falta.map((x) => (
         <div key={x.href} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
           <span className={`ponto ${x.cor}`} aria-hidden />
-          <p className="min-w-0 flex-1 text-[14px]">{x.texto}</p>
+          <p className="min-w-0 flex-1">{x.texto}</p>
           <Link href={x.href} className="btn btn-linha btn-sm">
             {x.botao}
           </Link>
         </div>
       ))}
-      {pronto.length > 0 && <p className="px-4 py-3 text-[13px] text-tinta-3 sm:px-5">Pronto: {pronto.join(", ")}.</p>}
+      {pronto.length > 0 && <p className="px-4 py-3 text-muted-foreground sm:px-5">Pronto: {pronto.join(", ")}.</p>}
     </>
   );
 }
@@ -119,7 +119,7 @@ function Ajustes({ cfg }: { cfg: ConfigBot }) {
   return (
     <>
       <section className="mb-8">
-        <h2 className="mb-2.5 text-[15px]">O que ele começa sozinho</h2>
+        <h2 className="mb-2.5">O que ele começa sozinho</h2>
         <div className="caixa lista">
           <Expansivel
             dentro
@@ -131,7 +131,7 @@ function Ajustes({ cfg }: { cfg: ConfigBot }) {
             <Form acao={salvarBot} className="flex max-w-[420px] flex-col gap-4">
               <div className="grid grid-cols-2 gap-3">
                 <Campo rotulo="Das">
-                  <select name="horaInicio" defaultValue={f.horaInicio} className="campo num">
+                  <select name="horaInicio" defaultValue={f.horaInicio} className="campo tabular-nums">
                     {horas(0, 23).map((h) => (
                       <option key={h} value={h}>
                         {h}h
@@ -140,7 +140,7 @@ function Ajustes({ cfg }: { cfg: ConfigBot }) {
                   </select>
                 </Campo>
                 <Campo rotulo="Às">
-                  <select name="horaFim" defaultValue={f.horaFim} className="campo num">
+                  <select name="horaFim" defaultValue={f.horaFim} className="campo tabular-nums">
                     {horas(1, 24).map((h) => (
                       <option key={h} value={h}>
                         {h}h
@@ -187,7 +187,7 @@ function Ajustes({ cfg }: { cfg: ConfigBot }) {
               <input name="nomeDono" maxLength={60} defaultValue={cfg.nomeDono} className="campo" />
             </Campo>
             <Campo rotulo="Seu WhatsApp para avisos" dica="Recebe pedidos de ajuda do bot, pagamentos e falhas.">
-              <input name="numeroAlerta" type="tel" inputMode="tel" defaultValue={cfg.numeroAlerta ? numeroLegivel(cfg.numeroAlerta) : ""} className="campo num" placeholder="(54) 99999-9999" />
+              <input name="numeroAlerta" type="tel" inputMode="tel" defaultValue={cfg.numeroAlerta ? numeroLegivel(cfg.numeroAlerta) : ""} className="campo tabular-nums" placeholder="(54) 99999-9999" />
             </Campo>
             <div className="sm:col-span-2">
               <Campo rotulo="Quando você responde pessoalmente">
@@ -205,17 +205,17 @@ function Ajustes({ cfg }: { cfg: ConfigBot }) {
         <Expansivel titulo="Ritmo e números ignorados" resumo={`Espera ${cfg.esperaSeg} s para responder · sai por ${cfg.pausaHoras} h quando você assume`} acao="Ajustar">
           <Form acao={salvarBot} className="grid gap-4 sm:grid-cols-2">
             <Campo rotulo="Esperar antes de responder (segundos)" dica="Junta mensagens mandadas em sequência.">
-              <input name="esperaSeg" type="number" inputMode="numeric" min={5} max={120} required defaultValue={cfg.esperaSeg} className="campo num" />
+              <input name="esperaSeg" type="number" inputMode="numeric" min={5} max={120} required defaultValue={cfg.esperaSeg} className="campo tabular-nums" />
             </Campo>
             <Campo rotulo="Sair quando você assume (horas)" dica="Depois disso, ele volta a responder.">
-              <input name="pausaHoras" type="number" inputMode="numeric" min={1} max={72} required defaultValue={cfg.pausaHoras} className="campo num" />
+              <input name="pausaHoras" type="number" inputMode="numeric" min={1} max={72} required defaultValue={cfg.pausaHoras} className="campo tabular-nums" />
             </Campo>
             <Campo rotulo="Máximo de respostas por hora" dica="Por conversa. Evita ficar falando com outro robô.">
-              <input name="maxRespostasHora" type="number" inputMode="numeric" min={5} max={100} required defaultValue={cfg.maxRespostasHora} className="campo num" />
+              <input name="maxRespostasHora" type="number" inputMode="numeric" min={5} max={100} required defaultValue={cfg.maxRespostasHora} className="campo tabular-nums" />
             </Campo>
             <div className="sm:col-span-2">
               <Campo rotulo="Números que ele nunca responde" dica="Um por linha, com DDD: família, fornecedores.">
-                <textarea name="ignorarNumeros" rows={3} inputMode="tel" className="campo num" defaultValue={cfg.ignorarNumeros.map(numeroLegivel).join("\n")} />
+                <textarea name="ignorarNumeros" rows={3} inputMode="tel" className="campo tabular-nums" defaultValue={cfg.ignorarNumeros.map(numeroLegivel).join("\n")} />
               </Campo>
             </div>
             <div className="sm:col-span-2">
@@ -224,7 +224,7 @@ function Ajustes({ cfg }: { cfg: ConfigBot }) {
           </Form>
         </Expansivel>
         <Expansivel titulo="Assumir ou devolver pelo celular" resumo="Responder já tira o bot da conversa; #bot devolve" acao="Ver">
-          <ul className="flex max-w-[60ch] list-disc flex-col gap-1.5 pl-5 text-[14px] text-tinta-2">
+          <ul className="flex max-w-[60ch] list-disc flex-col gap-1.5 pl-5 text-foreground/80">
             <li>Respondeu no meio da conversa: o bot sai dela por {cfg.pausaHoras === 1 ? "1 hora" : `${cfg.pausaHoras} horas`}.</li>
             <li>
               Mande <strong className="font-medium">#bot</strong> na conversa do cliente para o bot voltar.
@@ -246,7 +246,7 @@ async function Roteiros() {
   ] as const;
   return (
     <section>
-      <p className="mb-4 text-[14px] text-tinta-2">O que o bot sabe e como conversa. Ele escolhe o roteiro pelo assunto e troca se perceber que é o outro.</p>
+      <p className="mb-4 text-foreground/80">O que o bot sabe e como conversa. Ele escolhe o roteiro pelo assunto e troca se perceber que é o outro.</p>
       <div className="flex flex-col gap-3">
         {lista.map((r) => (
           <Expansivel key={r.id} titulo={r.nome} resumo={r.valor.trim().split("\n")[0] || r.vazio} aberto={r.id === "sites"}>
@@ -296,9 +296,9 @@ async function Conversas({ quantas }: { quantas: number }) {
             <li key={c.id}>
               <Link href={`/conversas?n=${c.negocio.id}`} className="linha-clicavel flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 focus-visible:outline-offset-[-2px] sm:px-5">
                 <span className="min-w-0 flex-1 basis-[220px]">
-                  <span className="block text-[15px] font-medium [overflow-wrap:anywhere]">{c.negocio.nome}</span>
-                  <span className="block text-[13px] text-tinta-3">{apoio.join(" · ")}</span>
-                  {motivo && <span className="block text-[13px] text-alerta [overflow-wrap:anywhere]">{motivo}</span>}
+                  <span className="block font-medium wrap-anywhere">{c.negocio.nome}</span>
+                  <span className="block text-muted-foreground">{apoio.join(" · ")}</span>
+                  {motivo && <span className="block text-warning wrap-anywhere">{motivo}</span>}
                 </span>
                 <span className={`selo ${cor}`}>{nome}</span>
               </Link>

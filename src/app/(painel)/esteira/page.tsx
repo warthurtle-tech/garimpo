@@ -1,12 +1,11 @@
-import Link from "next/link";
+import { SearchIcon } from "lucide-react";
 
+import { BotaoLink, Cabecalho, quando, Vazio } from "@/components/blocos";
 import { BuscaViva } from "@/components/busca-viva";
 import { Atualizar } from "@/components/cliente";
 import { FormNegocio, SOBRE_O_CADASTRO } from "@/components/form-negocio";
 import { Gaveta } from "@/components/gaveta";
-import { Icone } from "@/components/icones";
 import { Quadro, type Cartao } from "@/components/quadro";
-import { Cabecalho, quando, Vazio } from "@/components/ui";
 import { db } from "@/lib/db";
 import type { StatusSite } from "@/lib/briefing";
 import { brl, NOME_MOTIVO, type Motivo } from "@/lib/etapas";
@@ -64,13 +63,14 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
           titulo="Esteira"
           acoes={
             <>
-              {(cartoes.length > 0 || q) && <BuscaViva rotulo="Buscar nome ou cidade" className="w-[220px] max-sm:order-last max-sm:w-full" />}
-              <Gaveta rotulo="Cadastrar" botao="btn btn-linha" titulo="Cadastrar negócio" descricao={SOBRE_O_CADASTRO}>
+              {(cartoes.length > 0 || q) && <BuscaViva rotulo="Buscar nome ou cidade" className="w-56 max-sm:order-last max-sm:w-full" />}
+              <Gaveta rotulo="Cadastrar" variant="outline" titulo="Cadastrar negócio" descricao={SOBRE_O_CADASTRO}>
                 <FormNegocio />
               </Gaveta>
-              <Link href="/rastro" className="btn btn-acao">
-                <Icone nome="busca" /> Buscar no Maps
-              </Link>
+              <BotaoLink href="/rastro">
+                <SearchIcon data-icon="inline-start" />
+                Buscar no Maps
+              </BotaoLink>
             </>
           }
         />

@@ -5,7 +5,7 @@ import { restaurarPrecos, salvarPrecosAcao } from "@/acoes/travas";
 import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Expansivel } from "@/components/gaveta";
 import { GraficoDias } from "@/components/grafico-dias";
-import { Aviso, Barras, Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/ui";
+import { Aviso, Barras, Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/blocos";
 import { GRUPOS } from "@/lib/catalogo";
 import { enderecoPublico } from "@/lib/config";
 import { lerPrecos, resumoCustos, type Periodo } from "@/lib/custos";
@@ -100,7 +100,7 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
               {r.porTipo.length ? (
                 <Barras itens={r.porTipo.map((x) => ({ chave: x.tipo, nome: x.nome, dica: contar(x.chamadas, "uso", "usos"), valor: dinheiro(reais(x.usd)), tamanho: x.usd }))} />
               ) : (
-                <p className="text-[14px] text-tinta-3">Nenhum gasto no período.</p>
+                <p className="text-muted-foreground">Nenhum gasto no período.</p>
               )}
             </Caixa>
             <Caixa titulo="Com quem gastou mais" corpo={r.porNegocio.length ? "" : undefined}>
@@ -110,14 +110,14 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
                     const miolo = (
                       <>
                         <span className="min-w-0 truncate">{x.nome === "(apagado)" ? "Negócio apagado" : x.nome}</span>
-                        <span className="num shrink-0 text-tinta-2">{dinheiro(reais(x.usd))}</span>
+                        <span className="tabular-nums shrink-0 text-foreground/80">{dinheiro(reais(x.usd))}</span>
                       </>
                     );
                     const classe = "flex min-h-11 items-center justify-between gap-4 px-4 py-2 text-[14px] sm:px-5";
                     return (
                       <li key={x.id}>
                         {x.nome === "(apagado)" ? (
-                          <div className={`${classe} text-tinta-3`}>{miolo}</div>
+                          <div className={`${classe} text-muted-foreground`}>{miolo}</div>
                         ) : (
                           <Link href={`/conversas?n=${x.id}`} className={`linha-clicavel focus-visible:outline-offset-[-2px] ${classe}`}>
                             {miolo}
@@ -128,7 +128,7 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
                   })}
                 </ul>
               ) : (
-                <p className="text-[14px] text-tinta-3">Nenhuma conversa com gasto no período.</p>
+                <p className="text-muted-foreground">Nenhuma conversa com gasto no período.</p>
               )}
             </Caixa>
           </div>
@@ -138,12 +138,12 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
       <div className="space-y-3">
         {r.porModelo.length > 0 && (
           <Expansivel titulo="Serviços usados" resumo={[...new Set(r.porModelo.map((x) => servico(x.provedor, x.grupo)))].join(", ")} acao="Ver">
-            <ul className="lista -mx-4 border-t border-linha sm:-mx-5">
+            <ul className="lista -mx-4 border-t border-border sm:-mx-5">
               {r.porModelo.map((x) => (
                 <li key={`${x.grupo}-${x.provedor}-${x.modelo}`} className="flex items-center justify-between gap-4 px-4 py-3 last:pb-0 sm:px-5">
                   <div className="min-w-0">
-                    <p className="text-[14px] font-medium [overflow-wrap:anywhere]">{x.modelo || servico(x.provedor, x.grupo)}</p>
-                    <p className="num text-[13px] text-tinta-3">
+                    <p className="font-medium wrap-anywhere">{x.modelo || servico(x.provedor, x.grupo)}</p>
+                    <p className="tabular-nums text-muted-foreground">
                       {[
                         x.modelo && servico(x.provedor, x.grupo),
                         contar(x.chamadas, "uso", "usos"),
@@ -155,7 +155,7 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
                         .join(" · ")}
                     </p>
                   </div>
-                  <span className="num shrink-0 text-[14px]">{x.usd === 0 && x.provedor === "local" ? "Grátis" : dinheiro(reais(x.usd))}</span>
+                  <span className="tabular-nums shrink-0">{x.usd === 0 && x.provedor === "local" ? "Grátis" : dinheiro(reais(x.usd))}</span>
                 </li>
               ))}
             </ul>
@@ -164,19 +164,19 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
 
         {r.agentes.length > 0 && (
           <Expansivel titulo="Programas de fora" resumo="Quem usa o Garimpo com uma chave de acesso" acao="Ver">
-            <ul className="lista -mx-4 border-y border-linha sm:-mx-5">
+            <ul className="lista -mx-4 border-y border-border sm:-mx-5">
               {r.agentes.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5">
                   <div className="min-w-0">
-                    <p className="truncate text-[14px] font-medium">{a.nome}</p>
-                    <p className="text-[13px] text-tinta-3">{[a.chamadasApi ? contar(a.chamadasApi, "uso", "usos") : "Nunca usado", a.ultimoUsoEm ? `último ${quando(a.ultimoUsoEm)}` : null, !a.ativa && "chave desligada"].filter(Boolean).join(", ")}</p>
+                    <p className="truncate font-medium">{a.nome}</p>
+                    <p className="text-muted-foreground">{[a.chamadasApi ? contar(a.chamadasApi, "uso", "usos") : "Nunca usado", a.ultimoUsoEm ? `último ${quando(a.ultimoUsoEm)}` : null, !a.ativa && "chave desligada"].filter(Boolean).join(", ")}</p>
                   </div>
-                  <span className="num shrink-0 text-[14px] text-tinta-2">{a.reportes ? dinheiro(reais(a.usd)) : "Custo não informado"}</span>
+                  <span className="tabular-nums shrink-0 text-foreground/80">{a.reportes ? dinheiro(reais(a.usd)) : "Custo não informado"}</span>
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-[14px] text-tinta-2">Esses programas gastam na conta de quem os usa. Para o valor aparecer aqui, cole este pedido nas instruções do programa:</p>
-            <pre className="codigo mt-3 max-h-40 !whitespace-pre-wrap [overflow-wrap:anywhere]">{pedido}</pre>
+            <p className="mt-4 text-foreground/80">Esses programas gastam na conta de quem os usa. Para o valor aparecer aqui, cole este pedido nas instruções do programa:</p>
+            <pre className="codigo mt-3 max-h-40 !whitespace-pre-wrap wrap-anywhere">{pedido}</pre>
             <div className="mt-3 flex flex-wrap gap-2">
               <Copiar texto={pedido} rotulo="Copiar pedido" />
               <Link href="/chaves" className="btn btn-fantasma btn-sm">
@@ -188,25 +188,25 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
 
         <Expansivel ancora="precos" titulo="Tabela de preços" resumo={`Dólar a ${dinheiro(precos.dolar)}, ${contar(modelos.length, "modelo", "modelos")}`}>
           <Form acao={salvarPrecosAcao} className="flex flex-col gap-6">
-            <p className="max-w-[68ch] text-[14px] text-tinta-2">O Garimpo calcula os gastos com estes preços, em dólar. Conferidos em 30/11/2026: se um serviço mudar o preço, atualize aqui.</p>
-            <label className="flex items-center justify-between gap-4 text-[14px] font-medium sm:w-[300px]">
+            <p className="max-w-[68ch] text-foreground/80">O Garimpo calcula os gastos com estes preços, em dólar. Conferidos em 30/11/2026: se um serviço mudar o preço, atualize aqui.</p>
+            <label className="flex items-center justify-between gap-4 font-medium sm:w-[300px]">
               Dólar em reais
-              <input name="dolar" defaultValue={precos.dolar.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} inputMode="decimal" className="campo num max-w-[110px]" />
+              <input name="dolar" defaultValue={precos.dolar.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} inputMode="decimal" className="campo tabular-nums max-w-[110px]" />
             </label>
             <TabelaPrecos titulo="Modelos de texto" unidade="Dólares por 1 milhão de tokens">
-              <div className="grid grid-cols-[minmax(0,1fr)_76px_76px] gap-2 text-[13px] text-tinta-3 sm:grid-cols-[minmax(0,1fr)_110px_110px]">
+              <div className="grid grid-cols-[minmax(0,1fr)_76px_76px] gap-2 text-muted-foreground sm:grid-cols-[minmax(0,1fr)_110px_110px]">
                 <span>Modelo</span>
                 <span>Lidos</span>
                 <span>Escritos</span>
               </div>
               {[...modelos.map(([m, x]) => ({ m, entrada: String(x.entrada), saida: String(x.saida) })), { m: "", entrada: "", saida: "" }, { m: "", entrada: "", saida: "" }].map(({ m, entrada, saida }, i) => (
                 <div key={`${m}-${i}`} className="grid grid-cols-[minmax(0,1fr)_76px_76px] gap-2 sm:grid-cols-[minmax(0,1fr)_110px_110px]">
-                  <input name="ia_modelo" defaultValue={m} placeholder="Outro modelo" aria-label="Modelo" className="campo text-[14px]" />
-                  <input name="ia_entrada" defaultValue={entrada.replace(".", ",")} inputMode="decimal" aria-label={`Tokens lidos, ${m || "outro modelo"}`} className="campo num text-[14px]" />
-                  <input name="ia_saida" defaultValue={saida.replace(".", ",")} inputMode="decimal" aria-label={`Tokens escritos, ${m || "outro modelo"}`} className="campo num text-[14px]" />
+                  <input name="ia_modelo" defaultValue={m} placeholder="Outro modelo" aria-label="Modelo" className="campo" />
+                  <input name="ia_entrada" defaultValue={entrada.replace(".", ",")} inputMode="decimal" aria-label={`Tokens lidos, ${m || "outro modelo"}`} className="campo tabular-nums" />
+                  <input name="ia_saida" defaultValue={saida.replace(".", ",")} inputMode="decimal" aria-label={`Tokens escritos, ${m || "outro modelo"}`} className="campo tabular-nums" />
                 </div>
               ))}
-              <p className="text-[13px] text-tinta-3">Para tirar um modelo, apague o nome dele.</p>
+              <p className="text-muted-foreground">Para tirar um modelo, apague o nome dele.</p>
             </TabelaPrecos>
             <div className="grid gap-6 lg:grid-cols-2">
               <TabelaPrecos titulo="Ouvir áudios" unidade="Dólares por hora de áudio">
@@ -224,7 +224,7 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
               <Enviar pendente="Salvando…">Salvar preços</Enviar>
             </div>
           </Form>
-          <form action={restaurarPrecos} className="mt-5 border-t border-linha pt-4">
+          <form action={restaurarPrecos} className="mt-5 border-t border-border pt-4">
             <Confirmar titulo="Restaurar os preços originais?" aviso="Os preços que você mudou aqui se perdem." sim="Restaurar preços" className="btn btn-linha btn-sm">
               Restaurar preços originais
             </Confirmar>
@@ -238,8 +238,8 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
 function TabelaPrecos({ titulo, unidade, children }: { titulo: string; unidade: string; children: ReactNode }) {
   return (
     <fieldset>
-      <legend className="text-[14px] font-medium">{titulo}</legend>
-      <p className="mb-2.5 text-[13px] text-tinta-3">{unidade}</p>
+      <legend className="font-medium">{titulo}</legend>
+      <p className="mb-2.5 text-muted-foreground">{unidade}</p>
       <div className="grid gap-2">{children}</div>
     </fieldset>
   );
@@ -247,11 +247,11 @@ function TabelaPrecos({ titulo, unidade, children }: { titulo: string; unidade: 
 
 function Preco({ nome, campo, valor }: { nome: string; campo: string; valor: number }) {
   return (
-    <label className="grid grid-cols-[minmax(0,1fr)_76px] items-center gap-3 text-[14px] sm:grid-cols-[minmax(0,1fr)_110px]">
+    <label className="grid grid-cols-[minmax(0,1fr)_76px] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_110px]">
       <span className="truncate" title={nome}>
         {nome}
       </span>
-      <input name={campo} defaultValue={String(valor).replace(".", ",")} inputMode="decimal" className="campo num text-[14px]" />
+      <input name={campo} defaultValue={String(valor).replace(".", ",")} inputMode="decimal" className="campo tabular-nums" />
     </label>
   );
 }

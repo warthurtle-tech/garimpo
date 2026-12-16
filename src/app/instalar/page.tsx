@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { instalar } from "@/acoes/acesso";
 import { CampoSenha, Enviar, Form } from "@/components/cliente";
 import { TelaAcesso } from "@/components/tela-acesso";
-import { Campo } from "@/components/ui";
+import { Campo } from "@/components/blocos";
 import { instalado } from "@/lib/config";
 import { ehSqlite } from "@/lib/db";
 
@@ -26,7 +26,7 @@ export default async function Instalar() {
           <input name="sistema" className="campo" placeholder="Garimpo" maxLength={40} autoComplete="off" />
         </Campo>
         <Enviar className="btn btn-acao btn-lg mt-1 w-full">Criar conta</Enviar>
-        <p className="text-[13px] text-tinta-3">{ehSqlite() ? "Os dados ficam neste computador, na pasta dados." : "Os dados ficam no seu Postgres."}</p>
+        <p className="text-muted-foreground">{ehSqlite() ? "Os dados ficam neste computador, na pasta dados." : "Os dados ficam no seu Postgres."}</p>
       </Form>
     </TelaAcesso>
   );

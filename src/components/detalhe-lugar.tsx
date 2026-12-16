@@ -9,7 +9,7 @@ import { juntar, nomeFonte } from "@/components/fontes-rastro";
 import { ehCelular, textoNota } from "@/components/lugar";
 import { MenuAcoes } from "@/components/menu-acoes";
 import type { LugarPista } from "@/components/painel-oportunidades";
-import { SeloEtapa } from "@/components/ui";
+import { SeloEtapa } from "@/components/blocos";
 import { ganhou, NOME_ETAPA, ordemEtapa, type Etapa } from "@/lib/etapas";
 import type { BuscaResumo } from "@/lib/oportunidades";
 import { classificarSite } from "@/lib/site";
@@ -85,39 +85,39 @@ export function DetalheLugar({
         if (e.key === "Escape" && !document.querySelector(":popover-open, dialog[open]")) aoVoltar();
       }}
     >
-      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-linha px-2">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-2">
         <button type="button" onClick={aoVoltar} className="btn btn-fantasma btn-sm">
-          <ChevronLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden /> {voltarPara}
+          <ChevronLeft className="size-4" aria-hidden /> {voltarPara}
         </button>
         {posicao >= 0 && quantos > 1 && (
           <div className="flex items-center gap-1">
-            <span className="num mr-1 text-[13px] text-tinta-3">
+            <span className="tabular-nums mr-1 text-muted-foreground">
               {(posicao + 1).toLocaleString("pt-BR")} de {quantos.toLocaleString("pt-BR")}
             </span>
             <button type="button" onClick={() => aoAndar(-1)} className="btn btn-fantasma btn-sm btn-icone" aria-label="Lugar anterior" title="Lugar anterior">
-              <ChevronUp className="h-4 w-4" strokeWidth={1.8} />
+              <ChevronUp className="size-4" />
             </button>
             <button type="button" onClick={() => aoAndar(1)} className="btn btn-fantasma btn-sm btn-icone" aria-label="Próximo lugar" title="Próximo lugar">
-              <ChevronDown className="h-4 w-4" strokeWidth={1.8} />
+              <ChevronDown className="size-4" />
             </button>
           </div>
         )}
       </div>
 
       <div ref={corpo} className="rolagem min-h-0 flex-1 px-4 pb-8 pt-5 lg:px-5">
-        <h2 ref={titulo} tabIndex={-1} className="text-[20px] leading-7 outline-none [overflow-wrap:anywhere]">
+        <h2 ref={titulo} tabIndex={-1} className="text-xl leading-7 outline-none wrap-anywhere">
           {l.nome}
         </h2>
-        <p className="text-[14px] text-tinta-3 [overflow-wrap:anywhere]">{[l.categoria, l.pista.cidade].filter(Boolean).join(" · ")}</p>
+        <p className="text-muted-foreground wrap-anywhere">{[l.categoria, l.pista.cidade].filter(Boolean).join(" · ")}</p>
         {etapa ? (
           <p className="mt-2">
             <SeloEtapa etapa={etapa} nome={NOME_ETAPA[etapa as Etapa] ?? etapa} />
           </p>
         ) : (
           boa && (
-            <p className="mt-2 text-[14px]">
+            <p className="mt-2">
               <span className="selo selo-ok mr-1.5">Boa chance</span>
-              <span className="text-tinta-2">{porque}</span>
+              <span className="text-foreground/80">{porque}</span>
             </p>
           )
         )}
@@ -137,7 +137,7 @@ export function DetalheLugar({
               Abrir no WhatsApp
             </a>
           )}
-          <MenuAcoes rotulo={<MoreHorizontal className="h-[18px] w-[18px]" aria-hidden />} nome="Mais ações" desligado={ocupado}>
+          <MenuAcoes rotulo={<MoreHorizontal className="size-[18px]" aria-hidden />} nome="Mais ações" desligado={ocupado}>
             {marcas.map(([m, nome]) => (
               <button key={m} type="button" onClick={() => aoMarcar(m)}>
                 {nome}
@@ -154,7 +154,7 @@ export function DetalheLugar({
               </button>
             ) : (
               !(etapa && ganhou(etapa)) && (
-                <button type="button" onClick={() => aoMarcar("DESCARTADO")} className="text-erro">
+                <button type="button" onClick={() => aoMarcar("DESCARTADO")} className="text-destructive">
                   Descartar
                 </button>
               )
@@ -162,14 +162,14 @@ export function DetalheLugar({
           </MenuAcoes>
         </div>
 
-        <dl className="mt-6 divide-y divide-linha border-y border-linha text-[14px]">
+        <dl className="mt-6 divide-y divide-border border-y border-border">
           <Dado nome="Telefone">
             {l.telefone ? (
               <>
-                <a href={`tel:${l.telefone.replace(/[^\d+]/g, "")}`} className="link num">
+                <a href={`tel:${l.telefone.replace(/[^\d+]/g, "")}`} className="link tabular-nums">
                   {numeroLegivel(l.telefone)}
                 </a>{" "}
-                <span className="text-tinta-3">{celular ? "celular" : "fixo"}</span>
+                <span className="text-muted-foreground">{celular ? "celular" : "fixo"}</span>
               </>
             ) : (
               "Não achamos"
@@ -177,7 +177,7 @@ export function DetalheLugar({
           </Dado>
           <Dado nome="Site">
             {site.url ? (
-              <a href={site.url} target="_blank" rel="noopener noreferrer" className="link [overflow-wrap:anywhere]">
+              <a href={site.url} target="_blank" rel="noopener noreferrer" className="link wrap-anywhere">
                 {site.exibicao}
               </a>
             ) : (
@@ -186,7 +186,7 @@ export function DetalheLugar({
           </Dado>
           <Dado nome="Nota">
             {nota ? (
-              <span className="num">
+              <span className="tabular-nums">
                 {nota}
                 {!!l.totalAvaliacoes && ` em ${l.totalAvaliacoes.toLocaleString("pt-BR")} ${l.totalAvaliacoes === 1 ? "avaliação" : "avaliações"}`}
               </span>
@@ -202,26 +202,26 @@ export function DetalheLugar({
             Buscar ao redor deste lugar
           </button>
         ) : (
-          <p className="mt-5 text-[13px] text-tinta-3">Este lugar veio sem posição no mapa.</p>
+          <p className="mt-5 text-muted-foreground">Este lugar veio sem posição no mapa.</p>
         )}
 
         {buscas.length > 0 && (
           <>
-            <h3 className="mt-7 text-[14px]">Buscas em que apareceu</h3>
-            <ul className="mt-1.5 space-y-1 text-[13px]">
+            <h3 className="mt-7">Buscas em que apareceu</h3>
+            <ul className="mt-1.5 space-y-1">
               {buscas.slice(0, 5).map((b) => (
                 <li key={b.id} className="flex items-baseline justify-between gap-3">
-                  <button type="button" onClick={() => aoVerBusca(b.id)} className="link min-w-0 text-left [overflow-wrap:anywhere]">
+                  <button type="button" onClick={() => aoVerBusca(b.id)} className="link min-w-0 text-left wrap-anywhere">
                     {nomeBusca(b)}
                   </button>
-                  <span className="num shrink-0 text-tinta-3">{dia(b.criadaEm)}</span>
+                  <span className="tabular-nums shrink-0 text-muted-foreground">{dia(b.criadaEm)}</span>
                 </li>
               ))}
             </ul>
           </>
         )}
         {l.pista.fontes.length > 0 && (
-          <p className="mt-5 text-[13px] text-tinta-3">
+          <p className="mt-5 text-muted-foreground">
             Achado em {juntar(l.pista.fontes.map(nomeFonte))}. Visto pela primeira vez em {dia(l.pista.primeiraVez)}.
           </p>
         )}
@@ -233,8 +233,8 @@ export function DetalheLugar({
 function Dado({ nome, children }: { nome: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[84px_minmax(0,1fr)] gap-3 py-2.5">
-      <dt className="text-tinta-3">{nome}</dt>
-      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
+      <dt className="text-muted-foreground">{nome}</dt>
+      <dd className="min-w-0 wrap-anywhere">{children}</dd>
     </div>
   );
 }

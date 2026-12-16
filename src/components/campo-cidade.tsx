@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
+
+import { Autocomplete, AutocompleteContent, AutocompleteInput, AutocompleteItem } from "@/components/ui/autocomplete";
 
 const CAPITAIS = new Set(["Rio Branco|AC", "Maceió|AL", "Macapá|AP", "Manaus|AM", "Salvador|BA", "Fortaleza|CE", "Brasília|DF", "Vitória|ES", "Goiânia|GO", "São Luís|MA", "Cuiabá|MT", "Campo Grande|MS", "Belo Horizonte|MG", "Belém|PA", "João Pessoa|PB", "Curitiba|PR", "Recife|PE", "Teresina|PI", "Rio de Janeiro|RJ", "Natal|RN", "Porto Alegre|RS", "Porto Velho|RO", "Boa Vista|RR", "Florianópolis|SC", "São Paulo|SP", "Aracaju|SE", "Palmas|TO"]);
 
@@ -15,27 +17,9 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
  * Campo de cidade com as 5.570 cidades do Brasil (IBGE): filtra enquanto digita,
  * setas + Enter escolhem. Sai no formato "Campinas, SP". Texto livre também vale.
  */
-export function CampoCidade({
-  name = "cidade",
-  valor,
-  aoMudar,
-  className = "campo",
-  placeholder = "Cidade",
-  required,
-}: {
-  name?: string;
-  valor?: string;
-  aoMudar?: (v: string) => void;
-  className?: string;
-  placeholder?: string;
-  required?: boolean;
-}) {
+export function CampoCidade({ name = "cidade", valor, aoMudar, placeholder = "Cidade", ...campo }: Omit<ComponentProps<typeof AutocompleteInput>, "value" | "defaultValue" | "onChange" | "render"> & { valor?: string; aoMudar?: (v: string) => void }) {
   const [texto, setTexto] = useState(valor ?? "");
   const [lista, setLista] = useState<string[]>([]);
-  const [aberto, setAberto] = useState(false);
-  const [ativo, setAtivo] = useState(0);
-  const id = useId();
-  const caixa = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (valor !== undefined) setTexto(valor);
@@ -59,83 +43,30 @@ export function CampoCidade({
     return [...comeca, ...contem].slice(0, 8);
   }, [texto, lista]);
 
-  const escolher = (c: string) => {
-    const [nome, uf] = c.split("|");
-    const v = `${nome}, ${uf}`;
-    setTexto(v);
-    aoMudar?.(v);
-    setAberto(false);
-  };
-
-  useEffect(() => {
-    const fora = (e: MouseEvent) => !caixa.current?.contains(e.target as Node) && setAberto(false);
-    document.addEventListener("mousedown", fora);
-    return () => document.removeEventListener("mousedown", fora);
-  }, []);
-
-  const mostrar = aberto && opcoes.length > 0;
   return (
-    <div ref={caixa} className="relative w-full">
-      <input
-        name={name}
-        value={texto}
-        required={required}
-        placeholder={placeholder}
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={mostrar}
-        aria-controls={id}
-        aria-autocomplete="list"
-        aria-activedescendant={mostrar ? `${id}-${ativo}` : undefined}
-        className={className}
-        onFocus={() => {
-          void carregar().then(setLista);
-          setAberto(true);
+    <Autocomplete
+      items={opcoes}
+      mode="none"
+      autoHighlight
+      value={texto}
+      itemToStringValue={(c: string) => c.replace("|", ", ")}
+      onValueChange={(v) => {
+        setTexto(v);
+        aoMudar?.(v);
+      }}
+    >
+      <AutocompleteInput {...campo} name={name} placeholder={placeholder} autoComplete="off" onFocus={() => void carregar().then(setLista)} />
+      <AutocompleteContent>
+        {(c: string) => {
+          const [nome, uf] = c.split("|");
+          return (
+            <AutocompleteItem key={c} value={c}>
+              <span className="min-w-0 truncate">{nome}</span>
+              <span className="text-muted-foreground">{uf}</span>
+            </AutocompleteItem>
+          );
         }}
-        onChange={(e) => {
-          setTexto(e.target.value);
-          aoMudar?.(e.target.value);
-          setAtivo(0);
-          setAberto(true);
-        }}
-        onKeyDown={(e) => {
-          if (!mostrar) return;
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
-            setAtivo((a) => (a + 1) % opcoes.length);
-          } else if (e.key === "ArrowUp") {
-            e.preventDefault();
-            setAtivo((a) => (a - 1 + opcoes.length) % opcoes.length);
-          } else if (e.key === "Enter") {
-            e.preventDefault();
-            escolher(opcoes[ativo]);
-          } else if (e.key === "Escape") setAberto(false);
-        }}
-      />
-      {mostrar && (
-        <ul id={id} role="listbox" className="absolute inset-x-0 top-[calc(100%+6px)] z-40 max-h-[300px] overflow-y-auto overscroll-contain rounded-[10px] bg-superficie p-1 shadow-[var(--sombra-alta)]">
-          {opcoes.map((c, i) => {
-            const [nome, uf] = c.split("|");
-            return (
-              <li
-                key={c}
-                id={`${id}-${i}`}
-                role="option"
-                aria-selected={i === ativo}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  escolher(c);
-                }}
-                onMouseEnter={() => setAtivo(i)}
-                className={`flex min-h-9 cursor-pointer items-baseline gap-1.5 rounded-md px-2.5 py-1.5 text-[14px] pointer-coarse:min-h-11 pointer-coarse:py-2.5 ${i === ativo ? "bg-rebaixo" : ""}`}
-              >
-                <span className="min-w-0 truncate">{nome}</span>
-                <span className="text-[13px] text-tinta-3">{uf}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+      </AutocompleteContent>
+    </Autocomplete>
   );
 }

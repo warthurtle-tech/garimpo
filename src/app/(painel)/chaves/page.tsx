@@ -2,7 +2,7 @@ import { revogarChave } from "@/acoes/material";
 import { ChaveNova } from "@/components/chave-nova";
 import { Confirmar, Copiar } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
-import { Cabecalho, Linha, quando, Vazio } from "@/components/ui";
+import { Cabecalho, Linha, quando, Vazio } from "@/components/blocos";
 import { AREAS, ROTAS } from "@/lib/catalogo-api";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -33,11 +33,11 @@ export default async function Chaves() {
           {chaves.map((c) => (
             <li key={c.id}>
               <Linha
-                titulo={<span className={c.ativa ? "" : "text-tinta-3"}>{c.nome}</span>}
+                titulo={<span className={c.ativa ? "" : "text-muted-foreground"}>{c.nome}</span>}
                 selo={!c.ativa && <span className="selo">Cancelada</span>}
                 texto={
                   <>
-                    <span className="num">{c.prefixo}…</span> {c.ultimoUsoEm ? `usada ${quando(c.ultimoUsoEm)}` : "nunca usada"}
+                    <span className="tabular-nums">{c.prefixo}…</span> {c.ultimoUsoEm ? `usada ${quando(c.ultimoUsoEm)}` : "nunca usada"}
                   </>
                 }
               >
@@ -57,20 +57,20 @@ export default async function Chaves() {
       )}
 
       <section className="mt-8">
-        <h2 className="text-[15px]">Ligar um agente</h2>
+        <h2>Ligar um agente</h2>
         <div className="caixa lista mt-2.5">
           <Trecho titulo="Cole isto no agente" sub="Troque <CHAVE> pela chave criada aqui." texto={pedido} />
           <Trecho titulo="Testar a chave no terminal" sub="Responde com o mapa da API." texto={teste} />
           <Expansivel dentro titulo="O que a API alcança" resumo={`${ROTAS.length} rotas em ${areas.length} áreas.`} acao="Ver">
-            <dl className="grid gap-x-4 gap-y-2 text-[14px] sm:grid-cols-[130px_minmax(0,1fr)]">
+            <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[130px_minmax(0,1fr)]">
               {areas.map((a) => (
                 <div key={a} className="sm:contents">
                   <dt className="font-medium">{NOME_AREA[a] ?? a.charAt(0).toUpperCase() + a.slice(1)}</dt>
-                  <dd className="text-tinta-2">{AREAS[a]}</dd>
+                  <dd className="text-foreground/80">{AREAS[a]}</dd>
                 </div>
               ))}
             </dl>
-            <a href="/api/v1/openapi.json" target="_blank" className="link mt-4 inline-block text-[14px]">
+            <a href="/api/v1/openapi.json" target="_blank" className="link mt-4 inline-block">
               Abrir a lista completa (OpenAPI)
             </a>
           </Expansivel>
@@ -85,12 +85,12 @@ function Trecho({ titulo, sub, texto }: { titulo: string; sub: string; texto: st
     <div className="px-4 py-3.5 sm:px-5">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[15px] font-medium">{titulo}</p>
-          <p className="text-[13px] text-tinta-3">{sub}</p>
+          <p className="font-medium">{titulo}</p>
+          <p className="text-muted-foreground">{sub}</p>
         </div>
         <Copiar texto={texto} />
       </div>
-      <pre className="codigo mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{texto}</pre>
+      <pre className="codigo mt-3 whitespace-pre-wrap wrap-anywhere">{texto}</pre>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { ListaPedagio, type ItemPedagio } from "@/components/pedagio";
-import { Cabecalho } from "@/components/ui";
+import { Cabecalho } from "@/components/blocos";
 
 export const metadata = { title: "Pedágio" };
 

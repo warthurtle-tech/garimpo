@@ -1,16 +1,28 @@
 "use client";
 
-import { ChevronDown, ImagePlus, Search, Trash2 } from "lucide-react";
+import { ChevronDownIcon, ImagePlusIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { buscarFotosDoLead, cancelarSites, enviarFotoDoLead, gerarSiteDoLead, mudarFotoDoLead, salvarBriefing, type RespostaSite } from "@/acoes/sites";
-import { Atualizar, DoisTextos } from "@/components/cliente";
+import { Aviso, Campo } from "@/components/blocos";
+import { BotaoIcone } from "@/components/botao-icone";
+import { Atualizar, DoisTextos, Esperando, SEM_RESPOSTA } from "@/components/cliente";
 import { EscolherIa } from "@/components/escolher-ia";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { FieldGroup } from "@/components/ui/field";
+import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { CAMPOS_BRIEFING, NOME_ORIGEM, type Foto, type StatusSite, type TextosBriefing } from "@/lib/briefing";
 import { nomeIa, type EscolhaIa } from "@/lib/sites/assinaturas";
 import type { SituacaoSites } from "@/lib/sites/montador";
+import { cn } from "@/lib/utils";
 
 type Props = {
   negocioId: string;
@@ -42,7 +54,6 @@ const LINKS = CAMPOS_BRIEFING.find((c) => c.id === "linksFotos")!;
 /** O site do negócio: as prévias prontas, o briefing e o botão que monta. */
 export function BriefingSite(p: Props) {
   const router = useRouter();
-  const id = useId();
   const [aberto, setAberto] = useState(p.aberto);
   const [textos, setTextos] = useState(p.textos);
   const [salvo, setSalvo] = useState(p.textos);
@@ -90,7 +101,7 @@ export function BriefingSite(p: Props) {
         receber(r);
         if (r.ok) depois?.(r);
       } catch {
-        setRetorno({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." });
+        setRetorno({ ok: false, mensagem: SEM_RESPOSTA });
       } finally {
         setFazendo(null);
         router.refresh();
@@ -134,183 +145,190 @@ export function BriefingSite(p: Props) {
 
   const preenchidos = CAMPOS_BRIEFING.filter((c) => textos[c.id].trim()).length;
   const resumo = [`${preenchidos} de ${CAMPOS_BRIEFING.length} campos`, fotos.length ? `${fotos.length} ${fotos.length === 1 ? "imagem" : "imagens"}` : "sem imagens"].join(", ");
-  const selo = criando ? { texto: p.status === "na_fila" ? "Na fila" : "Montando", classe: "selo-info" } : p.status === "erro" ? { texto: "Não saiu", classe: "selo-erro" } : null;
+  const selo = criando ? ({ texto: p.status === "na_fila" ? "Na fila" : "Montando", tom: "info" } as const) : p.status === "erro" ? ({ texto: "Não saiu", tom: "destructive" } as const) : null;
+
+  const recados: ({ texto: ReactNode; tipo?: "info" | "ok" | "erro" } | false)[] = [
+    p.status === "gerando" && { texto: `${p.quem && p.quem !== "api" ? `O ${nomeIa(p.quem)} está` : "A IA está"} montando a página. Leva alguns minutos; pode sair daqui.` },
+    p.status === "na_fila" && { texto: porqueEspera ?? "Começa assim que uma IA estiver livre." },
+    p.status === "erro" && !!p.erro && !fazendo && { texto: p.erro, tipo: "erro" },
+    !criando && !retorno && !!p.sites.aviso && (!p.sites.pode || !deNovo) && {
+      texto: (
+        <>
+          {p.sites.aviso} <Link href="/conexoes?g=ia">Abrir Conexões</Link>
+        </>
+      ),
+    },
+    !!retorno?.mensagem && { texto: retorno.mensagem, tipo: retorno.ok ? "ok" : "erro" },
+    ...(retorno?.avisos ?? []).map((texto) => ({ texto })),
+  ];
+  const aVista = recados.filter((r) => !!r);
 
   const campo = (c: (typeof CAMPOS_BRIEFING)[number]) => (
-    <label key={c.id} className="block">
-      <span className="mb-1.5 block text-[14px] font-medium">{c.rotulo}</span>
-      <textarea value={textos[c.id]} onChange={(e) => setTextos((t) => ({ ...t, [c.id]: e.target.value }))} rows={c.linhas} maxLength={4000} placeholder={`Ex.: ${c.exemplo}`} aria-describedby={`${id}-${c.id}`} className="campo [field-sizing:content]" style={{ minHeight: `${c.linhas * 23 + 20}px` }} />
-      <span id={`${id}-${c.id}`} className="mt-1 block text-[13px] text-tinta-3">
-        {c.dica}
-      </span>
-    </label>
+    <Campo key={c.id} rotulo={c.rotulo} dica={c.dica}>
+      <Textarea value={textos[c.id]} onChange={(e) => setTextos((t) => ({ ...t, [c.id]: e.target.value }))} maxLength={4000} placeholder={`Ex.: ${c.exemplo}`} style={{ minHeight: `${c.linhas * 20 + 18}px` }} />
+    </Campo>
   );
 
   return (
-    <section id="sites" className="caixa scroll-mt-6 max-lg:scroll-mt-20" aria-labelledby={`${id}-t`}>
+    <Card id="sites" className="scroll-mt-6 gap-0 py-0 max-lg:scroll-mt-20">
       {criando && <Atualizar segundos={5} />}
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2.5">
-          <h2 id={`${id}-t`} className="text-[15px]">
-            Site
-          </h2>
-          {selo && <span className={`selo ${selo.classe}`}>{selo.texto}</span>}
-        </div>
-        <div className="flex items-center gap-2 max-sm:w-full">
-          {p.status === "na_fila" ? (
-            <button type="button" className="btn btn-linha btn-sm" onClick={cancelar} disabled={!!fazendo}>
-              Tirar da fila
-            </button>
-          ) : criando ? null : (
-            <>
-              <EscolherIa ias={p.sites.ias} valor={ia} aoMudar={setIa} desligado={!!fazendo} className="campo-sm max-sm:flex-1 sm:w-auto" />
-              <button type="button" className={`btn btn-sm ${deNovo ? "btn-linha" : "btn-acao"}`} onClick={gerar} disabled={!!fazendo || !p.sites.pode}>
-                <DoisTextos um={deNovo ? "Gerar de novo" : "Gerar site"} outro="Enviando…" trocado={fazendo === "gerar"} />
-              </button>
-            </>
-          )}
-        </div>
-      </header>
-
-      <Linhas
-        linhas={[
-          p.status === "gerando" && { texto: `${p.quem && p.quem !== "api" ? `O ${nomeIa(p.quem)} está` : "A IA está"} montando a página. Leva alguns minutos; pode sair daqui.` },
-          p.status === "na_fila" && { texto: porqueEspera ?? "Começa assim que uma IA estiver livre." },
-          p.status === "erro" && !!p.erro && !fazendo && { texto: p.erro, erro: true },
-          !criando && !retorno && !!p.sites.aviso && (!p.sites.pode || !deNovo) && {
-            texto: (
+      <CardHeader className="items-center py-3.5 max-sm:has-data-[slot=card-action]:grid-cols-1">
+        <CardTitle className="flex items-center gap-2">
+          Site
+          {selo && <Badge variant={selo.tom}>{selo.texto}</Badge>}
+        </CardTitle>
+        {(p.status === "na_fila" || !criando) && (
+          <CardAction className="row-span-1 flex items-center gap-2 self-center max-sm:col-start-1 max-sm:row-start-2 max-sm:mt-2 max-sm:w-full">
+            {p.status === "na_fila" ? (
+              <Button variant="outline" size="sm" onClick={cancelar} disabled={!!fazendo}>
+                Tirar da fila
+              </Button>
+            ) : (
               <>
-                {p.sites.aviso}{" "}
-                <Link className="link" href="/conexoes?g=ia">
-                  Abrir Conexões
-                </Link>
+                <EscolherIa ias={p.sites.ias} valor={ia} aoMudar={setIa} desligado={!!fazendo} size="sm" className="max-sm:flex-1 sm:w-auto" />
+                <Button variant={deNovo ? "outline" : "default"} size="sm" onClick={gerar} disabled={!!fazendo || !p.sites.pode}>
+                  <DoisTextos um={deNovo ? "Gerar de novo" : "Gerar site"} outro={<Esperando />} trocado={fazendo === "gerar"} />
+                </Button>
               </>
-            ),
-          },
-          !!retorno?.mensagem && { texto: retorno.mensagem, erro: !retorno.ok, ok: retorno.ok },
-          ...(retorno?.avisos ?? []).map((a) => ({ texto: a })),
-        ]}
-      />
+            )}
+          </CardAction>
+        )}
+      </CardHeader>
 
-      {p.children && <div className="border-t border-linha p-4 sm:p-5">{p.children}</div>}
+      {aVista.length > 0 && (
+        <CardContent className="gap-2 pb-4">
+          {aVista.map((r, n) => (
+            <Aviso key={n} tipo={r.tipo}>
+              <span className="whitespace-pre-line wrap-anywhere">{r.texto}</span>
+            </Aviso>
+          ))}
+        </CardContent>
+      )}
 
-      <div id="briefing" className="scroll-mt-6 border-t border-linha max-lg:scroll-mt-20">
-        <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} aria-controls={id} className="linha-clicavel flex min-h-[56px] w-full items-center gap-3 rounded-b-[11px] px-4 py-2.5 text-left focus-visible:outline-offset-[-2px] sm:px-5">
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-medium">Briefing</span>
-            <span className="block text-[13px] text-tinta-3">
+      {p.children && <CardContent className="border-t py-4 sm:py-5">{p.children}</CardContent>}
+
+      <Collapsible open={aberto} onOpenChange={setAberto} id="briefing" className="scroll-mt-6 border-t max-lg:scroll-mt-20">
+        <Item variant="row" render={<CollapsibleTrigger />} className="text-left hover:bg-muted">
+          <ItemContent>
+            <ItemTitle>Briefing</ItemTitle>
+            <ItemDescription>
               {resumo}
               {!p.revisado && preenchidos > 0 && ". Preenchido sozinho, confira antes de gerar."}
-            </span>
+            </ItemDescription>
+          </ItemContent>
+          <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
+            <span className="max-sm:sr-only">{aberto ? "Fechar" : "Editar"}</span>
+            <ChevronDownIcon className={cn("size-4 transition-transform duration-200 ease-curva", aberto && "rotate-180")} aria-hidden />
           </span>
-          <span className="text-[13px] text-tinta-3 max-sm:hidden">{aberto ? "Fechar" : "Editar"}</span>
-          <ChevronDown className={`h-4 w-4 shrink-0 text-tinta-3 transition-transform duration-200 ease-[var(--curva)] ${aberto ? "rotate-180" : ""}`} aria-hidden />
-        </button>
-        <div id={id} className="expande" data-aberto={aberto}>
-          <div className="min-h-0 overflow-hidden" inert={!aberto}>
-            <div className="flex flex-col gap-6 px-4 pb-5 pt-2 sm:px-5">
-              <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">{TEXTOS.map(campo)}</div>
+        </Item>
+        <CollapsibleContent keepMounted className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-curva data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none">
+          <FieldGroup className="px-4 pt-2 pb-5 sm:px-5">
+            <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">{TEXTOS.map(campo)}</div>
 
-              <div
-                className="border-t border-linha pt-5"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  enviar([...e.dataTransfer.files]);
-                }}
-                onPaste={(e) => e.clipboardData.files.length && enviar([...e.clipboardData.files])}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                  <h3 className="text-[14px] font-medium tracking-normal">Logo e fotos</h3>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-linha btn-sm" onClick={buscar} disabled={!!fazendo}>
-                      <Search className="h-3.5 w-3.5" aria-hidden />
-                      <DoisTextos um="Buscar no Instagram e no Google" outro="Buscando…" trocado={fazendo === "buscar"} />
-                    </button>
-                    <button type="button" className="btn btn-linha btn-sm" onClick={() => arquivos.current?.click()} disabled={!!fazendo}>
-                      <ImagePlus className="h-3.5 w-3.5" aria-hidden />
-                      <DoisTextos um="Enviar imagens" outro="Enviando…" trocado={fazendo === "enviar"} />
-                    </button>
-                    <input
-                      ref={arquivos}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      hidden
-                      aria-label="Enviar logo ou fotos"
-                      onChange={(e) => {
-                        enviar([...(e.target.files ?? [])]);
-                        e.target.value = "";
-                      }}
-                    />
-                  </div>
+            <Separator />
+
+            <section
+              aria-label="Logo e fotos"
+              className="flex flex-col gap-4"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                enviar([...e.dataTransfer.files]);
+              }}
+              onPaste={(e) => e.clipboardData.files.length && enviar([...e.clipboardData.files])}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <h3 className="font-medium tracking-normal">Logo e fotos</h3>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={buscar} disabled={!!fazendo}>
+                    <SearchIcon data-icon="inline-start" />
+                    <DoisTextos um="Buscar no Instagram e no Google" outro={<Esperando texto="Buscando…" />} trocado={fazendo === "buscar"} />
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => arquivos.current?.click()} disabled={!!fazendo}>
+                    <ImagePlusIcon data-icon="inline-start" />
+                    <DoisTextos um="Enviar imagens" outro={<Esperando texto="Enviando…" />} trocado={fazendo === "enviar"} />
+                  </Button>
+                  <input
+                    ref={arquivos}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    hidden
+                    aria-label="Enviar logo ou fotos"
+                    onChange={(e) => {
+                      enviar([...(e.target.files ?? [])]);
+                      e.target.value = "";
+                    }}
+                  />
                 </div>
-                {fotos.length ? (
-                  <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {fotos.map((f) => {
-                      const logo = f.tipo === "logo";
-                      return (
-                        <li key={f.arquivo}>
-                          <div className="relative">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={`/api/fotos/${p.negocioId}/${f.arquivo}`} alt={logo ? "Logo do negócio" : `Foto: ${NOME_ORIGEM[f.origem]}`} width={f.largura} height={f.altura} loading="lazy" className={`aspect-square w-full rounded-lg border border-linha bg-rebaixo ${logo ? "object-contain p-2" : "object-cover"}`} />
-                            {logo && <span className="selo absolute left-1.5 top-1.5">Logo</span>}
-                          </div>
-                          <div className="mt-1 flex items-center justify-between">
-                            <button type="button" className="min-h-8 truncate text-left text-[13px] text-tinta-2 hover:text-tinta pointer-coarse:min-h-11" disabled={!!fazendo} onClick={() => mudar(f, logo ? "foto" : "logo")}>
-                              {logo ? "Não é o logo" : "Usar como logo"}
-                            </button>
-                            <button type="button" className="btn btn-fantasma btn-sm btn-icone -mr-1.5" disabled={!!fazendo} onClick={() => mudar(f, "remover")} aria-label={logo ? "Remover logo" : "Remover foto"}>
-                              <Trash2 className="h-4 w-4" strokeWidth={1.8} aria-hidden />
-                            </button>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="mt-3 rounded-lg border border-dashed border-linha-forte px-4 py-5 text-[14px] text-tinta-3">
-                    Nenhuma imagem. Busque no Instagram e no Google ou envie as suas.<span className="pointer-coarse:hidden"> Arrastar para cá e colar com Ctrl+V também funcionam.</span>
-                  </p>
-                )}
-                {paleta && (
-                  <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-tinta-3">
-                    Cores da marca
-                    {paleta.split(",").map((c) => (
-                      <span key={c} className="h-5 w-5 rounded-md border border-linha" style={{ background: c }} title={c}>
-                        <span className="sr-only">{c}</span>
-                      </span>
-                    ))}
-                  </p>
-                )}
-                {p.avisoFotos && !retorno && <p className="mt-3 whitespace-pre-line text-[13px] text-tinta-3">{p.avisoFotos}</p>}
-                <div className="mt-5">{campo(LINKS)}</div>
               </div>
+              {fotos.length ? (
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {fotos.map((f) => {
+                    const logo = f.tipo === "logo";
+                    return (
+                      <li key={f.arquivo} className="flex flex-col gap-1">
+                        <div className="relative">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={`/api/fotos/${p.negocioId}/${f.arquivo}`}
+                            alt={logo ? "Logo do negócio" : `Foto: ${NOME_ORIGEM[f.origem]}`}
+                            width={f.largura}
+                            height={f.altura}
+                            loading="lazy"
+                            className={cn("aspect-square w-full rounded-lg border bg-muted", logo ? "object-contain p-2" : "object-cover")}
+                          />
+                          {logo && (
+                            <Badge variant="secondary" className="absolute top-1.5 left-1.5">
+                              Logo
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <Button variant="ghost" size="sm" className="-ml-2.5 min-w-0 shrink font-normal" disabled={!!fazendo} onClick={() => mudar(f, logo ? "foto" : "logo")}>
+                            <span className="truncate">{logo ? "Não é o logo" : "Usar como logo"}</span>
+                          </Button>
+                          <BotaoIcone nome={logo ? "Remover logo" : "Remover foto"} size="icon-sm" className="-mr-1.5 text-muted-foreground" disabled={!!fazendo} onClick={() => mudar(f, "remover")}>
+                            <Trash2Icon />
+                          </BotaoIcone>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <Empty className="border py-8">
+                  <EmptyHeader>
+                    <EmptyTitle className="text-sm">Nenhuma imagem</EmptyTitle>
+                    <EmptyDescription>
+                      Busque no Instagram e no Google ou envie as suas.<span className="pointer-coarse:hidden"> Arrastar para cá e colar com Ctrl+V também funcionam.</span>
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
+              {paleta && (
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+                  Cores da marca
+                  {paleta.split(",").map((c) => (
+                    <span key={c} className="size-5 rounded-md border" style={{ background: c }} title={c}>
+                      <span className="sr-only">{c}</span>
+                    </span>
+                  ))}
+                </p>
+              )}
+              {p.avisoFotos && !retorno && <p className="whitespace-pre-line text-muted-foreground">{p.avisoFotos}</p>}
+              {campo(LINKS)}
+            </section>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <button type="button" className="btn btn-linha" onClick={salvar} disabled={!!fazendo}>
-                  <DoisTextos um="Salvar briefing" outro="Salvando…" trocado={fazendo === "salvar"} />
-                </button>
-                {mudou && !fazendo && <span className="text-[13px] text-tinta-3">Há mudanças não salvas. Gerar o site também salva.</span>}
-              </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="outline" onClick={salvar} disabled={!!fazendo}>
+                <DoisTextos um="Salvar briefing" outro={<Esperando />} trocado={fazendo === "salvar"} />
+              </Button>
+              {mudou && !fazendo && <span className="text-muted-foreground">Há mudanças não salvas. Gerar o site também salva.</span>}
             </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-type LinhaAviso = { texto: ReactNode; erro?: boolean; ok?: boolean };
-
-/** Recados do site, um embaixo do outro: o que está acontecendo e o que falta. */
-function Linhas({ linhas }: { linhas: (LinhaAviso | false)[] }) {
-  return linhas.map(
-    (l, i) =>
-      l && (
-        <p key={i} role={l.erro ? "alert" : "status"} className={`border-t border-linha px-4 py-3 text-[14px] [overflow-wrap:anywhere] sm:px-5 ${l.erro ? "text-erro" : l.ok ? "text-ok" : "text-tinta-2"}`}>
-          {l.texto}
-        </p>
-      ),
+          </FieldGroup>
+        </CollapsibleContent>
+      </Collapsible>
+    </Card>
   );
 }

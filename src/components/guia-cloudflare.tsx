@@ -4,14 +4,14 @@ import { ArrowUpRight } from "lucide-react";
 const PERMISSOES = encodeURIComponent(JSON.stringify([{ key: "page", type: "edit" }]));
 export const LINK_TOKEN_CLOUDFLARE = `https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=${PERMISSOES}&name=${encodeURIComponent("Garimpo - prévias")}`;
 
-const N = ({ children }: { children: string }) => <strong className="font-medium text-tinta">{children}</strong>;
+const N = ({ children }: { children: string }) => <strong className="font-medium text-foreground">{children}</strong>;
 
 const Passos = () => (
-  <ol className="flex max-w-[64ch] list-decimal flex-col gap-2 pl-5 text-[14px] text-tinta-2 marker:text-tinta-3">
+  <ol className="flex max-w-[64ch] list-decimal flex-col gap-2 pl-5 text-foreground/80 marker:text-muted-foreground">
     <li>
       <a href={LINK_TOKEN_CLOUDFLARE} target="_blank" rel="noreferrer" className="link">
         Abra a criação do token no Cloudflare
-        <ArrowUpRight className="ml-0.5 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />
+        <ArrowUpRight className="ml-0.5 inline size-3.5 align-[-2px]" aria-hidden />
       </a>{" "}
       e escolha a conta onde as prévias vão ficar.
     </li>
@@ -35,7 +35,7 @@ export function GuiaTokenCloudflare({ dobrado }: { dobrado: boolean }) {
   if (!dobrado) return <Passos />;
   return (
     <details>
-      <summary className="toque w-fit cursor-pointer text-[14px] text-tinta-2">Como criar o token</summary>
+      <summary className="toque w-fit cursor-pointer text-foreground/80">Como criar o token</summary>
       <div className="mt-3">
         <Passos />
       </div>

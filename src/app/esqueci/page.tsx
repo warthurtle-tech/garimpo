@@ -3,7 +3,7 @@ import Link from "next/link";
 import { pedirNovaSenha } from "@/acoes/acesso";
 import { Enviar, Form } from "@/components/cliente";
 import { TelaAcesso } from "@/components/tela-acesso";
-import { Campo } from "@/components/ui";
+import { Campo } from "@/components/blocos";
 import { ativo, configGeral } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export default async function Esqueci() {
         <Enviar className="btn btn-acao btn-lg mt-1 w-full">{email ? "Mandar o link" : "Criar o link"}</Enviar>
       </Form>
       <p className="mt-4 text-center">
-        <Link href="/entrar" className="link inline-flex min-h-11 items-center text-[14px]">
+        <Link href="/entrar" className="link inline-flex min-h-11 items-center">
           Voltar para entrar
         </Link>
       </p>

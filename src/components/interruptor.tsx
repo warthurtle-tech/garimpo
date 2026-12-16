@@ -3,6 +3,8 @@
 import { unstable_rethrow } from "next/navigation";
 import { useOptimistic, useState, useTransition } from "react";
 
+import { Switch } from "@/components/ui/switch";
+
 /**
  * Liga/desliga com resposta na hora (a ação roda por trás). A ação recebe o
  * estado novo: clicando várias vezes seguidas, vale o último clique.
@@ -14,32 +16,26 @@ export function Interruptor({ ligado, acao, rotulo }: { ligado: boolean; acao: (
   return (
     <span className="inline-flex shrink-0 items-center gap-2">
       {falhou && (
-        <span role="alert" className="text-[13px] text-erro">
+        <span role="alert" className="text-destructive">
           Não salvou
         </span>
       )}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={estado}
+      <Switch
+        checked={estado}
         aria-label={rotulo}
-        onClick={() => {
+        onCheckedChange={(ligar) => {
           setFalhou(false);
           iniciar(async () => {
-            setEstado(!estado);
+            setEstado(ligar);
             try {
-              await acao(!estado);
+              await acao(ligar);
             } catch (e) {
               unstable_rethrow(e);
               setFalhou(true);
             }
           });
         }}
-        // A área de toque passa 10px do desenho.
-        className={`relative z-10 h-6 w-10 shrink-0 rounded-full transition-colors duration-150 after:absolute after:-inset-2.5 after:content-[''] ${estado ? "bg-acao" : "bg-linha-forte"}`}
-      >
-        <span className={`absolute left-[3px] top-[3px] h-[18px] w-[18px] rounded-full transition-transform duration-150 ease-[var(--curva)] ${estado ? "translate-x-4 bg-acao-texto" : "bg-white"}`} />
-      </button>
+      />
     </span>
   );
 }

@@ -7,8 +7,8 @@ export function QuadroModelo({ src, versao }: { src: string; /** Muda quando o m
   const [celular, setCelular] = useState(false);
   return (
     <section className="caixa overflow-hidden">
-      <header className="flex items-center justify-between gap-3 border-b border-linha py-2 pl-4 pr-2 sm:pl-5">
-        <h2 className="text-[15px]">Como fica</h2>
+      <header className="flex items-center justify-between gap-3 border-b border-border py-2 pl-4 pr-2 sm:pl-5">
+        <h2>Como fica</h2>
         <div className="segmento" role="group" aria-label="Tamanho da tela">
           <button type="button" aria-pressed={!celular} onClick={() => setCelular(false)}>
             Computador

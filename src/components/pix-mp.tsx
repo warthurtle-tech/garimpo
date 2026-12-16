@@ -2,7 +2,7 @@
 
 import { gerarPixMp } from "@/acoes/pagar";
 import { Copiar, Enviar, useFormulario } from "@/components/cliente";
-import { Campo } from "@/components/ui";
+import { Campo } from "@/components/blocos";
 
 /** O código vem antes no celular (o QR não serve para quem já está nele); no computador, o QR vem antes. */
 export function PixParaPagar({ codigo, qr, depois }: { codigo: string; qr: string | null; depois: string }) {
@@ -10,20 +10,20 @@ export function PixParaPagar({ codigo, qr, depois }: { codigo: string; qr: strin
     <div className="flex flex-col gap-5">
       <div>
         <Copiar texto={codigo} rotulo="Copiar código Pix" className="btn btn-acao btn-lg w-full" />
-        <p className="mt-2 text-[14px] text-tinta-2">No app do seu banco, escolha Pix Copia e Cola e cole o código.</p>
-        <code className="num mt-3 block select-all rounded-lg bg-rebaixo px-3 py-2.5 text-[12px] leading-5 text-tinta-2 [overflow-wrap:anywhere]">{codigo}</code>
+        <p className="mt-2 text-foreground/80">No app do seu banco, escolha Pix Copia e Cola e cole o código.</p>
+        <code className="tabular-nums mt-3 block select-all rounded-lg bg-muted px-3 py-2.5 text-xs leading-5 text-foreground/80 wrap-anywhere">{codigo}</code>
       </div>
       {qr && (
         <div className="flex flex-col items-center gap-2 pointer-fine:order-first">
-          <p className="text-[14px] text-tinta-2">
+          <p className="text-foreground/80">
             <span className="pointer-fine:hidden">Ou aponte a câmera de outro celular</span>
             <span className="hidden pointer-fine:inline">Aponte a câmera do app do banco</span>
           </p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qr} alt="QR code do Pix" width={220} height={220} className="rounded-lg border border-linha bg-white p-2" />
+          <img src={qr} alt="QR code do Pix" width={220} height={220} className="rounded-lg border border-border bg-white p-2" />
         </div>
       )}
-      <p className="text-[13px] text-tinta-3">{depois}</p>
+      <p className="text-muted-foreground">{depois}</p>
     </div>
   );
 }
@@ -45,7 +45,7 @@ export function PixMercadoPago({ token, email, cartao }: { token: string; email:
             Pagar com Pix
           </Enviar>
           {estado && !estado.ok && (
-            <p role="alert" className="text-[14px] text-erro">
+            <p role="alert" className="text-destructive">
               {estado.mensagem}
             </p>
           )}

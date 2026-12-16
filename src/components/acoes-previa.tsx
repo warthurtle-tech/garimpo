@@ -1,13 +1,14 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { publicarPreviaNoPages, statusPrevia } from "@/acoes/operacao";
 import { AprovarSite } from "@/components/aprovar-site";
-import { Confirmar, Copiar } from "@/components/cliente";
+import { BotaoLink } from "@/components/blocos";
+import { Copiar, SEM_RESPOSTA } from "@/components/cliente";
 import { MenuAcoes } from "@/components/menu-acoes";
+import { cn } from "@/lib/utils";
 
 export type PreviaNaTela = {
   id: string;
@@ -34,43 +35,41 @@ export function AcoesPrevia({ p, pages }: { p: PreviaNaTela; /** Cloudflare liga
   const publicar = () =>
     iniciar(async () => {
       setRetorno(null);
-      setRetorno(await publicarPreviaNoPages(p.id).catch(() => ({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." })));
+      setRetorno(await publicarPreviaNoPages(p.id).catch(() => ({ ok: false, mensagem: SEM_RESPOSTA })));
       router.refresh();
     });
 
   return (
-    <>
+    <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
         {!descartada && p.aprovar && <AprovarSite previaId={p.id} nome={p.nome} />}
         {noAr && <Copiar texto={p.link} rotulo="Copiar link" />}
-        <a href={`/p/${p.slug}`} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm" aria-label={`Abrir a prévia de ${p.nome} em outra aba`}>
+        <BotaoLink href={`/p/${p.slug}`} novaAba variant="outline" size="sm" aria-label={`Abrir a prévia de ${p.nome} em outra aba`}>
           Abrir
-        </a>
+        </BotaoLink>
         {!descartada && (
-          <MenuAcoes rotulo={<MoreHorizontal className="h-4 w-4" aria-hidden />} nome={`Mais ações da prévia de ${p.nome}`} botao="btn btn-fantasma btn-sm btn-icone" desligado={publicando}>
-            {noAr && p.status === "RASCUNHO" && (
-              <form action={statusPrevia.bind(null, p.id, "ENVIADA")}>
-                <button>Marcar como enviada</button>
-              </form>
-            )}
-            {noAr && pages && (
-              <button type="button" onClick={publicar}>
-                {p.publicada ? "Atualizar no Cloudflare" : "Publicar no Cloudflare"}
-              </button>
-            )}
-            <form action={statusPrevia.bind(null, p.id, "DESCARTADA")}>
-              <Confirmar titulo="Descartar esta prévia?" aviso={p.aprovar ? "Ela sai da lista de sites para aprovar." : "O link para de abrir para quem já recebeu."} sim="Descartar" className="text-erro">
-                Descartar
-              </Confirmar>
-            </form>
-          </MenuAcoes>
+          <MenuAcoes
+            nome={`Mais ações da prévia de ${p.nome}`}
+            variant="ghost"
+            size="icon-sm"
+            disabled={publicando}
+            itens={[
+              noAr && p.status === "RASCUNHO" && { rotulo: "Marcar como enviada", acao: statusPrevia.bind(null, p.id, "ENVIADA") },
+              noAr && pages && { rotulo: p.publicada ? "Atualizar no Cloudflare" : "Publicar no Cloudflare", aoEscolher: publicar },
+              {
+                rotulo: "Descartar",
+                acao: statusPrevia.bind(null, p.id, "DESCARTADA"),
+                confirmar: { titulo: "Descartar esta prévia?", aviso: p.aprovar ? "Ela sai da lista de sites para aprovar." : "O link para de abrir para quem já recebeu.", sim: "Descartar" },
+              },
+            ]}
+          />
         )}
       </div>
       {(publicando || retorno?.mensagem) && (
-        <p role={retorno && !retorno.ok ? "alert" : "status"} className={`mt-2 text-[13px] [overflow-wrap:anywhere] ${publicando ? "text-tinta-3" : retorno?.ok ? "text-ok" : "text-erro"}`}>
+        <p role={retorno && !retorno.ok ? "alert" : "status"} className={cn("wrap-anywhere", publicando ? "text-muted-foreground" : retorno?.ok ? "text-success" : "text-destructive")}>
           {publicando ? "Publicando no Cloudflare…" : retorno?.mensagem}
         </p>
       )}
-    </>
+    </div>
   );
 }

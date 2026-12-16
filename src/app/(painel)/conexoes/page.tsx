@@ -6,7 +6,7 @@ import { Atualizar } from "@/components/cliente";
 import { ClonarVoz } from "@/components/clonar-voz";
 import { Integracao } from "@/components/integracao";
 import { QuemMonta } from "@/components/montador";
-import { Cabecalho } from "@/components/ui";
+import { Cabecalho } from "@/components/blocos";
 import { GRUPOS, type GrupoId } from "@/lib/catalogo";
 import { enderecoPublico, resumoIntegracoes } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -51,10 +51,10 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
                 key={x.id}
                 href={`/conexoes?g=${x.id}`}
                 aria-current={x.id === aberto?.id ? "page" : undefined}
-                className={`linha-clicavel block px-4 py-2.5 focus-visible:outline-offset-[-2px] ${x.id === atual.id ? "lg:bg-realce" : ""}`}
+                className={`linha-clicavel block px-4 py-2.5 focus-visible:outline-offset-[-2px] ${x.id === atual.id ? "lg:bg-accent" : ""}`}
               >
-                <span className="block text-[14px] font-medium">{x.nome}</span>
-                <span className="flex items-center gap-1.5 text-[13px] text-tinta-3">
+                <span className="block font-medium">{x.nome}</span>
+                <span className="flex items-center gap-1.5 text-muted-foreground">
                   {x.id === "voz" && resumo.voz?.ativo === "local" ? (
                     <Suspense fallback="Conferindo…">
                       <EstadoVozGratis nome={nome!} />
@@ -69,23 +69,23 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
         </nav>
 
         <section className={aberto ? "" : "max-lg:hidden"} aria-labelledby="grupo">
-          <Link href="/conexoes" className="-ml-1 mb-1 inline-flex h-9 items-center gap-1 text-[14px] text-tinta-3 hover:text-tinta lg:hidden">
-            <ChevronLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Conexões
+          <Link href="/conexoes" className="-ml-1 mb-1 inline-flex h-9 items-center gap-1 text-muted-foreground hover:text-foreground lg:hidden">
+            <ChevronLeft className="size-4" aria-hidden /> Conexões
           </Link>
-          <h2 id="grupo" className="text-[20px] leading-8">
+          <h2 id="grupo" className="text-xl leading-8">
             {atual.nome}
           </h2>
           {atual.id === "ia" ? (
             <>
               <Titulo texto="Conversas no WhatsApp" sub="Precisa de uma IA com chave, que responde a qualquer hora." />
               <Integracao grupoId="ia" resumo={resumo.ia} escolhido={p} webhooks={webhooks} />
-              <Suspense fallback={<p className="mt-8 text-[14px] text-tinta-3">Conferindo o montador de sites…</p>}>
+              <Suspense fallback={<p className="mt-8 text-muted-foreground">Conferindo o montador de sites…</p>}>
                 <SitesPelaIa />
               </Suspense>
             </>
           ) : (
             <>
-              <p className="mb-4 text-[14px] text-tinta-3">
+              <p className="mb-4 text-muted-foreground">
                 {atual.pergunta}
                 {atual.id === "rastro" && " As fontes que você ligar buscam juntas."}
               </p>
@@ -116,21 +116,21 @@ export default async function Conexoes({ searchParams }: { searchParams: Promise
 
 const Titulo = ({ texto, sub }: { texto: string; sub: string }) => (
   <div className="mb-2.5 mt-3">
-    <h3 className="text-[15px]">{texto}</h3>
-    <p className="text-[13px] text-tinta-3">{sub}</p>
+    <h3>{texto}</h3>
+    <p className="text-muted-foreground">{sub}</p>
   </div>
 );
 
 const Nota = ({ children, cor }: { children: ReactNode; cor?: string }) => (
-  <div className="caixa mb-4 flex items-center gap-3 px-4 py-3 text-[14px] text-tinta-2 sm:px-5">
+  <div className="caixa mb-4 flex items-center gap-3 px-4 py-3 text-foreground/80 sm:px-5">
     {cor && <span className={`ponto ${cor}`} aria-hidden />}
-    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 [overflow-wrap:anywhere]">{children}</div>
+    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2 wrap-anywhere">{children}</div>
   </div>
 );
 
 const Estado = ({ ok, texto }: { ok: boolean; texto: string }) => (
   <>
-    <span className={`ponto ${ok ? "bg-ok" : ""}`} aria-hidden />
+    <span className={`ponto ${ok ? "bg-success" : ""}`} aria-hidden />
     <span className="truncate">{texto}</span>
   </>
 );
@@ -143,16 +143,16 @@ async function EstadoVozGratis({ nome }: { nome: string }) {
 
 async function NotaVozGratis() {
   if (await vozGratisNoAr()) return null;
-  return <Nota cor="bg-alerta">O programa da voz grátis está parado. Só faz falta para mandar áudio com voz de computador: o bot conversa por texto.</Nota>;
+  return <Nota cor="bg-warning">O programa da voz grátis está parado. Só faz falta para mandar áudio com voz de computador: o bot conversa por texto.</Nota>;
 }
 
 /** A chave salva não quer dizer que o número está conectado: aqui vale o que o WhatsApp responde agora. */
 async function NotaWhatsapp() {
   const s = await situacaoWhatsapp();
-  if (s.estado === "conectado") return <Nota cor="bg-ok">{s.numero ? `Conectado: ${numeroLegivel(s.numero)}.` : "Conectado."}</Nota>;
-  if (s.estado === "fora_do_ar") return <Nota cor="bg-erro">{s.detalhe ?? "O programa do WhatsApp não respondeu."}</Nota>;
+  if (s.estado === "conectado") return <Nota cor="bg-success">{s.numero ? `Conectado: ${numeroLegivel(s.numero)}.` : "Conectado."}</Nota>;
+  if (s.estado === "fora_do_ar") return <Nota cor="bg-destructive">{s.detalhe ?? "O programa do WhatsApp não respondeu."}</Nota>;
   return (
-    <Nota cor={s.estado === "reconectando" ? "bg-alerta" : "bg-erro"}>
+    <Nota cor={s.estado === "reconectando" ? "bg-warning" : "bg-destructive"}>
       {s.estado === "reconectando" ? "Reconectando. Costuma levar menos de um minuto." : "Desconectado. Leia o QR code com o celular, em Conversas."}
       {s.estado !== "reconectando" && (
         <Link href="/conversas" className="btn btn-linha btn-sm">

@@ -20,7 +20,7 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
   const id = useId();
   const [em, setEm] = useState<number | null>(null);
   const maior = Math.max(...dias.map((d) => d.total));
-  if (maior <= 0) return <p className="text-[14px] text-tinta-3">Nenhum gasto no período.</p>;
+  if (maior <= 0) return <p className="text-muted-foreground">Nenhum gasto no período.</p>;
 
   const p = passo(maior);
   const topo = Math.ceil(maior / p - 1e-9) * p;
@@ -47,7 +47,7 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
 
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-      <div className="num relative w-max min-w-8 text-right text-[12px] text-tinta-3" aria-hidden>
+      <div className="tabular-nums relative w-max min-w-8 text-right text-xs text-muted-foreground" aria-hidden>
         <span className="invisible">{marcas[0]!.toLocaleString("pt-BR", { minimumFractionDigits: casas })}</span>
         {marcas.map((m) => (
           <span key={m} className="absolute right-0 -translate-y-1/2" style={{ top: `${(1 - m / topo) * 100}%` }}>
@@ -61,7 +61,7 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
         role="group"
         aria-label="Gasto por dia em reais. Use as setas para ver cada dia."
         aria-describedby={d ? id : undefined}
-        className="relative h-40 cursor-default rounded-sm border-b border-linha-forte outline-offset-4"
+        className="relative h-40 cursor-default rounded-sm border-b border-input outline-offset-4"
         onPointerMove={apontar}
         onPointerDown={apontar}
         onPointerLeave={(e) => e.pointerType === "mouse" && setEm(null)}
@@ -69,7 +69,7 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
         onBlur={() => setEm(null)}
       >
         {marcas.map((m) => (
-          <span key={m} className="absolute inset-x-0 border-t border-linha" style={{ top: `${(1 - m / topo) * 100}%` }} />
+          <span key={m} className="absolute inset-x-0 border-t border-border" style={{ top: `${(1 - m / topo) * 100}%` }} />
         ))}
         <div className="absolute inset-0 flex items-end gap-[2px]">
           {dias.map((x, i) => (
@@ -77,12 +77,12 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
           ))}
         </div>
         {d && (
-          <div id={id} role="status" className="pointer-events-none absolute bottom-full z-10 mb-2 w-max max-w-full rounded-lg border border-linha bg-superficie px-3 py-2 text-[13px] shadow-[var(--sombra-alta)]" style={{ left: `${centro}%`, transform: `translateX(-${centro}%)` }}>
-            <p className="text-tinta-3 first-letter:uppercase">{longa(d.dia)}</p>
-            <p className="num text-[15px] font-medium">{reais(d.total)}</p>
+          <div id={id} role="status" className="pointer-events-none absolute bottom-full z-10 mb-2 w-max max-w-full rounded-lg border border-border bg-card px-3 py-2 shadow-[var(--sombra-alta)]" style={{ left: `${centro}%`, transform: `translateX(-${centro}%)` }}>
+            <p className="text-muted-foreground first-letter:uppercase">{longa(d.dia)}</p>
+            <p className="tabular-nums font-medium">{reais(d.total)}</p>
             {d.partes.length > 1 &&
               d.partes.map((x) => (
-                <p key={x.nome} className="num flex justify-between gap-4 text-tinta-2">
+                <p key={x.nome} className="tabular-nums flex justify-between gap-4 text-foreground/80">
                   <span>{x.nome}</span>
                   <span>{reais(x.valor)}</span>
                 </p>
@@ -90,7 +90,7 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
           </div>
         )}
       </div>
-      <div className="num relative col-start-2 mt-1.5 h-4 text-[12px] text-tinta-3" aria-hidden>
+      <div className="tabular-nums relative col-start-2 mt-1.5 h-4 text-xs text-muted-foreground" aria-hidden>
         {rotulos.map((i, k) => (
           <span key={i} className={`absolute ${k === 0 ? "" : k === rotulos.length - 1 ? "-translate-x-full" : "-translate-x-1/2"}`} style={{ left: `${k === 0 ? 0 : k === rotulos.length - 1 ? 100 : ((i + 0.5) / n) * 100}%` }}>
             {i === n - 1 ? "hoje" : curta(dias[i]!.dia)}

@@ -6,7 +6,7 @@ import { apagarSkill, salvarSkillPainel } from "@/acoes/material";
 import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Expansivel } from "@/components/gaveta";
 import { MenuAcoes } from "@/components/menu-acoes";
-import { Cabecalho, Campo } from "@/components/ui";
+import { Cabecalho, Campo } from "@/components/blocos";
 import { db } from "@/lib/db";
 import { nomeSkill } from "@/lib/nome-skill";
 import type { Referencia } from "@/lib/skills";
@@ -29,9 +29,9 @@ export default async function Skill({ params }: { params: Promise<{ slug: string
         voltar={{ href: "/skills", texto: "Skills" }}
         sub={s.ativa ? undefined : "Desligada: a IA não lê esta skill."}
         acoes={
-          <MenuAcoes rotulo={<MoreHorizontal className="h-[18px] w-[18px]" aria-hidden />} nome="Mais ações">
+          <MenuAcoes rotulo={<MoreHorizontal className="size-[18px]" aria-hidden />} nome="Mais ações">
             <form action={apagarSkill.bind(null, s.id)}>
-              <Confirmar titulo={`Apagar a skill ${nome}?`} aviso={s.origem === "pasta" ? "O arquivo na pasta do projeto fica: ler a pasta de novo traz a skill de volta." : "O texto some daqui. Não dá para voltar atrás."} sim="Apagar skill" className="text-erro">
+              <Confirmar titulo={`Apagar a skill ${nome}?`} aviso={s.origem === "pasta" ? "O arquivo na pasta do projeto fica: ler a pasta de novo traz a skill de volta." : "O texto some daqui. Não dá para voltar atrás."} sim="Apagar skill" className="text-destructive">
                 Apagar skill
               </Confirmar>
             </form>
@@ -46,7 +46,7 @@ export default async function Skill({ params }: { params: Promise<{ slug: string
           <textarea name="descricao" defaultValue={s.descricao} rows={3} className="campo" />
         </Campo>
         <Campo rotulo="Texto da skill (SKILL.md)">
-          <textarea name="conteudo" defaultValue={s.conteudo} rows={24} className="campo num text-[13px] leading-[1.6] pointer-coarse:text-[16px]" spellCheck={false} />
+          <textarea name="conteudo" defaultValue={s.conteudo} rows={24} className="campo tabular-nums leading-[1.6] pointer-coarse:text-base" spellCheck={false} />
         </Campo>
         <Enviar className="btn btn-acao self-start">Salvar skill</Enviar>
       </Form>
@@ -54,9 +54,9 @@ export default async function Skill({ params }: { params: Promise<{ slug: string
       <div className="caixa lista mt-6">
         {apoio.length > 0 && (
           <Expansivel dentro titulo="Arquivos de apoio" resumo={`${apoio.length} ${apoio.length === 1 ? "arquivo vai junto" : "arquivos vão juntos"} quando um agente lê a skill.`} acao="Ver">
-            <ul className="flex flex-col gap-1 text-[13px]">
+            <ul className="flex flex-col gap-1">
               {apoio.map((r) => (
-                <li key={r.nome} className="num [overflow-wrap:anywhere]">
+                <li key={r.nome} className="tabular-nums wrap-anywhere">
                   {r.nome}
                 </li>
               ))}
@@ -65,8 +65,8 @@ export default async function Skill({ params }: { params: Promise<{ slug: string
         )}
         <div className="flex items-center gap-4 px-4 py-3 sm:px-5">
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-medium">Endereço na API</p>
-            <p className="num text-[13px] text-tinta-3 [overflow-wrap:anywhere]">{endereco}</p>
+            <p className="font-medium">Endereço na API</p>
+            <p className="tabular-nums text-muted-foreground wrap-anywhere">{endereco}</p>
           </div>
           <Copiar texto={endereco} />
         </div>

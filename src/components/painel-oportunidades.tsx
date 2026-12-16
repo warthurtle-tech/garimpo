@@ -12,7 +12,7 @@ import { Gaveta } from "@/components/gaveta";
 import { Sinais } from "@/components/lugar";
 import { boaChance, idLugar, MapaRastro, resolverEtapa, scoreOportunidade, statusTerritorial, temCelular, type AreaBusca, type LugarBusca, type PesoSite, type StatusOverride } from "@/components/mapa-rastro";
 import { MiraGarimpo, type AlvoMira } from "@/components/mira-garimpo";
-import { SeloEtapa } from "@/components/ui";
+import { SeloEtapa } from "@/components/blocos";
 import { NOME_ETAPA, type Etapa } from "@/lib/etapas";
 import type { BuscaResumo, Pista } from "@/lib/oportunidades";
 import { temSiteProprio } from "@/lib/site";
@@ -353,16 +353,16 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
 
   return (
     <div data-cheia className="flex h-full flex-col lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-      <section className={`relative min-h-0 flex-col border-linha bg-superficie lg:flex lg:border-r ${soMapa ? "flex flex-none" : "flex flex-1"}`}>
+      <section className={`relative min-h-0 flex-col border-border bg-card lg:flex lg:border-r ${soMapa ? "flex flex-none" : "flex flex-1"}`}>
         <div className="contents" inert={cobreTudo || undefined}>
           <header className="shrink-0 px-4 pb-3 pt-4 lg:px-5 lg:pt-6">
             <div className="flex items-center justify-between gap-3">
-              <h1 className="text-[22px] leading-9">Oportunidades</h1>
+              <h1 className="text-2xl leading-9">Oportunidades</h1>
               <Link href="/rastro" className="btn btn-acao btn-sm">
                 Nova busca
               </Link>
             </div>
-            <p className="text-[14px] text-tinta-3">
+            <p className="text-muted-foreground">
               {contar(total, "lugar", "lugares")} em{" "}
               <Gaveta icone={null} botao="link" rotulo={contar(buscas.length, "busca", "buscas")} titulo="Buscas feitas" descricao="Escolha uma para ver só os lugares dela.">
                 <BuscasFeitas buscas={buscas} atual={buscaId} aoVer={verBusca} aoApagar={apagar} />
@@ -386,7 +386,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
           </header>
 
           <div className={`min-h-0 flex-1 flex-col lg:flex ${soMapa ? "hidden" : "flex"}`}>
-            <div className="shrink-0 border-b border-linha px-4 pb-3 lg:px-5">
+            <div className="shrink-0 border-b border-border px-4 pb-3 lg:px-5">
               <input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nome, rua ou telefone" aria-label="Buscar nos lugares" enterKeyHint="search" className="campo" />
             </div>
             <div className="rolagem min-h-0 flex-1">
@@ -410,7 +410,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
                 </div>
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros">
                   <button type="button" aria-pressed={soBoas} onClick={() => setSoBoas((v) => !v)} className="chip" title="Sem site próprio, bem avaliado e com celular">
-                    Boa chance <span className="num opacity-70">{num(boas)}</span>
+                    Boa chance <span className="tabular-nums opacity-70">{num(boas)}</span>
                   </button>
                   <button type="button" aria-pressed={soSemSite} onClick={() => setSoSemSite((v) => !v)} className="chip">
                     Sem site
@@ -420,16 +420,16 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
                   </button>
                 </div>
                 {busca && (
-                  <div className="flex items-center gap-2 rounded-lg bg-rebaixo py-1 pl-3 pr-1 text-[13px]">
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">Só a busca: {nomeBusca(busca)}</span>
+                  <div className="flex items-center gap-2 rounded-lg bg-muted py-1 pl-3 pr-1">
+                    <span className="min-w-0 flex-1 wrap-anywhere">Só a busca: {nomeBusca(busca)}</span>
                     <button type="button" onClick={() => ir({ busca: null })} className="btn btn-fantasma btn-sm btn-icone" aria-label="Ver os lugares de todas as buscas" title="Ver todas as buscas">
-                      <X className="h-4 w-4" strokeWidth={1.8} />
+                      <X className="size-4" />
                     </button>
                   </div>
                 )}
               </div>
 
-              <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-[13px] text-tinta-3 lg:px-5">
+              <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-muted-foreground lg:px-5">
                 <p aria-live="polite">
                   {comFiltro ? `${num(filtrados.length)} de ${num(todos.length)}` : contar(filtrados.length, "lugar", "lugares")}
                   {comFiltro && (
@@ -446,7 +446,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
               </div>
 
               {filtrados.length ? (
-                <ul className="lista border-t border-linha">
+                <ul className="lista border-t border-border">
                   {filtrados.slice(0, quantos).map((l) => {
                     const id = idLugar(l);
                     return (
@@ -467,10 +467,10 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
                   })}
                 </ul>
               ) : (
-                <p className="border-t border-linha px-5 py-10 text-center text-[14px] text-tinta-3">Nenhum lugar com esses filtros.</p>
+                <p className="border-t border-border px-5 py-10 text-center text-muted-foreground">Nenhum lugar com esses filtros.</p>
               )}
               {(filtrados.length > quantos || comPosicao.length < filtrados.length || comPosicao.length > MAX_MAPA || cortado) && (
-                <div className="space-y-3 border-t border-linha px-4 py-4 text-[13px] text-tinta-3 lg:px-5">
+                <div className="space-y-3 border-t border-border px-4 py-4 text-muted-foreground lg:px-5">
                   {filtrados.length > quantos && (
                     <button type="button" onClick={() => setQuantos((q) => q + POR_VEZ)} className="btn btn-linha w-full">
                       Mostrar mais {num(Math.min(POR_VEZ, filtrados.length - quantos))}
@@ -547,14 +547,14 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
         )}
         {/* Celular: o lugar tocado no mapa, sem cobrir o mapa todo */}
         {aberto && soMapa && (
-          <div className="absolute inset-x-3 bottom-3 z-30 rounded-xl bg-superficie p-4 shadow-[var(--sombra-alta)] lg:hidden">
+          <div className="absolute inset-x-3 bottom-3 z-30 rounded-xl bg-card p-4 shadow-[var(--sombra-alta)] lg:hidden">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-[15px] font-medium [overflow-wrap:anywhere]">{aberto.nome}</p>
-                <p className="truncate text-[13px] text-tinta-3">{textoLugar(aberto)}</p>
+                <p className="line-clamp-2 font-medium wrap-anywhere">{aberto.nome}</p>
+                <p className="truncate text-muted-foreground">{textoLugar(aberto)}</p>
               </div>
               <button type="button" onClick={fecharLugar} className="btn btn-fantasma btn-sm btn-icone -mr-2 -mt-2" aria-label="Fechar">
-                <X className="h-4 w-4" strokeWidth={1.8} />
+                <X className="size-4" />
               </button>
             </div>
             <div className="mt-1">
@@ -580,15 +580,15 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
 
       <div role={aviso?.erro ? "alert" : "status"} className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center">
         {aviso && (
-          <div className="pointer-events-auto flex max-w-[480px] items-center gap-4 rounded-lg bg-superficie py-2 pl-4 pr-2 text-[14px] shadow-[var(--sombra-alta)] transition-opacity duration-150 starting:opacity-0">
-            <span className={`min-w-0 py-1 [overflow-wrap:anywhere] ${aviso.erro ? "text-erro" : ""}`}>{aviso.texto}</span>
+          <div className="pointer-events-auto flex max-w-[480px] items-center gap-4 rounded-lg bg-card py-2 pl-4 pr-2 shadow-[var(--sombra-alta)] transition-opacity duration-150 starting:opacity-0">
+            <span className={`min-w-0 py-1 wrap-anywhere ${aviso.erro ? "text-destructive" : ""}`}>{aviso.texto}</span>
             {aviso.ficha ? (
               <Link href={`/negocios/${aviso.ficha}`} className="btn btn-linha btn-sm">
                 Abrir ficha
               </Link>
             ) : (
               <button type="button" onClick={() => setAviso(null)} className="btn btn-fantasma btn-sm btn-icone" aria-label="Fechar aviso">
-                <X className="h-4 w-4" strokeWidth={1.8} />
+                <X className="size-4" />
               </button>
             )}
           </div>
@@ -600,7 +600,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
 
 /** Ocupa o lugar da lista sem desmontá-la: ao voltar, ela está na mesma altura. */
 function Cobre({ children, soNoMonitor = false }: { children: React.ReactNode; soNoMonitor?: boolean }) {
-  return <div className={`absolute inset-0 z-20 flex-col bg-superficie ${soNoMonitor ? "hidden lg:flex" : "flex"}`}>{children}</div>;
+  return <div className={`absolute inset-0 z-20 flex-col bg-card ${soNoMonitor ? "hidden lg:flex" : "flex"}`}>{children}</div>;
 }
 
 /** Tira os campos da tela antes de mandar para a ação do servidor. */
@@ -633,19 +633,19 @@ function Linha({
   aoPor: () => void;
 }) {
   return (
-    <li onMouseEnter={() => aoDestacar(id)} onMouseLeave={() => aoDestacar(null)} className={`linha-clicavel relative px-4 py-3 lg:px-5 ${destacado ? "bg-rebaixo" : ""}`}>
+    <li onMouseEnter={() => aoDestacar(id)} onMouseLeave={() => aoDestacar(null)} className={`linha-clicavel relative px-4 py-3 lg:px-5 ${destacado ? "bg-muted" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <button
           id={`lugar-${id}`}
           type="button"
           onClick={aoAbrir}
-          className="min-w-0 text-left text-[15px] font-medium [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-foco"
+          className="min-w-0 text-left font-medium wrap-anywhere after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
         >
           {lugar.nome}
         </button>
         {etapa ? <SeloEtapa etapa={etapa} nome={NOME_ETAPA[etapa as Etapa] ?? etapa} /> : boa && <span className="selo selo-ok">Boa chance</span>}
       </div>
-      <p className="truncate text-[13px] text-tinta-3">{texto}</p>
+      <p className="truncate text-muted-foreground">{texto}</p>
       <div className="mt-1 flex min-h-8 items-center justify-between gap-3">
         <Sinais lugar={lugar} />
         {!etapa && (

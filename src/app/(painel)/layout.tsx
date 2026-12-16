@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { BarraCelular, Menu, type Grupo } from "@/components/menu";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { configGeral, resumoIntegracoes } from "@/lib/config";
 import { FORA_DO_MENU } from "@/lib/fora-do-menu";
@@ -70,9 +70,9 @@ export default async function LayoutPainel({ children }: { children: React.React
   const noMenu = grupos.map((g) => ({ ...g, itens: g.itens.filter((i) => !FORA_DO_MENU.some((f) => f.href === i.href)) })).filter((g) => g.itens.length);
   return (
     <SidebarProvider defaultOpen={biscoitos.get("sidebar_state")?.value !== "false"}>
-      <Button className="fixed top-3 left-3 z-50 -translate-y-20 focus:translate-y-0" nativeButton={false} render={<a href="#conteudo" />}>
+      <a href="#conteudo" className={buttonVariants({ className: "fixed top-3 left-3 z-50 -translate-y-20 focus:translate-y-0" })}>
         Pular para o conteúdo
-      </Button>
+      </a>
       <Menu nomeSistema={geral.nomeSistema} usuario={usuario.nome} grupos={noMenu} sair={sair} />
       {/* data-cheia: a tela toda é da página e cada parte rola por dentro. data-cheia-lg: só no computador. */}
       <SidebarInset className="min-w-0 has-data-cheia:h-dvh lg:has-data-cheia-lg:h-dvh">

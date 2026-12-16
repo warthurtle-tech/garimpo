@@ -17,7 +17,7 @@ export const juntar = (itens: string[]) => new Intl.ListFormat("pt-BR").format(i
 export function LinhaFontes({ ligadas }: { ligadas: string[] }) {
   const faltam = Object.keys(FONTES).filter((id) => !ligadas.includes(id));
   return (
-    <p className="text-[13px] text-tinta-3">
+    <p className="text-muted-foreground">
       Procura em {juntar(ligadas.map(nomeFonte))}
       {ligadas.length > 1 && " ao mesmo tempo e junta os repetidos"}.{" "}
       {faltam.length > 0 && (

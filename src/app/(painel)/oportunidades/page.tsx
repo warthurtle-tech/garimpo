@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { PainelOportunidades } from "@/components/painel-oportunidades";
-import { Cabecalho, Vazio } from "@/components/ui";
+import { Cabecalho, Vazio } from "@/components/blocos";
 import { configOferta } from "@/lib/config";
 import { pesoDoSite } from "@/lib/oferta";
 import { carregarOportunidades } from "@/lib/oportunidades";

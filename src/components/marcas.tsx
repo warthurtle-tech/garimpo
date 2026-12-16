@@ -57,9 +57,9 @@ export function LogoMarca({ id, tamanho = 40, titulo }: { id: string; tamanho?: 
       </span>
     );
   }
-  const cor = ["000000", "191919", "181717"].includes(ic.hex) ? "var(--tinta)" : `#${ic.hex}`;
+  const cor = ["000000", "191919", "181717"].includes(ic.hex) ? "var(--foreground)" : `#${ic.hex}`;
   return (
-    <span {...nome} className="grid shrink-0 place-items-center border border-linha bg-superficie" style={caixa}>
+    <span {...nome} className="grid shrink-0 place-items-center border border-border bg-card" style={caixa}>
       <svg viewBox="0 0 24 24" width={tamanho * 0.56} height={tamanho * 0.56} fill={cor} aria-hidden>
         <path d={ic.path} />
       </svg>

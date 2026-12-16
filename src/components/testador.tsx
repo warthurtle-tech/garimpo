@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 
-import { Campo } from "@/components/ui";
+import { Campo } from "@/components/blocos";
 
 type Item = { id: string; termo: string; tipo: string; substituicao: string | null; motivo: string | null };
 
@@ -36,7 +36,7 @@ export function Testador({ itens }: { itens: Item[] }) {
   achados.forEach((m, k) => {
     pedacos.push(texto.slice(cursor, m.ini));
     pedacos.push(
-      <mark key={k} className="rounded-[4px] bg-erro-suave px-0.5 text-erro">
+      <mark key={k} className="rounded-[4px] bg-destructive/10 px-0.5 text-destructive">
         {texto.slice(m.ini, m.fim)}
       </mark>,
     );
@@ -54,13 +54,13 @@ export function Testador({ itens }: { itens: Item[] }) {
           <p className={`selo ${achados.length ? "selo-erro" : "selo-ok"}`}>{achados.length ? (achados.length === 1 ? "1 termo proibido" : `${achados.length} termos proibidos`) : "Pode sair"}</p>
           {achados.length > 0 && (
             <>
-              <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed [overflow-wrap:anywhere]">{pedacos}</p>
+              <p className="mt-3 whitespace-pre-wrap leading-relaxed wrap-anywhere">{pedacos}</p>
               <ul className="caixa lista mt-4">
                 {achados.map((a, k) => (
-                  <li key={k} className="px-4 py-2.5 [overflow-wrap:anywhere]">
-                    <p className="text-[14px]">{texto.slice(a.ini, a.fim)}</p>
+                  <li key={k} className="px-4 py-2.5 wrap-anywhere">
+                    <p>{texto.slice(a.ini, a.fim)}</p>
                     {(a.item.substituicao !== null || a.item.motivo) && (
-                      <p className="text-[13px] text-tinta-3">{[a.item.substituicao !== null && (a.item.substituicao ? `Troque por "${a.item.substituicao}".` : "Tire do texto."), a.item.motivo].filter(Boolean).join(" ")}</p>
+                      <p className="text-muted-foreground">{[a.item.substituicao !== null && (a.item.substituicao ? `Troque por "${a.item.substituicao}".` : "Tire do texto."), a.item.motivo].filter(Boolean).join(" ")}</p>
                     )}
                   </li>
                 ))}

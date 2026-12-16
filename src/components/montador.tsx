@@ -8,7 +8,7 @@ import { Confirmar, Copiar } from "@/components/cliente";
 import { Expansivel } from "@/components/gaveta";
 import { Interruptor } from "@/components/interruptor";
 import { LogoMarca } from "@/components/marcas";
-import { Campo } from "@/components/ui";
+import { Campo } from "@/components/blocos";
 import { emUso, horaVolta, IAS_SITE, parada, RACIOCINIOS, type ConfigSites, type EstadoIa, type IdIa, type Montador, type Raciocinio } from "@/lib/sites/assinaturas";
 
 const RESERVAS = [0, 10, 20, 30, 50];
@@ -17,11 +17,11 @@ type Resposta = { ok: boolean; mensagem?: string };
 
 function Opcao({ nome, marcada, titulo, texto, aoEscolher, desligado }: { nome: string; marcada: boolean; titulo: string; texto: string; aoEscolher: () => void; desligado: boolean }) {
   return (
-    <label className="linha-clicavel flex cursor-pointer items-start gap-3 px-4 py-3 text-[15px] sm:px-5">
+    <label className="linha-clicavel flex cursor-pointer items-start gap-3 px-4 py-3 sm:px-5">
       <input type="radio" name={nome} checked={marcada} disabled={desligado} onChange={aoEscolher} className="caixinha mt-0.5" />
       <span className="min-w-0">
         <span className="block font-medium">{titulo}</span>
-        <span className="block text-[13px] text-tinta-3">{texto}</span>
+        <span className="block text-muted-foreground">{texto}</span>
       </span>
     </label>
   );
@@ -29,10 +29,10 @@ function Opcao({ nome, marcada, titulo, texto, aoEscolher, desligado }: { nome: 
 
 const Titulo = ({ children, sub, id }: { children: ReactNode; sub?: ReactNode; id?: string }) => (
   <div className="mb-2.5 mt-8">
-    <h3 id={id} className="text-[15px]">
+    <h3 id={id}>
       {children}
     </h3>
-    {sub && <p className="text-[13px] text-tinta-3">{sub}</p>}
+    {sub && <p className="text-muted-foreground">{sub}</p>}
   </div>
 );
 
@@ -71,7 +71,7 @@ export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSite
         <Opcao nome="por" marcada={!assinaturas} desligado={mexendo} aoEscolher={() => mudar({ por: "api" })} titulo="A IA das conversas" texto="Cobra por site, e o computador pode ficar desligado." />
       </div>
       {erro && (
-        <p role="alert" className="mt-2.5 text-[14px] text-erro">
+        <p role="alert" className="mt-2.5 text-destructive">
           {erro}
         </p>
       )}
@@ -80,9 +80,9 @@ export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSite
         <>
           <Titulo>Assinaturas</Titulo>
           <div className="caixa lista">
-            <div className="flex items-center gap-3 px-4 py-3 text-[14px] text-tinta-2 sm:px-5">
-              <span className={`ponto ${montador.ligado && !montador.aviso ? "bg-ok" : "bg-alerta"}`} aria-hidden />
-              <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <div className="flex items-center gap-3 px-4 py-3 text-foreground/80 sm:px-5">
+              <span className={`ponto ${montador.ligado && !montador.aviso ? "bg-success" : "bg-warning"}`} aria-hidden />
+              <p className="min-w-0 flex-1 wrap-anywhere">
                 {montador.ligado
                   ? (montador.aviso ?? `Montador aberto${montador.computador ? ` em ${montador.computador}` : ""}.`)
                   : montador.visto
@@ -118,8 +118,8 @@ export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSite
             <Opcao nome="divisao" marcada={cfg.divisao === "ordem"} desligado={mexendo} aoEscolher={() => mudar({ divisao: "ordem" })} titulo="Por ordem" texto="Usa a primeira até chegar no limite, depois passa para a próxima." />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
               <label htmlFor="reserva" className="min-w-0 flex-1 basis-[240px]">
-                <span className="block text-[15px] font-medium">Guardar para o meu uso</span>
-                <span className="block text-[13px] text-tinta-3">Quem chegar nesse ponto para de montar sites até o limite voltar.</span>
+                <span className="block font-medium">Guardar para o meu uso</span>
+                <span className="block text-muted-foreground">Quem chegar nesse ponto para de montar sites até o limite voltar.</span>
               </label>
               <select id="reserva" className="campo campo-sm w-auto" value={cfg.reserva} disabled={mexendo} onChange={(ev) => mudar({ reserva: Number(ev.target.value) })}>
                 {RESERVAS.map((r) => (
@@ -131,7 +131,7 @@ export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSite
             </div>
             {naFila > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
-                <p className="text-[15px]">{naFila === 1 ? "1 site esperando na fila" : `${naFila} sites esperando na fila`}</p>
+                <p>{naFila === 1 ? "1 site esperando na fila" : `${naFila} sites esperando na fila`}</p>
                 <form action={() => pedir(() => cancelarSites())}>
                   <Confirmar titulo="Esvaziar a fila de sites?" aviso={naFila === 1 ? "O site que está esperando não será feito. Dá para pedir de novo na ficha do negócio." : `Os ${naFila} sites que estão esperando não serão feitos. Dá para pedir de novo na ficha de cada negócio.`} sim="Esvaziar a fila" className="btn btn-linha btn-sm">
                     Esvaziar a fila
@@ -155,7 +155,7 @@ function DetalheIa({ cfg, e, id, nome, mexendo, mudar, subir, descer }: { cfg: C
   const voltas = e?.limites.filter((l) => l.volta && new Date(l.volta) > new Date()) ?? [];
   return (
     <div className="flex flex-col gap-4">
-      {!e?.modelos.length && <p className="text-[14px] text-tinta-2">Os modelos aparecem quando o montador está aberto e o {nome} conectado no T3 Code.</p>}
+      {!e?.modelos.length && <p className="text-foreground/80">Os modelos aparecem quando o montador está aberto e o {nome} conectado no T3 Code.</p>}
       {!!e?.modelos.length && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo rotulo="Modelo">
@@ -181,7 +181,7 @@ function DetalheIa({ cfg, e, id, nome, mexendo, mudar, subir, descer }: { cfg: C
         </div>
       )}
       {(e?.plano || voltas.length > 0) && (
-        <ul className="text-[13px] text-tinta-3">
+        <ul className="text-muted-foreground">
           {e?.plano && <li>Assinatura: {e.plano}.</li>}
           {voltas.map((l) => (
             <li key={l.nome}>
@@ -214,10 +214,10 @@ function ComoLigar({ visto, endereco }: { visto: boolean; endereco: string }) {
       setChave(r.chave ?? null);
       setErro(r.ok ? null : (r.mensagem ?? "Não deu para criar a chave. Tente de novo."));
     });
-  const B = ({ children }: { children: ReactNode }) => <strong className="font-medium text-tinta">{children}</strong>;
+  const B = ({ children }: { children: ReactNode }) => <strong className="font-medium text-foreground">{children}</strong>;
   return (
     <Expansivel titulo="Como ligar o montador" resumo="O programa do seu computador que passa os pedidos para o T3 Code" acao="Ver" aberto={!visto}>
-      <ol className="flex max-w-[64ch] list-decimal flex-col gap-3 pl-5 text-[14px] text-tinta-2 marker:text-tinta-3">
+      <ol className="flex max-w-[64ch] list-decimal flex-col gap-3 pl-5 text-foreground/80 marker:text-muted-foreground">
         <li>Deixe o T3 Code aberto no computador, com Claude, Codex (é o ChatGPT) e Antigravity (é o Gemini) conectados.</li>
         <li>
           Na pasta do Garimpo, abra <B>servicos</B>, depois <B>montador</B>, e dê dois cliques em <B>Abrir montador</B>.
@@ -231,7 +231,7 @@ function ComoLigar({ visto, endereco }: { visto: boolean; endereco: string }) {
                   <code className="codigo min-w-0 truncate px-3 py-2">{chave}</code>
                   <Copiar texto={chave} />
                 </div>
-                <p className="text-[13px] text-tinta-3">Cole na janela do montador. Ela não aparece de novo.</p>
+                <p className="text-muted-foreground">Cole na janela do montador. Ela não aparece de novo.</p>
               </>
             ) : visto ? (
               <form action={criar}>
@@ -245,7 +245,7 @@ function ComoLigar({ visto, endereco }: { visto: boolean; endereco: string }) {
               </button>
             )}
             {erro && (
-              <p role="alert" className="text-[13px] text-erro">
+              <p role="alert" className="text-destructive">
                 {erro}
               </p>
             )}

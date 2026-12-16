@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { entrar } from "@/acoes/acesso";
 import { CampoSenha, Enviar, Form } from "@/components/cliente";
 import { TelaAcesso } from "@/components/tela-acesso";
-import { Campo } from "@/components/ui";
+import { Campo } from "@/components/blocos";
 import { configGeral, instalado } from "@/lib/config";
 import { usuarioAtual } from "@/lib/sessao";
 
@@ -27,7 +27,7 @@ export default async function Entrar() {
         </Enviar>
       </Form>
       <p className="mt-4 text-center">
-        <Link href="/esqueci" className="link inline-flex min-h-11 items-center text-[14px]">
+        <Link href="/esqueci" className="link inline-flex min-h-11 items-center">
           Esqueci a senha
         </Link>
       </p>

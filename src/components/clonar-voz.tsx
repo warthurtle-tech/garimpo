@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { clonarMinhaVoz } from "@/acoes/conversas";
 import { Expansivel } from "@/components/gaveta";
 import { mmss, Ondas, useGravador } from "@/components/gravador";
-import { Campo } from "@/components/ui";
+import { Campo } from "@/components/blocos";
 
 const ROTEIRO = `Oi, tudo bem? Aqui é quem cuida dos sites. Eu vi o seu negócio no Google e achei o trabalho de vocês muito bonito, então montei uma prévia de como ficaria uma página só sua, com os horários, as fotos e o botão do WhatsApp.
 
@@ -66,15 +66,15 @@ export function ClonarVoz() {
     <Expansivel titulo="Usar a minha voz" resumo="Grave um texto curto e a ElevenLabs cria uma voz igual à sua. Só em plano pago de lá." acao="Abrir">
       <div className="flex flex-col gap-5">
         <div>
-          <p className="text-[14px] text-tinta-2">Leia em voz alta, num lugar quieto. Um a dois minutos bastam: leia mais de uma vez se precisar.</p>
-          <blockquote className="mt-3 whitespace-pre-line rounded-[10px] bg-rebaixo px-4 py-3 text-[15px] leading-relaxed">{ROTEIRO}</blockquote>
+          <p className="text-foreground/80">Leia em voz alta, num lugar quieto. Um a dois minutos bastam: leia mais de uma vez se precisar.</p>
+          <blockquote className="mt-3 whitespace-pre-line rounded-[10px] bg-muted px-4 py-3 leading-relaxed">{ROTEIRO}</blockquote>
         </div>
 
         <div>
           {g.gravando ? (
-            <div className="flex items-center gap-3 rounded-[10px] border border-linha px-3 py-2">
-              <span className="ponto bg-erro" aria-hidden />
-              <span className="num w-10 text-[14px]">{mmss(g.segundos)}</span>
+            <div className="flex items-center gap-3 rounded-[10px] border border-border px-3 py-2">
+              <span className="ponto bg-destructive" aria-hidden />
+              <span className="tabular-nums w-10">{mmss(g.segundos)}</span>
               <div className="min-w-0 flex-1 overflow-hidden">
                 <Ondas nivel={g.nivel} barras={28} />
               </div>
@@ -87,16 +87,16 @@ export function ClonarVoz() {
                   if (b) adicionar(new File([b], `amostra.${b.type.includes("ogg") ? "ogg" : b.type.includes("mp4") ? "m4a" : "webm"}`, { type: b.type }), s);
                 }}
               >
-                <Square className="h-3.5 w-3.5" aria-hidden /> Parar
+                <Square className="size-3.5" aria-hidden /> Parar
               </button>
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-linha" onClick={() => void g.iniciar()} disabled={enviando || cheio}>
-                <Mic className="h-4 w-4" strokeWidth={1.8} aria-hidden /> {amostras.length ? "Gravar mais uma" : "Gravar"}
+                <Mic className="size-4" aria-hidden /> {amostras.length ? "Gravar mais uma" : "Gravar"}
               </button>
               <button type="button" className="btn btn-fantasma" onClick={() => entrada.current?.click()} disabled={enviando || cheio}>
-                <Upload className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Enviar áudios
+                <Upload className="size-4" aria-hidden /> Enviar áudios
               </button>
             </div>
           )}
@@ -112,11 +112,11 @@ export function ClonarVoz() {
             }}
           />
           {g.erro && (
-            <p role="alert" className="mt-2 text-[14px] text-erro">
+            <p role="alert" className="mt-2 text-destructive">
               {g.erro}
             </p>
           )}
-          {cheio && <p className="mt-2 text-[13px] text-tinta-3">{MAXIMO} áudios é o máximo. Tire um para colocar outro.</p>}
+          {cheio && <p className="mt-2 text-muted-foreground">{MAXIMO} áudios é o máximo. Tire um para colocar outro.</p>}
         </div>
 
         {amostras.length > 0 && (
@@ -126,12 +126,12 @@ export function ClonarVoz() {
                 <li key={a.id} className="flex items-center gap-2 py-2 pl-3 pr-1.5">
                   <audio src={a.url} controls aria-label={`Áudio ${i + 1}`} className="h-9 min-w-0 flex-1" />
                   <button type="button" aria-label={`Tirar o áudio ${i + 1}`} title="Tirar" className="btn btn-fantasma btn-icone" onClick={() => setAmostras((x) => x.filter((y) => y.id !== a.id))}>
-                    <Trash2 className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                    <Trash2 className="size-4" aria-hidden />
                   </button>
                 </li>
               ))}
             </ul>
-            {total > 0 && total < 45 && <p className="mt-2 text-[13px] text-alerta">Com menos de um minuto a voz sai menos parecida. Grave mais uma se puder.</p>}
+            {total > 0 && total < 45 && <p className="mt-2 text-warning">Com menos de um minuto a voz sai menos parecida. Grave mais uma se puder.</p>}
           </div>
         )}
 
@@ -145,7 +145,7 @@ export function ClonarVoz() {
             </button>
           </>
         )}
-        <p role="status" className={`text-[14px] empty:hidden [overflow-wrap:anywhere] ${r?.ok ? "text-ok" : "text-erro"}`}>
+        <p role="status" className={`empty:hidden wrap-anywhere ${r?.ok ? "text-success" : "text-destructive"}`}>
           {r?.mensagem}
         </p>
       </div>

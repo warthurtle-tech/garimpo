@@ -111,7 +111,7 @@ export function Ondas({ nivel, barras = 22 }: { nivel: number; barras?: number }
     <span className="flex h-6 flex-1 items-center gap-[3px]" aria-hidden>
       {Array.from({ length: barras }, (_, i) => {
         const fase = Math.sin(i * 1.7 + nivel * 9) * 0.5 + 0.5;
-        return <span key={i} className="w-[3px] rounded-full bg-[var(--wa-ok)] transition-[height] duration-75" style={{ height: `${Math.max(12, Math.min(100, (0.2 + nivel * 1.6 * fase) * 100))}%` }} />;
+        return <span key={i} className="w-[3px] rounded-full bg-(--wa-ok) transition-[height] duration-75" style={{ height: `${Math.max(12, Math.min(100, (0.2 + nivel * 1.6 * fase) * 100))}%` }} />;
       })}
     </span>
   );

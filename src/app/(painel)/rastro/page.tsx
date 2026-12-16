@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { BuscaRastro } from "@/components/busca-rastro";
-import { Aviso, Cabecalho } from "@/components/ui";
+import { Aviso, Cabecalho } from "@/components/blocos";
 import { db } from "@/lib/db";
 import { fontesLigadas } from "@/lib/rastro";
 

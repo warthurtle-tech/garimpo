@@ -15,15 +15,15 @@ export function Sinais({ lugar, comLink = false }: { lugar: Pick<Lugar, "nota" |
   const site = classificarSite(lugar.site);
   const textoSite = site.tipo === "nenhum" ? "Sem site" : site.tipo === "social" ? site.rotulo.replace(/^só/, "Só") : "Tem site";
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-tinta-2">
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-foreground/80">
       {lugar.nota !== null && (
-        <span className="num inline-flex items-center gap-1">
-          <Star className="h-3.5 w-3.5 fill-current text-alerta" strokeWidth={0} aria-hidden />
+        <span className="tabular-nums inline-flex items-center gap-1">
+          <Star className="size-3.5 fill-current text-warning" strokeWidth={0} aria-hidden />
           <span>
             <span className="sr-only">Nota </span>
             {textoNota(lugar.nota)}
             {!!lugar.totalAvaliacoes && (
-              <span className="text-tinta-3">
+              <span className="text-muted-foreground">
                 {" "}
                 ({lugar.totalAvaliacoes.toLocaleString("pt-BR")}
                 <span className="sr-only"> avaliações</span>)

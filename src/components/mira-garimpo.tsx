@@ -168,25 +168,25 @@ export function MiraGarimpo({
 
   return (
     <section aria-label="Buscar ao redor" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-14 shrink-0 items-center border-b border-linha px-2">
+      <div className="flex h-14 shrink-0 items-center border-b border-border px-2">
         <button type="button" onClick={aoFechar} disabled={rodando} className="btn btn-fantasma btn-sm">
-          <ChevronLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Voltar
+          <ChevronLeft className="size-4" aria-hidden /> Voltar
         </button>
       </div>
 
       <div className="rolagem min-h-0 flex-1 px-4 pb-6 pt-5 lg:px-5">
-        <h2 ref={titulo} tabIndex={-1} className="text-[20px] leading-7 outline-none">
+        <h2 ref={titulo} tabIndex={-1} className="text-xl leading-7 outline-none">
           Buscar ao redor
         </h2>
-        <p className="text-[14px] text-tinta-3 [overflow-wrap:anywhere]">
+        <p className="text-muted-foreground wrap-anywhere">
           O centro é {alvo.nome}.<span className="hidden lg:inline"> Clique em outro lugar no mapa para mudar.</span>
         </p>
 
         <fieldset disabled={rodando} className="mt-6 min-w-0">
-          <legend className="mb-2 text-[14px] font-medium">Distância</legend>
+          <legend className="mb-2 font-medium">Distância</legend>
           <div className="segmento">
             {RAIOS.map((km) => (
-              <label key={km} className="num">
+              <label key={km} className="tabular-nums">
                 <input type="radio" name="raio" checked={raioKm === km} onChange={() => aoMudarRaio(km)} className="sr-only" />
                 {km} km
               </label>
@@ -195,8 +195,8 @@ export function MiraGarimpo({
         </fieldset>
 
         <fieldset disabled={rodando} className="mt-6 min-w-0">
-          <legend className="mb-2 text-[14px] font-medium">
-            O que procurar <span className="num font-normal text-tinta-3">{cheio ? `(no máximo ${MAX_TIPOS})` : ""}</span>
+          <legend className="mb-2 font-medium">
+            O que procurar <span className="tabular-nums font-normal text-muted-foreground">{cheio ? `(no máximo ${MAX_TIPOS})` : ""}</span>
           </legend>
           <div className="flex flex-wrap gap-2">
             {opcoes.map((t) => {
@@ -228,7 +228,7 @@ export function MiraGarimpo({
           </form>
         </fieldset>
 
-        <fieldset disabled={rodando} className="mt-6 min-w-0 space-y-3 text-[14px]">
+        <fieldset disabled={rodando} className="mt-6 min-w-0 space-y-3">
           <label className="flex items-center gap-2">
             Trazer até
             <select value={quantos} onChange={(e) => setQuantos(Number(e.target.value))} className="campo campo-sm w-auto">
@@ -246,34 +246,34 @@ export function MiraGarimpo({
         </fieldset>
 
         {passos.length > 0 && (
-          <div className="mt-6 border-t border-linha pt-4" aria-live="polite">
+          <div className="mt-6 border-t border-border pt-4" aria-live="polite">
             {!rodando && feitos.length > 0 && (
-              <p className="mb-2 text-[14px] font-medium">
+              <p className="mb-2 font-medium">
                 {achados === 1 ? "1 lugar achado" : `${achados} lugares achados`}, {novos === 1 ? "1 novo" : `${novos} novos`}
               </p>
             )}
-            <ol className="space-y-2 text-[14px]">
+            <ol className="space-y-2">
               {passos.map((p) => (
                 <li key={p.termo} className="flex items-start gap-2.5">
                   <span className="grid h-5 w-4 shrink-0 place-items-center">
                     {p.estado === "rodando" ? (
-                      <LoaderCircle className="h-4 w-4 animate-spin text-tinta-3" strokeWidth={1.8} aria-hidden />
+                      <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-hidden />
                     ) : p.estado === "ok" ? (
-                      <Check className="h-4 w-4 text-ok" strokeWidth={2} aria-hidden />
+                      <Check className="size-4 text-success" strokeWidth={2} aria-hidden />
                     ) : p.estado === "erro" ? (
-                      <X className="h-4 w-4 text-erro" strokeWidth={2} aria-hidden />
+                      <X className="size-4 text-destructive" strokeWidth={2} aria-hidden />
                     ) : null}
                   </span>
-                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                    <span className={p.estado === "esperando" ? "text-tinta-3" : ""}>{p.termo}</span>
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <span className={p.estado === "esperando" ? "text-muted-foreground" : ""}>{p.termo}</span>
                     {p.estado === "ok" && (
-                      <span className="num text-tinta-3">
+                      <span className="tabular-nums text-muted-foreground">
                         {" "}
                         {p.encontrados === 1 ? "1 lugar" : `${p.encontrados} lugares`}
                         {!!p.novos && `, ${p.novos === 1 ? "1 novo" : `${p.novos} novos`}`}
                       </span>
                     )}
-                    {p.mensagem && <span className={`block text-[13px] ${p.estado === "erro" ? "text-erro" : "text-tinta-3"}`}>{p.mensagem}</span>}
+                    {p.mensagem && <span className={`block ${p.estado === "erro" ? "text-destructive" : "text-muted-foreground"}`}>{p.mensagem}</span>}
                   </span>
                   {p.buscaId && !rodando && (
                     <button type="button" className="link shrink-0" onClick={() => aoVerBusca(p.buscaId!)}>
@@ -287,7 +287,7 @@ export function MiraGarimpo({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-linha px-4 py-3 lg:px-5">
+      <div className="shrink-0 border-t border-border px-4 py-3 lg:px-5">
         {rodando ? (
           <>
             <button
@@ -301,7 +301,7 @@ export function MiraGarimpo({
             >
               {parando ? "Parando depois deste" : "Parar depois deste tipo"}
             </button>
-            <p className="mt-2 text-center text-[13px] text-tinta-3">Cada tipo pode levar alguns minutos. Deixe esta tela aberta.</p>
+            <p className="mt-2 text-center text-muted-foreground">Cada tipo pode levar alguns minutos. Deixe esta tela aberta.</p>
           </>
         ) : (
           <button type="button" className="btn btn-acao w-full" onClick={buscar} disabled={!tipos.length}>

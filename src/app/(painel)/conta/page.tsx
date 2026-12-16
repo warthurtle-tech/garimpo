@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { novoUsuario, removerUsuario, salvarConta, salvarOQueVende, salvarSistema, trocarSenha } from "@/acoes/material";
 import { CampoSenha, Confirmar, Enviar, Form } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
-import { Cabecalho, Campo, Linha } from "@/components/ui";
+import { Cabecalho, Campo, Linha } from "@/components/blocos";
 import { configGeral, configOferta } from "@/lib/config";
 import { db, ehSqlite } from "@/lib/db";
 import { FORA_DO_MENU } from "@/lib/fora-do-menu";
@@ -51,15 +51,15 @@ export default async function Conta() {
         <Expansivel dentro titulo="O que você vende" resumo={oferta.descricao ? `${tipoOferta.nome}. ${oferta.descricao.slice(0, 90)}${oferta.descricao.length > 90 ? "…" : ""}` : tipoOferta.nome}>
           <Form acao={salvarOQueVende} fecharAoSalvar className="flex flex-col gap-5">
             <fieldset>
-              <legend className="text-[14px] font-medium">Ramo</legend>
-              <p className="text-[13px] text-tinta-3">Muda quem aparece com mais chance no mapa e o que a IA fala nas conversas.</p>
+              <legend className="font-medium">Ramo</legend>
+              <p className="text-muted-foreground">Muda quem aparece com mais chance no mapa e o que a IA fala nas conversas.</p>
               <div className="mt-2 grid sm:grid-cols-2 sm:gap-x-5">
                 {TIPOS_OFERTA.map((x) => (
                   <label key={x.id} className="flex cursor-pointer items-start gap-2.5 py-2">
                     <input type="radio" name="tipo" value={x.id} defaultChecked={x.id === oferta.tipo} className="caixinha mt-0.5" />
                     <span className="min-w-0">
-                      <span className="block text-[14px]">{x.nome}</span>
-                      <span className="block text-[13px] text-tinta-3">Mais chance: {x.quente}.</span>
+                      <span className="block">{x.nome}</span>
+                      <span className="block text-muted-foreground">Mais chance: {x.quente}.</span>
                     </span>
                   </label>
                 ))}
@@ -83,7 +83,7 @@ export default async function Conta() {
               <input name="appUrl" type="url" inputMode="url" defaultValue={geral.appUrl} className="campo" placeholder="https://garimpo.seudominio.com" autoCapitalize="none" spellCheck={false} />
             </Campo>
             <Campo rotulo="Quantos dias a prévia fica no ar">
-              <input name="validade" type="number" inputMode="numeric" min={1} max={365} defaultValue={geral.validadePreviaDias} className="campo num max-w-[120px]" />
+              <input name="validade" type="number" inputMode="numeric" min={1} max={365} defaultValue={geral.validadePreviaDias} className="campo tabular-nums max-w-[120px]" />
             </Campo>
             <Enviar className="btn btn-acao self-start">Salvar</Enviar>
           </Form>
@@ -135,10 +135,10 @@ export default async function Conta() {
         {FORA_DO_MENU.map((x) => (
           <Link key={x.href} href={x.href} className="linha-clicavel flex min-h-[60px] items-center gap-4 px-4 py-3 focus-visible:outline-offset-[-2px] sm:px-5">
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-medium">{x.nome}</span>
-              <span className="block text-[13px] text-tinta-3">{x.texto}</span>
+              <span className="block font-medium">{x.nome}</span>
+              <span className="block text-muted-foreground">{x.texto}</span>
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-tinta-3" aria-hidden />
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </Link>
         ))}
       </Grupo>
@@ -150,7 +150,7 @@ function Grupo({ titulo, acao, children }: { titulo: string; acao?: ReactNode; c
   return (
     <section className="mb-8">
       <div className="mb-2.5 flex min-h-8 items-center justify-between gap-3">
-        <h2 className="text-[15px]">{titulo}</h2>
+        <h2>{titulo}</h2>
         {acao}
       </div>
       <div className="caixa lista">{children}</div>

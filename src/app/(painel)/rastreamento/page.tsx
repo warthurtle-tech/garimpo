@@ -2,7 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 
 import { MapaCalor } from "@/components/mapa-calor";
-import { Barras, Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/ui";
+import { Barras, Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/blocos";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { renderizarPrevia } from "@/lib/previas";
@@ -122,13 +122,13 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
 
         <div className={`min-w-0 space-y-5 ${achada ? "" : soNoMonitor}`}>
           <header>
-            <Link href="/rastreamento" className="-ml-1 mb-1 inline-flex h-9 items-center gap-1 text-[14px] text-tinta-3 hover:text-tinta lg:hidden">
-              <ChevronLeft className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Todas as prévias
+            <Link href="/rastreamento" className="-ml-1 mb-1 inline-flex h-9 items-center gap-1 text-muted-foreground hover:text-foreground lg:hidden">
+              <ChevronLeft className="size-4" aria-hidden /> Todas as prévias
             </Link>
             <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
               <div className="min-w-0 flex-1 basis-[240px]">
-                <h2 className="text-[20px] leading-8 [overflow-wrap:anywhere]">{sel.negocio.nome}</h2>
-                <p className="text-[14px] text-tinta-3">
+                <h2 className="text-xl leading-8 wrap-anywhere">{sel.negocio.nome}</h2>
+                <p className="text-muted-foreground">
                   {r?.visitas
                     ? [contar(r.visitas, "visita", "visitas"), contar(r.cliques, "clique", "cliques"), r.rolagemMedia !== null && `viram ${r.rolagemMedia}% da página`, r.tempoMedio !== null && `${tempo(r.tempoMedio)} em média`].filter(Boolean).join(", ")
                     : "Ninguém abriu ainda"}
@@ -152,10 +152,10 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
               <Caixa titulo="Últimas visitas" corpo="">
                 <ol className="lista">
                   {listaVisitas.map((v, i) => (
-                    <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-0.5 px-4 py-3 text-[14px] sm:px-5">
+                    <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-0.5 px-4 py-3 sm:px-5">
                       <span className="min-w-0 flex-1 first-letter:uppercase sm:max-w-[200px]">{[quando(v.inicio), APARELHO[v.aparelho ?? ""]].filter(Boolean).join(", ")}</span>
                       {v.contato && <span className="selo selo-ok sm:order-last">Contato</span>}
-                      <span className="num w-full text-[13px] text-tinta-3 sm:w-auto sm:flex-1">
+                      <span className="tabular-nums w-full text-muted-foreground sm:w-auto sm:flex-1">
                         {[tempo(v.tempo), `viu ${v.rolagem ?? 0}% da página`, v.cliques > 0 && contar(v.cliques, "clique", "cliques")].filter(Boolean).join(", ")}
                       </span>
                     </li>
@@ -173,7 +173,7 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
                         nome: (
                           <>
                             {t.texto}
-                            {tipo && tipo !== "Link" && !t.texto.toLowerCase().includes(tipo.toLowerCase()) && <span className="text-tinta-3"> ({tipo})</span>}
+                            {tipo && tipo !== "Link" && !t.texto.toLowerCase().includes(tipo.toLowerCase()) && <span className="text-muted-foreground"> ({tipo})</span>}
                           </>
                         ),
                         dica: t.texto,
@@ -183,7 +183,7 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
                     })}
                   />
                 ) : (
-                  <p className="text-[14px] text-tinta-3">Abriram, mas ainda não clicaram em nada.</p>
+                  <p className="text-muted-foreground">Abriram, mas ainda não clicaram em nada.</p>
                 )}
               </Caixa>
 
@@ -192,7 +192,7 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
                   {typeof html === "string" ? (
                     <MapaCalor key={sel.id} html={html} cliques={cliques.map((c) => ({ x: c.x ?? 0, y: c.y ?? 0, largura: c.largura }))} />
                   ) : (
-                    <p className="text-[14px] text-tinta-3">Esta prévia venceu. Os números ficam, mas a página saiu do ar e não dá para mostrar os cliques em cima dela.</p>
+                    <p className="text-muted-foreground">Esta prévia venceu. Os números ficam, mas a página saiu do ar e não dá para mostrar os cliques em cima dela.</p>
                   )}
                 </Caixa>
               )}
@@ -210,7 +210,7 @@ function Grupo({ titulo, previas, resumo, atual, marcar }: { titulo: string; pre
   return (
     <section>
       <h2 className="rotulo px-4 pb-1 pt-4">
-        {titulo} <span className="num font-normal">{previas.length}</span>
+        {titulo} <span className="tabular-nums font-normal">{previas.length}</span>
       </h2>
       <ul className="pb-2">
         {previas.map((p) => {
@@ -223,12 +223,12 @@ function Grupo({ titulo, previas, resumo, atual, marcar }: { titulo: string; pre
                 href={`/rastreamento?p=${p.id}`}
                 scroll={false}
                 aria-current={aqui ? "true" : undefined}
-                className={`flex min-h-11 items-center justify-between gap-3 px-4 py-2 focus-visible:outline-offset-[-2px] ${aqui ? (marcar ? "bg-realce" : "linha-clicavel lg:bg-realce") : "linha-clicavel"}`}
+                className={`flex min-h-11 items-center justify-between gap-3 px-4 py-2 focus-visible:outline-offset-[-2px] ${aqui ? (marcar ? "bg-accent" : "linha-clicavel lg:bg-accent") : "linha-clicavel"}`}
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-[14px] font-medium">{p.negocio.nome}</span>
+                  <span className="block truncate font-medium">{p.negocio.nome}</span>
                   {r?.visitas ? (
-                    <span className="block truncate text-[13px] text-tinta-3">
+                    <span className="block truncate text-muted-foreground">
                       {contar(r.visitas, "visita", "visitas")}, {quando(r.ultimo)}
                     </span>
                   ) : null}

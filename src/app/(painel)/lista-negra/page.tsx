@@ -7,7 +7,7 @@ import { Confirmar, Enviar, Form } from "@/components/cliente";
 import { Gaveta } from "@/components/gaveta";
 import { MenuAcoes } from "@/components/menu-acoes";
 import { Testador } from "@/components/testador";
-import { Cabecalho, Campo, Vazio } from "@/components/ui";
+import { Cabecalho, Campo, Vazio } from "@/components/blocos";
 import { db } from "@/lib/db";
 import { semAcento } from "@/lib/texto";
 
@@ -78,10 +78,10 @@ export default async function ListaNegra({ searchParams }: { searchParams: Promi
 function Grupo({ titulo, quantos, sub, children }: { titulo: string; quantos: number; sub?: string; children: ReactNode }) {
   return (
     <section className="mb-8">
-      <h2 className="text-[15px]">
-        {titulo} <span className="num font-normal text-tinta-3">{quantos}</span>
+      <h2>
+        {titulo} <span className="tabular-nums font-normal text-muted-foreground">{quantos}</span>
       </h2>
-      {sub && <p className="text-[13px] text-tinta-3">{sub}</p>}
+      {sub && <p className="text-muted-foreground">{sub}</p>}
       <ul className="caixa lista mt-2.5">{children}</ul>
     </section>
   );
@@ -91,23 +91,23 @@ function Linha({ i, titulo, apoio }: { i: Item; titulo: string; apoio: ReactNode
   const linhas = apoio.filter(Boolean);
   return (
     <li className="flex items-center gap-3 py-2.5 pl-4 pr-2 sm:pl-5">
-      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] ${i.ativo ? "" : "text-tinta-3"}`}>
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${i.ativo ? "" : "text-muted-foreground"}`}>
           {titulo}
           {!i.ativo && <span className="selo">Pausado</span>}
         </p>
         {linhas.map((x, k) => (
-          <p key={k} className="text-[13px] text-tinta-3">
+          <p key={k} className="text-muted-foreground">
             {x}
           </p>
         ))}
       </div>
-      <MenuAcoes rotulo={<MoreHorizontal className="h-4 w-4" />} nome={`Ações: ${titulo}`} botao="btn btn-fantasma btn-icone">
+      <MenuAcoes rotulo={<MoreHorizontal className="size-4" />} nome={`Ações: ${titulo}`} botao="btn btn-fantasma btn-icone">
         <form action={alternarItemLista.bind(null, i.id, !i.ativo)}>
           <button>{i.ativo ? "Pausar" : "Voltar a usar"}</button>
         </form>
         <form action={apagarItemLista.bind(null, i.id)}>
-          <Confirmar titulo={`Apagar "${i.termo}" da lista?`} aviso={i.tipo === "REGRA" ? "A IA deixa de seguir esta regra." : "Mensagens com isso voltam a poder sair."} sim="Apagar" className="text-erro">
+          <Confirmar titulo={`Apagar "${i.termo}" da lista?`} aviso={i.tipo === "REGRA" ? "A IA deixa de seguir esta regra." : "Mensagens com isso voltam a poder sair."} sim="Apagar" className="text-destructive">
             Apagar
           </Confirmar>
         </form>
@@ -128,7 +128,7 @@ function Adicionar() {
     <Gaveta rotulo="Adicionar" titulo="Adicionar à lista negra" descricao="Vale na hora.">
       <Form acao={novoItemLista} limparAoSalvar fecharAoSalvar className="group/termo flex flex-col gap-4">
         <fieldset>
-          <legend className="mb-1.5 text-[14px] font-medium">O que é</legend>
+          <legend className="mb-1.5 font-medium">O que é</legend>
           <div className="segmento">
             {TIPOS.map((t) => (
               <label key={t.id} className="relative">

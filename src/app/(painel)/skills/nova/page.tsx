@@ -1,6 +1,6 @@
 import { salvarSkillPainel } from "@/acoes/material";
 import { Enviar, Form } from "@/components/cliente";
-import { Cabecalho, Campo } from "@/components/ui";
+import { Cabecalho, Campo } from "@/components/blocos";
 
 export const metadata = { title: "Criar skill" };
 
@@ -27,7 +27,7 @@ export default function NovaSkill() {
           <input name="slug" className="campo" placeholder="Ex.: abordagem para clínicas" maxLength={80} autoComplete="off" required autoFocus />
         </Campo>
         <Campo rotulo="Texto da skill (SKILL.md)" dica="A linha description diz quando usar a skill.">
-          <textarea name="conteudo" defaultValue={MODELO} rows={20} className="campo num text-[13px] leading-[1.6] pointer-coarse:text-[16px]" spellCheck={false} />
+          <textarea name="conteudo" defaultValue={MODELO} rows={20} className="campo tabular-nums leading-[1.6] pointer-coarse:text-base" spellCheck={false} />
         </Campo>
         <Enviar className="btn btn-acao self-start">Criar skill</Enviar>
       </Form>

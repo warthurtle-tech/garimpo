@@ -1,4 +1,4 @@
-import { MessagesSquare, MoreHorizontal } from "lucide-react";
+import { MessagesSquareIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,18 +7,24 @@ import type { ReactNode } from "react";
 import { anotar, apagarNegocio, criarPrevia, editarNegocio, mudarEtapa, novaCobranca } from "@/acoes/operacao";
 import { botNaConversa } from "@/acoes/bot";
 import { AcoesPrevia } from "@/components/acoes-previa";
+import { Aviso, BotaoLink, Cabecalho, Caixa, Campo, dataHora, Linha, Linhas, quando, Vazio } from "@/components/blocos";
 import { BriefingSite } from "@/components/briefing";
 import { CampoCidade } from "@/components/campo-cidade";
 import { Confirmar, Copiar, Enviar, Form, TextoLongo } from "@/components/cliente";
-import { Gaveta } from "@/components/gaveta";
+import { Gaveta, MaisAntigos } from "@/components/gaveta";
 import { CamposPrevia } from "@/components/gerar-previa";
 import { MenuAcoes } from "@/components/menu-acoes";
-import { Aviso, Cabecalho, Caixa, Campo, dataHora, quando } from "@/components/ui";
+import { CamposEtapa } from "@/components/mudar-etapa";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 import { ativo, enderecoPublico } from "@/lib/config";
 import { BRIEFING_VAZIO, CAMPOS_BRIEFING, lerFotos, sugestaoBriefing, usuarioInstagram, type StatusSite, type TextosBriefing } from "@/lib/briefing";
 import { configPages } from "@/lib/cloudflare-pages";
 import { db } from "@/lib/db";
-import { AGENTES, brl, ETAPAS, MOTIVOS, NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
+import { AGENTES, brl, ETAPAS, NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
 import { iaLigada } from "@/lib/ia/modelo";
 import { marcacoes, VARIAVEIS } from "@/lib/modelos";
 import { retomarFila } from "@/lib/sites/fila";
@@ -26,6 +32,7 @@ import { situacaoSites } from "@/lib/sites/montador";
 import { cobrancaAberta, situacaoCobranca, situacaoPrevia } from "@/lib/situacao";
 import { numeroLegivel } from "@/lib/telefone";
 import { enderecoCurto } from "@/lib/texto";
+import { cn } from "@/lib/utils";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const n = await db.negocio.findUnique({ where: { id: (await params).id }, select: { nome: true } });
@@ -95,28 +102,26 @@ export default async function Negocio({ params, searchParams }: { params: Promis
   const etapaIdx = ordemEtapa(n.etapa);
   const perfil = usuarioInstagram(n.instagram);
 
-  const cobrar = (botao: string) => (
-    <Gaveta rotulo="Cobrar" icone={null} botao={botao} titulo={`Cobrar ${n.nome}`} descricao={checkout ? undefined : "Antes, escolha em Conexões por onde você recebe."}>
-      <Form acao={novaCobranca} fecharAoSalvar className="flex flex-col gap-4">
+  const cobrar = (variant: "default" | "outline") => (
+    <Gaveta rotulo="Cobrar" variant={variant} titulo={`Cobrar ${n.nome}`} descricao={checkout ? undefined : "Antes, escolha em Conexões por onde você recebe."}>
+      <Form acao={novaCobranca} fecharAoSalvar>
         <input type="hidden" name="negocioId" value={n.id} />
         <input type="hidden" name="nomeCliente" value={n.nome} />
         <Campo rotulo="O que está cobrando">
-          <input name="titulo" className="campo" placeholder="Ex.: site e domínio por um ano" required />
+          <Input name="titulo" placeholder="Ex.: site e domínio por um ano" required />
         </Campo>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <Campo rotulo="Valor (R$)">
-            <input name="valor" className="campo num" inputMode="decimal" placeholder="497,00" required />
+            <Input name="valor" inputMode="decimal" placeholder="497,00" required className="tabular-nums" />
           </Campo>
           <Campo rotulo="Vale por (dias)">
-            <input name="validade" type="number" min={1} max={90} defaultValue={7} className="campo num" />
+            <Input name="validade" type="number" min={1} max={90} defaultValue={7} className="tabular-nums" />
           </Campo>
         </div>
         <Campo rotulo="E-mail do cliente (opcional)">
-          <input name="email" type="email" className="campo" />
+          <Input name="email" type="email" />
         </Campo>
-        <div>
-          <Enviar pendente="Gerando…">Gerar link de pagamento</Enviar>
-        </div>
+        <Enviar pendente="Gerando…">Gerar link de pagamento</Enviar>
       </Form>
     </Gaveta>
   );
@@ -130,21 +135,30 @@ export default async function Negocio({ params, searchParams }: { params: Promis
         acoes={
           <>
             {passo.botao !== "conversa" && (
-              <Link href={conversa} className="btn btn-linha">
-                <MessagesSquare className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Conversar
-              </Link>
+              <BotaoLink href={conversa} variant="outline">
+                <MessagesSquareIcon data-icon="inline-start" />
+                Conversar
+              </BotaoLink>
             )}
-            {passo.botao !== "cobrar" && cobrar("btn btn-linha")}
-            <MenuAcoes rotulo={<MoreHorizontal className="h-[18px] w-[18px]" aria-hidden />} nome="Mais ações">
-              <Gaveta rotulo="Editar dados" icone={null} botao="" titulo="Editar dados">
-                <FormEditar n={n} />
-              </Gaveta>
-              <Gaveta rotulo="Fazer prévia com um modelo" icone={null} botao="" titulo="Prévia com um modelo" descricao="Nome, telefone e endereço do negócio entram sozinhos.">
-                <Form acao={criarPrevia.bind(null, n.id)} fecharAoSalvar>
-                  <CamposPrevia modelos={listaModelos} />
-                </Form>
-              </Gaveta>
-            </MenuAcoes>
+            {passo.botao !== "cobrar" && cobrar("outline")}
+            <MenuAcoes
+              nome="Mais ações"
+              itens={[
+                { rotulo: "Editar dados", gaveta: { titulo: "Editar dados", conteudo: <FormEditar n={n} /> } },
+                {
+                  rotulo: "Fazer prévia com um modelo",
+                  gaveta: {
+                    titulo: "Prévia com um modelo",
+                    descricao: "Nome, telefone e endereço do negócio entram sozinhos.",
+                    conteudo: (
+                      <Form acao={criarPrevia.bind(null, n.id)} fecharAoSalvar>
+                        <CamposPrevia modelos={listaModelos} />
+                      </Form>
+                    ),
+                  },
+                },
+              ]}
+            />
           </>
         }
       />
@@ -152,69 +166,35 @@ export default async function Negocio({ params, searchParams }: { params: Promis
       {ja && <Aviso className="mb-6">Este WhatsApp já era deste negócio. Nada novo foi cadastrado.</Aviso>}
 
       {/* Onde está e o que fazer agora */}
-      <section className="caixa mb-6 px-4 py-4 sm:px-5" aria-label="Etapa">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0 flex-1 basis-60">
-            <p className="text-[15px] font-medium">{NOME_ETAPA[n.etapa as Etapa] ?? n.etapa}</p>
-            <p className="text-[14px] text-tinta-2">{passo.texto}</p>
+      <Caixa className="mb-6">
+        <section aria-label="Etapa" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
+            <p className="font-medium">{NOME_ETAPA[n.etapa as Etapa] ?? n.etapa}</p>
+            <p className="text-foreground/80">{passo.texto}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {passo.botao === "conversa" && (
-              <Link href={conversa} className="btn btn-acao">
-                {passo.rotulo}
-              </Link>
-            )}
-            {passo.botao === "cobrar" && cobrar("btn btn-acao")}
+            {passo.botao === "conversa" && <BotaoLink href={conversa}>{passo.rotulo}</BotaoLink>}
+            {passo.botao === "cobrar" && cobrar("default")}
             {passo.botao === "mover" && (
               <Form acao={mudarEtapa.bind(null, n.id)}>
                 <input type="hidden" name="etapa" value={passo.para} />
                 <Enviar>{passo.rotulo}</Enviar>
               </Form>
             )}
-            <Gaveta rotulo="Mudar etapa" icone={null} botao="btn btn-linha" titulo="Mudar etapa" descricao="O negócio anda sozinho conforme a conversa. Use para corrigir.">
-              <Form acao={mudarEtapa.bind(null, n.id)} fecharAoSalvar className="group flex flex-col gap-4">
-                <fieldset className="lista rounded-xl border border-linha">
-                  <legend className="sr-only">Etapa</legend>
-                  {ETAPAS.map((e) => (
-                    <label key={e.id} className="linha-clicavel flex min-h-11 cursor-pointer items-center gap-3 px-3.5 py-2 has-[:checked]:bg-rebaixo has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-foco">
-                      <input type="radio" name="etapa" value={e.id} defaultChecked={e.id === n.etapa} className="caixinha" />
-                      <span className="min-w-0">
-                        <span className="block text-[14px] font-medium">{e.nome}</span>
-                        <span className="block text-[13px] text-tinta-3">{e.dica}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-                <div className="hidden group-has-[[value=DESCARTADO]:checked]:block">
-                  <Campo rotulo="Motivo">
-                    <select name="motivo" defaultValue={n.motivoDescarte ?? ""} className="campo">
-                      <option value="">Sem motivo</option>
-                      {MOTIVOS.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.nome}
-                        </option>
-                      ))}
-                    </select>
-                  </Campo>
-                </div>
-                <div className="hidden group-has-[[value=FECHADO]:checked]:block">
-                  <Campo rotulo="Valor pago (R$)">
-                    <input name="valor" className="campo num" placeholder="497,00" inputMode="decimal" defaultValue={n.valorFechado ? (n.valorFechado / 100).toFixed(2).replace(".", ",") : ""} />
-                  </Campo>
-                </div>
-                <div>
-                  <Enviar>Mudar etapa</Enviar>
-                </div>
+            <Gaveta rotulo="Mudar etapa" variant="outline" titulo="Mudar etapa" descricao="O negócio anda sozinho conforme a conversa. Use para corrigir.">
+              <Form acao={mudarEtapa.bind(null, n.id)} fecharAoSalvar>
+                <CamposEtapa etapa={n.etapa} motivo={n.motivoDescarte} valor={n.valorFechado ? (n.valorFechado / 100).toFixed(2).replace(".", ",") : ""} />
+                <Enviar>Mudar etapa</Enviar>
               </Form>
             </Gaveta>
           </div>
-        </div>
-        <ol className="mt-4 flex gap-1" aria-hidden>
+        </section>
+        <ol className="flex gap-1" aria-hidden>
           {CAMINHO.map((e, i) => (
-            <li key={e.id} title={e.nome} className={`h-1 flex-1 rounded-full ${n.etapa !== "DESCARTADO" && i <= etapaIdx ? "bg-acao" : "bg-realce"}`} />
+            <li key={e.id} title={e.nome} className={cn("h-1 flex-1 rounded-full", n.etapa !== "DESCARTADO" && i <= etapaIdx ? "bg-primary" : "bg-accent")} />
           ))}
         </ol>
-      </section>
+      </Caixa>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]">
         <BriefingSite
@@ -236,14 +216,9 @@ export default async function Negocio({ params, searchParams }: { params: Promis
             <>
               {vivas.length > 0 && <Previas lista={vivas} nome={n.nome} base={base} pages={!!pages} agora={agora} />}
               {descartadas.length > 0 && (
-                <details className={vivas.length ? "mt-5" : ""}>
-                  <summary className="toque w-fit text-[13px] text-tinta-3 hover:text-tinta">
-                    {descartadas.length === 1 ? "1 prévia descartada" : `${descartadas.length} prévias descartadas`}
-                  </summary>
-                  <div className="mt-4">
-                    <Previas lista={descartadas} nome={n.nome} base={base} pages={!!pages} agora={agora} />
-                  </div>
-                </details>
+                <MaisAntigos abrir={descartadas.length === 1 ? "Ver 1 prévia descartada" : `Ver ${descartadas.length} prévias descartadas`} fechar="Esconder as descartadas">
+                  <Previas lista={descartadas} nome={n.nome} base={base} pages={!!pages} agora={agora} />
+                </MaisAntigos>
               )}
             </>
           )}
@@ -253,20 +228,19 @@ export default async function Negocio({ params, searchParams }: { params: Promis
           <Caixa
             titulo="Contato"
             acoes={
-              <Gaveta rotulo="Editar" icone={null} botao="btn btn-fantasma btn-sm -mr-2" titulo="Editar dados" nome="Editar dados">
+              <Gaveta rotulo="Editar" variant="ghost" size="sm" className="-mr-2" titulo="Editar dados" nome="Editar dados">
                 <FormEditar n={n} />
               </Gaveta>
             }
-            corpo="px-4 py-3 sm:px-5"
           >
-            <dl className="flex flex-col gap-2.5 text-[14px]">
+            <dl className="flex flex-col gap-2.5">
               <Dado rotulo="WhatsApp">
-                <span className="num">{n.whatsapp ? numeroLegivel(n.whatsapp) : "Não tem"}</span>
-                {n.semWhatsapp && <span className="block text-[13px] text-erro">Este número não tem WhatsApp.</span>}
+                <span className="tabular-nums">{n.whatsapp ? numeroLegivel(n.whatsapp) : "Não tem"}</span>
+                {n.semWhatsapp && <span className="block text-destructive">Este número não tem WhatsApp.</span>}
               </Dado>
               {n.telefone && numeroLegivel(n.telefone) !== numeroLegivel(n.whatsapp) && (
                 <Dado rotulo="Telefone">
-                  <span className="num">{numeroLegivel(n.telefone)}</span>
+                  <span className="tabular-nums">{numeroLegivel(n.telefone)}</span>
                 </Dado>
               )}
               {n.endereco && <Dado rotulo="Endereço">{n.linkMaps ? <Fora href={n.linkMaps}>{n.endereco}</Fora> : n.endereco}</Dado>}
@@ -274,100 +248,98 @@ export default async function Negocio({ params, searchParams }: { params: Promis
               {n.instagram && <Dado rotulo="Instagram">{perfil ? <Fora href={`https://www.instagram.com/${perfil}/`}>@{perfil}</Fora> : n.instagram}</Dado>}
               {n.valorFechado ? (
                 <Dado rotulo="Fechou por">
-                  <span className="num">{brl(n.valorFechado)}</span>
+                  <span className="tabular-nums">{brl(n.valorFechado)}</span>
                 </Dado>
               ) : null}
             </dl>
-            {n.observacoes && <TextoLongo texto={n.observacoes} className="mt-3 border-t border-linha pt-3 text-[14px] text-tinta-2" />}
+            {n.observacoes && (
+              <>
+                <Separator />
+                <TextoLongo texto={n.observacoes} className="text-foreground/80" />
+              </>
+            )}
           </Caixa>
 
           <Caixa
+            rente
             titulo="Conversa"
             acoes={
               mensagens.length > 0 && (
-                <Link href={conversa} className="link toque text-[13px]">
+                <Link href={conversa} className="link">
                   Ver {mensagens.length === 1 ? "a mensagem" : `as ${mensagens.length} mensagens`}
                 </Link>
               )
             }
-            corpo=""
           >
             {mensagens.length ? (
-              <ul className="divide-y divide-linha">
+              <Linhas>
                 {mensagens
                   .slice(0, 2)
                   .reverse()
                   .map((m) => (
-                    <li key={m.id} className="px-4 py-2.5 sm:px-5">
-                      <p className="flex justify-between gap-3 text-[13px] text-tinta-3">
+                    <div key={m.id} role="listitem" className="flex flex-col gap-0.5 px-4 py-3 sm:px-5">
+                      <p className="flex justify-between gap-3 text-muted-foreground">
                         <span className="truncate">{m.tipo === "RESPOSTA_RECEBIDA" ? "Cliente" : `${m.agenteNome ?? AGENTES[m.agente] ?? m.agente}${m.porIa ? " (IA)" : ""}`}</span>
-                        <span className="num shrink-0">{quando(m.criadoEm)}</span>
+                        <span className="shrink-0 tabular-nums">{quando(m.criadoEm)}</span>
                       </p>
-                      <p className="line-clamp-3 text-[14px] [overflow-wrap:anywhere]">{m.midia === "audio" ? (m.transcricao ?? "Mensagem de voz") : m.texto}</p>
-                    </li>
+                      <p className="line-clamp-3 wrap-anywhere">{m.midia === "audio" ? (m.transcricao ?? "Mensagem de voz") : m.texto}</p>
+                    </div>
                   ))}
-              </ul>
+              </Linhas>
             ) : (
-              <p className="px-4 py-4 text-[14px] text-tinta-3 sm:px-5">Nenhuma mensagem ainda.</p>
+              <p className="px-4 py-4 text-muted-foreground sm:px-5">Nenhuma mensagem ainda.</p>
             )}
             {n.bot && <Bot id={n.id} bot={n.bot} parada={n.conversaPausada} agora={agora} />}
           </Caixa>
 
           {n.cobrancas.length > 0 && (
-            <Caixa titulo="Cobranças" corpo="">
-              <ul className="divide-y divide-linha">
-                {n.cobrancas.map((c) => {
-                  const s = situacaoCobranca(c, agora);
-                  return (
-                    <li key={c.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[14px] [overflow-wrap:anywhere]">{c.titulo}</p>
-                        <p className="num text-[13px] text-tinta-3">
-                          {brl(c.valor)} · {s.texto.toLowerCase()}
-                          {c.status === "PAGA" && c.pagaEm ? ` ${quando(c.pagaEm)}` : ""}
-                        </p>
-                      </div>
-                      {cobrancaAberta(c, agora) && <Copiar texto={`${base}/pagar/${c.token}`} rotulo="Copiar link" />}
-                    </li>
-                  );
-                })}
-              </ul>
+            <Caixa titulo="Cobranças" rente>
+              <Linhas>
+                {n.cobrancas.map((c) => (
+                  <Linha key={c.id} titulo={c.titulo} texto={`${brl(c.valor)} · ${situacaoCobranca(c, agora).texto.toLowerCase()}${c.status === "PAGA" && c.pagaEm ? ` ${quando(c.pagaEm)}` : ""}`}>
+                    {cobrancaAberta(c, agora) && <Copiar texto={`${base}/pagar/${c.token}`} rotulo="Copiar link" />}
+                  </Linha>
+                ))}
+              </Linhas>
             </Caixa>
           )}
         </div>
 
-        <Caixa titulo="Histórico" corpo="">
-          <Form acao={anotar.bind(null, n.id)} limparAoSalvar className="border-b border-linha p-4 sm:px-5">
-            <div className="flex gap-2">
-              <input name="texto" className="campo" placeholder="Nova nota" aria-label="Nota" />
-              <Enviar className="btn btn-linha h-10">Anotar</Enviar>
-            </div>
-          </Form>
+        <Caixa titulo="Histórico" rente>
+          <div className="border-b px-4 py-3.5 sm:px-5">
+            <Form acao={anotar.bind(null, n.id)} limparAoSalvar>
+              <InputGroup>
+                <InputGroupInput name="texto" placeholder="Nova nota" aria-label="Nota" autoComplete="off" />
+                <InputGroupAddon align="inline-end">
+                  <Enviar variant="ghost" size="sm" className="h-7 pointer-coarse:h-9">
+                    Anotar
+                  </Enviar>
+                </InputGroupAddon>
+              </InputGroup>
+            </Form>
+          </div>
           {historico.length ? (
             <>
               <Eventos lista={historico.slice(0, NO_HISTORICO)} />
               {historico.length > NO_HISTORICO && (
-                <details className="group border-t border-linha">
-                  <summary className="linha-clicavel flex h-11 items-center px-4 text-[13px] text-tinta-2 group-open:hidden sm:px-5">Ver os {historico.length - NO_HISTORICO} mais antigos</summary>
+                <MaisAntigos rente abrir={`Ver os ${historico.length - NO_HISTORICO} mais antigos`}>
                   <Eventos lista={historico.slice(NO_HISTORICO)} />
-                </details>
+                </MaisAntigos>
               )}
             </>
           ) : (
-            <p className="px-4 py-4 text-[14px] text-tinta-3 sm:px-5">Nada por aqui ainda.</p>
+            <Vazio dentro titulo="Nada por aqui ainda" texto="Mudanças de etapa, prévias, cobranças e notas aparecem aqui." />
           )}
         </Caixa>
       </div>
 
       <footer className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="text-[13px] text-tinta-3">
+        <p className="text-muted-foreground">
           {DE_ONDE[n.origem] ?? "Cadastrado à mão"} em {dataHora(n.criadoEm).replace(",", " às")}
         </p>
-        <form action={apagarNegocio.bind(null, n.id)}>
-          <Confirmar titulo={`Apagar ${n.nome}?`} aviso="Vão junto a conversa, as prévias e o histórico. Não dá para desfazer." sim="Apagar negócio" className="btn btn-fantasma btn-sm -mx-2.5 text-erro">
-            Apagar negócio
-          </Confirmar>
-        </form>
+        <Confirmar acao={apagarNegocio.bind(null, n.id)} titulo={`Apagar ${n.nome}?`} aviso="Vão junto a conversa, as prévias e o histórico. Não dá para desfazer." sim="Apagar negócio" variant="ghost" className="-mx-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive">
+          Apagar negócio
+        </Confirmar>
       </footer>
     </>
   );
@@ -376,15 +348,15 @@ export default async function Negocio({ params, searchParams }: { params: Promis
 function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[84px_minmax(0,1fr)] gap-3">
-      <dt className="text-tinta-3">{rotulo}</dt>
-      <dd className="[overflow-wrap:anywhere]">{children}</dd>
+      <dt className="text-muted-foreground">{rotulo}</dt>
+      <dd className="wrap-anywhere">{children}</dd>
     </div>
   );
 }
 
 function Fora({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className="underline decoration-linha-forte underline-offset-[3px] hover:decoration-tinta">
+    <a href={href} target="_blank" rel="noreferrer" className="underline decoration-input underline-offset-[3px] hover:decoration-foreground">
       {children}
     </a>
   );
@@ -393,14 +365,14 @@ function Fora({ href, children }: { href: string; children: ReactNode }) {
 type EventoNaTela = { id: string; texto: string; agente: string; agenteNome: string | null; criadoEm: Date };
 function Eventos({ lista }: { lista: EventoNaTela[] }) {
   return (
-    <ol className="divide-y divide-linha">
+    <ol>
       {lista.map((e) => (
-        <li key={e.id} className="flex items-baseline justify-between gap-4 px-4 py-2.5 sm:px-5">
+        <li key={e.id} className="flex items-baseline justify-between gap-4 border-b px-4 py-3 last:border-b-0 sm:px-5">
           <div className="min-w-0">
-            <p className="text-[14px] [overflow-wrap:anywhere]">{e.texto}</p>
-            <p className="text-[13px] text-tinta-3">{e.agenteNome ?? AGENTES[e.agente] ?? e.agente}</p>
+            <p className="wrap-anywhere">{e.texto}</p>
+            <p className="text-muted-foreground">{e.agenteNome ?? AGENTES[e.agente] ?? e.agente}</p>
           </div>
-          <time dateTime={e.criadoEm.toISOString()} className="num shrink-0 text-[13px] text-tinta-3">
+          <time dateTime={e.criadoEm.toISOString()} className="shrink-0 text-muted-foreground tabular-nums">
             {dataHora(e.criadoEm)}
           </time>
         </li>
@@ -412,22 +384,22 @@ function Eventos({ lista }: { lista: EventoNaTela[] }) {
 type PreviaDaFicha = { id: string; slug: string; ia: string | null; modelo: { nome: string }; status: string; aConferir: boolean; expiraEm: Date; criadoEm: Date; visitas: number; vistaEm: Date | null; linkPublico: string | null };
 function Previas({ lista, nome, base, pages, agora }: { lista: PreviaDaFicha[]; nome: string; base: string; pages: boolean; agora: Date }) {
   return (
-    <ul className="grid gap-5 sm:grid-cols-2">
+    <ul className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
       {lista.map((p) => {
         const s = situacaoPrevia(p, agora);
         return (
-          <li key={p.id} className="min-w-0">
-            <a href={`/p/${p.slug}`} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden className="miniatura block rounded-lg border border-linha">
+          <li key={p.id} className="flex min-w-0 flex-col gap-2.5">
+            <a href={`/p/${p.slug}`} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden className="miniatura block rounded-lg border">
               <iframe src={`/p/${p.slug}`} title={`Prévia de ${nome}`} sandbox="" loading="lazy" tabIndex={-1} />
             </a>
-            <div className="mb-2.5 mt-2.5">
+            <div>
               <p className="flex items-center justify-between gap-2">
-                <span className="truncate text-[14px] font-medium" title={p.ia ?? p.modelo.nome}>
+                <span className="truncate font-medium" title={p.ia ?? p.modelo.nome}>
                   {p.ia ?? p.modelo.nome}
                 </span>
-                <span className={`selo ${s.classe}`}>{s.texto}</span>
+                <Badge variant={s.tom}>{s.texto}</Badge>
               </p>
-              <p className="text-[13px] text-tinta-3">{p.visitas ? `${p.visitas === 1 ? "1 visita" : `${p.visitas} visitas`}${p.vistaEm ? `, última ${quando(p.vistaEm)}` : ""}` : `Feita ${quando(p.criadoEm)}, sem visitas`}</p>
+              <p className="text-muted-foreground">{p.visitas ? `${p.visitas === 1 ? "1 visita" : `${p.visitas} visitas`}${p.vistaEm ? `, última ${quando(p.vistaEm)}` : ""}` : `Feita ${quando(p.criadoEm)}, sem visitas`}</p>
             </div>
             <AcoesPrevia p={{ id: p.id, slug: p.slug, link: p.linkPublico || `${base}/p/${p.slug}`, nome, status: p.status, aprovar: p.aConferir, vencida: p.expiraEm < agora, publicada: !!p.linkPublico }} pages={pages} />
           </li>
@@ -449,14 +421,16 @@ function Bot({ id, bot, parada, agora }: { id: string; bot: EstadoBot; parada: b
         : "Bot respondendo";
   const apoio = [calado ? bot.pausaMotivo : null, bot.roteiro ? `Roteiro: ${bot.roteiro}` : null, bot.followups ? `${bot.followups === 1 ? "1 retomada" : `${bot.followups} retomadas`}` : null].filter(Boolean).join(" · ");
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linha px-4 py-3 sm:px-5">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-5">
       <div className="min-w-0 flex-1 basis-40">
-        <p className="text-[14px]">{estado}</p>
-        {apoio && <p className="text-[13px] text-tinta-3">{apoio}</p>}
-        {bot.aviso && <p className="text-[13px] text-alerta [overflow-wrap:anywhere]">{bot.aviso}</p>}
+        <p>{estado}</p>
+        {apoio && <p className="text-muted-foreground">{apoio}</p>}
+        {bot.aviso && <p className="text-warning wrap-anywhere">{bot.aviso}</p>}
       </div>
       <form action={botNaConversa.bind(null, id, calado || parada)}>
-        <Enviar className="btn btn-linha btn-sm">{calado || parada ? "Ligar o bot" : "Parar o bot"}</Enviar>
+        <Enviar variant="outline" size="sm">
+          {calado || parada ? "Ligar o bot" : "Parar o bot"}
+        </Enviar>
       </form>
     </div>
   );
@@ -465,36 +439,34 @@ function Bot({ id, bot, parada, agora }: { id: string; bot: EstadoBot; parada: b
 type DadosNegocio = { id: string; nome: string; whatsapp: string | null; cidade: string | null; categoria: string | null; instagram: string | null; endereco: string | null; site: string | null; observacoes: string | null };
 function FormEditar({ n }: { n: DadosNegocio }) {
   return (
-    <Form acao={editarNegocio.bind(null, n.id)} fecharAoSalvar className="flex flex-col gap-4">
+    <Form acao={editarNegocio.bind(null, n.id)} fecharAoSalvar>
       <Campo rotulo="Nome">
-        <input name="nome" defaultValue={n.nome} className="campo" required />
+        <Input name="nome" defaultValue={n.nome} required />
       </Campo>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <Campo rotulo="WhatsApp">
-          <input name="whatsapp" type="tel" defaultValue={n.whatsapp ? numeroLegivel(n.whatsapp) : ""} placeholder="(54) 99999-0000" className="campo num" />
+          <Input name="whatsapp" type="tel" defaultValue={n.whatsapp ? numeroLegivel(n.whatsapp) : ""} placeholder="(54) 99999-0000" className="tabular-nums" />
         </Campo>
         <Campo rotulo="Instagram">
-          <input name="instagram" defaultValue={n.instagram ?? ""} placeholder="@perfil" autoCapitalize="none" className="campo" />
+          <Input name="instagram" defaultValue={n.instagram ?? ""} placeholder="@perfil" autoCapitalize="none" />
         </Campo>
         <Campo rotulo="Cidade">
           <CampoCidade valor={n.cidade ?? ""} />
         </Campo>
         <Campo rotulo="Ramo">
-          <input name="categoria" defaultValue={n.categoria ?? ""} className="campo" />
+          <Input name="categoria" defaultValue={n.categoria ?? ""} />
         </Campo>
       </div>
       <Campo rotulo="Endereço">
-        <input name="endereco" defaultValue={n.endereco ?? ""} className="campo" />
+        <Input name="endereco" defaultValue={n.endereco ?? ""} />
       </Campo>
       <Campo rotulo="Site">
-        <input name="site" defaultValue={n.site ?? ""} inputMode="url" autoCapitalize="none" className="campo" />
+        <Input name="site" defaultValue={n.site ?? ""} inputMode="url" autoCapitalize="none" />
       </Campo>
       <Campo rotulo="Observações">
-        <textarea name="observacoes" defaultValue={n.observacoes ?? ""} rows={3} className="campo" />
+        <Textarea name="observacoes" defaultValue={n.observacoes ?? ""} className="min-h-20" />
       </Campo>
-      <div>
-        <Enviar pendente="Salvando…">Salvar</Enviar>
-      </div>
+      <Enviar>Salvar</Enviar>
     </Form>
   );
 }

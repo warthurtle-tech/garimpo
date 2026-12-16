@@ -8,7 +8,7 @@ import { adicionarLugar, buscarNoRastro, type ResultadoBusca } from "@/acoes/ope
 import { CampoCidade } from "@/components/campo-cidade";
 import { juntar, LinhaFontes, nomeFonte } from "@/components/fontes-rastro";
 import { ehCelular, Sinais } from "@/components/lugar";
-import { Aviso, Campo } from "@/components/ui";
+import { Aviso, Campo } from "@/components/blocos";
 import type { Lugar } from "@/lib/rastro";
 import { temSiteProprio } from "@/lib/site";
 
@@ -72,10 +72,10 @@ export function BuscaRastro({ fontes }: { fontes: string[] }) {
           </div>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-linha pt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-4">
           {porTipo && (
             <>
-              <label className="flex items-center gap-2 text-[14px]">
+              <label className="flex items-center gap-2">
                 Trazer até
                 <select name="limite" value={limite} onChange={(e) => setLimite(e.target.value)} className="campo campo-sm w-auto">
                   {["3", "5", "10", "20"].map((n) => (
@@ -85,7 +85,7 @@ export function BuscaRastro({ fontes }: { fontes: string[] }) {
                   ))}
                 </select>
               </label>
-              <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[14px]">
+              <label className="flex min-h-8 cursor-pointer items-center gap-2">
                 <input type="checkbox" checked={semSite} onChange={(e) => setSemSite(e.target.checked)} className="caixinha" />
                 Só quem não tem site
               </label>
@@ -110,14 +110,14 @@ function Procurando({ termo, cidade, demora }: { termo: string; cidade: string; 
   }, []);
   return (
     <div className="caixa mt-5 flex items-center gap-4 px-4 py-5 sm:px-5">
-      <LoaderCircle className="h-5 w-5 shrink-0 animate-spin text-tinta-3" strokeWidth={1.8} aria-hidden />
+      <LoaderCircle className="size-5 shrink-0 animate-spin text-muted-foreground" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-medium [overflow-wrap:anywhere]">
+        <p className="font-medium wrap-anywhere">
           Procurando {termo} em {cidade}
         </p>
-        <p className="text-[14px] text-tinta-3">{demora ? "O Google Maps pode levar até 3 minutos. Deixe esta tela aberta." : "Costuma levar poucos segundos."}</p>
+        <p className="text-muted-foreground">{demora ? "O Google Maps pode levar até 3 minutos. Deixe esta tela aberta." : "Costuma levar poucos segundos."}</p>
       </div>
-      <span className="num shrink-0 text-[14px] text-tinta-3" aria-hidden>
+      <span className="tabular-nums shrink-0 text-muted-foreground" aria-hidden>
         {s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`}
       </span>
     </div>
@@ -135,7 +135,7 @@ function Achados({ estado, cidade }: { estado: NonNullable<ResultadoBusca>; cida
       {!!estado.avisos?.length && (
         <Aviso tipo="alerta">
           {estado.avisos.map((a) => (
-            <p key={a} className="[overflow-wrap:anywhere]">
+            <p key={a} className="wrap-anywhere">
               {a}
             </p>
           ))}
@@ -143,13 +143,13 @@ function Achados({ estado, cidade }: { estado: NonNullable<ResultadoBusca>; cida
       )}
       {lugares.length > 0 && (
         <section className="caixa">
-          <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-linha px-4 py-3 sm:px-5">
+          <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border px-4 py-3 sm:px-5">
             <div className="min-w-0">
-              <h2 className="text-[15px]">
+              <h2>
                 {lugares.length === 1 ? "1 lugar" : `${lugares.length} lugares`}, {semSite === lugares.length ? "nenhum com site próprio" : `${semSite} sem site próprio`}
               </h2>
               {!!estado.total && (
-                <p className="text-[13px] text-tinta-3">
+                <p className="text-muted-foreground">
                   {estado.novos ? `${estado.novos} ${estado.novos === 1 ? "novo" : "novos"} em Oportunidades` : "Nenhum novo em Oportunidades"}
                   {jaTinha > 0 && `, ${jaTinha} já ${jaTinha === 1 ? "estava" : "estavam"} lá`}
                   {!!estado.fontes?.length && `. Achados em ${juntar(estado.fontes.map(nomeFonte))}`}
@@ -179,16 +179,16 @@ function Linha({ lugar, cidade }: { lugar: Lugar & { jaTem: boolean; negocioId?:
   return (
     <li className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3.5 sm:px-5">
       <div className="min-w-0 flex-1 basis-[260px]">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-medium [overflow-wrap:anywhere]">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium wrap-anywhere">
           {lugar.nome}
           {boa && <span className="selo selo-ok">Boa chance</span>}
         </p>
-        <p className="text-[13px] text-tinta-3 [overflow-wrap:anywhere]">{[lugar.categoria, lugar.endereco].filter(Boolean).join(" · ")}</p>
+        <p className="text-muted-foreground wrap-anywhere">{[lugar.categoria, lugar.endereco].filter(Boolean).join(" · ")}</p>
         <div className="mt-1">
           <Sinais lugar={lugar} comLink />
         </div>
         {erro && (
-          <p role="alert" className="mt-1.5 text-[13px] text-erro">
+          <p role="alert" className="mt-1.5 text-destructive">
             {erro}
           </p>
         )}
@@ -198,7 +198,7 @@ function Linha({ lugar, cidade }: { lugar: Lugar & { jaTem: boolean; negocioId?:
           Na esteira, abrir ficha
         </Link>
       ) : lugar.jaTem ? (
-        <span className="text-[13px] text-tinta-3">Já está na esteira</span>
+        <span className="text-muted-foreground">Já está na esteira</span>
       ) : (
         <button
           type="button"

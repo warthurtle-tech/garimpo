@@ -1,44 +1,40 @@
 import { novoNegocio } from "@/acoes/operacao";
+import { Campo } from "@/components/blocos";
 import { CampoCidade } from "@/components/campo-cidade";
 import { Enviar, Form } from "@/components/cliente";
-import { Campo } from "@/components/ui";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export const SOBRE_O_CADASTRO = "Só o nome é obrigatório. Se o WhatsApp já for de um negócio da esteira, ele abre no lugar.";
 
 /** Cadastro à mão: o mesmo na gaveta da Esteira e na página própria. */
-export function FormNegocio({ className }: { className?: string }) {
+export function FormNegocio() {
   return (
-    <Form acao={novoNegocio} className={`@container ${className ?? ""}`}>
-      <div className="grid gap-4 @lg:grid-cols-2">
-        <div className="@lg:col-span-2">
-          <Campo rotulo="Nome do negócio">
-            <input name="nome" className="campo" maxLength={200} autoComplete="off" required autoFocus />
-          </Campo>
-        </div>
+    <Form acao={novoNegocio}>
+      <div className="grid gap-5 @lg/field-group:grid-cols-2">
+        <Campo rotulo="Nome do negócio" className="@lg/field-group:col-span-2">
+          <Input name="nome" maxLength={200} autoComplete="off" required autoFocus />
+        </Campo>
         <Campo rotulo="WhatsApp" dica="DDD e número. De fora do Brasil, com + e o código do país.">
-          <input name="whatsapp" className="campo num" inputMode="tel" maxLength={30} autoComplete="off" />
+          <Input name="whatsapp" inputMode="tel" maxLength={30} autoComplete="off" className="tabular-nums" />
         </Campo>
         <Campo rotulo="Cidade">
           <CampoCidade placeholder="" />
         </Campo>
         <Campo rotulo="Ramo">
-          <input name="categoria" className="campo" placeholder="Ex.: barbearia" maxLength={120} autoComplete="off" />
+          <Input name="categoria" placeholder="Ex.: barbearia" maxLength={120} autoComplete="off" />
         </Campo>
         <Campo rotulo="Instagram">
-          <input name="instagram" className="campo" placeholder="@" maxLength={120} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+          <Input name="instagram" placeholder="@" maxLength={120} autoComplete="off" autoCapitalize="none" spellCheck={false} />
         </Campo>
-        <div className="@lg:col-span-2">
-          <Campo rotulo="Endereço">
-            <input name="endereco" className="campo" maxLength={300} autoComplete="off" />
-          </Campo>
-        </div>
-        <div className="@lg:col-span-2">
-          <Campo rotulo="Observações">
-            <textarea name="observacoes" rows={3} className="campo" maxLength={4000} />
-          </Campo>
-        </div>
+        <Campo rotulo="Endereço" className="@lg/field-group:col-span-2">
+          <Input name="endereco" maxLength={300} autoComplete="off" />
+        </Campo>
+        <Campo rotulo="Observações" className="@lg/field-group:col-span-2">
+          <Textarea name="observacoes" maxLength={4000} className="min-h-20" />
+        </Campo>
       </div>
-      <Enviar className="btn btn-acao mt-5">Cadastrar negócio</Enviar>
+      <Enviar>Cadastrar negócio</Enviar>
     </Form>
   );
 }

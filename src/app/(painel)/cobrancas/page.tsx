@@ -5,7 +5,7 @@ import { cancelarCobranca, marcarPaga, novaCobranca } from "@/acoes/operacao";
 import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Gaveta } from "@/components/gaveta";
 import { MenuAcoes } from "@/components/menu-acoes";
-import { Cabecalho, Campo, Numeros, quando, Vazio } from "@/components/ui";
+import { Cabecalho, Campo, Numeros, quando, Vazio } from "@/components/blocos";
 import { provedor } from "@/lib/catalogo";
 import { ativo, enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -39,10 +39,10 @@ export default async function Cobrancas() {
         </Campo>
         <div className="grid grid-cols-2 gap-3">
           <Campo rotulo="Valor (R$)">
-            <input name="valor" className="campo num" inputMode="decimal" placeholder="497,00" required />
+            <input name="valor" className="campo tabular-nums" inputMode="decimal" placeholder="497,00" required />
           </Campo>
           <Campo rotulo="Vale por (dias)">
-            <input name="validade" type="number" min={1} max={90} defaultValue={7} className="campo num" />
+            <input name="validade" type="number" min={1} max={90} defaultValue={7} className="campo tabular-nums" />
           </Campo>
         </div>
         <Campo rotulo="Nome do cliente">
@@ -94,8 +94,8 @@ function Grupo({ titulo, lista, base, agora }: { titulo: string; lista: Cobranca
   if (!lista.length) return null;
   return (
     <section>
-      <h2 className="mb-2 text-[15px]">
-        {titulo} <span className="num font-normal text-tinta-3">{lista.length}</span>
+      <h2 className="mb-2">
+        {titulo} <span className="tabular-nums font-normal text-muted-foreground">{lista.length}</span>
       </h2>
       <ul className="caixa lista">
         {lista.map((c) => {
@@ -108,20 +108,20 @@ function Grupo({ titulo, lista, base, agora }: { titulo: string; lista: Cobranca
           return (
             <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_160px_110px_150px]">
               {c.negocio ? (
-                <Link href={`/negocios/${c.negocio.id}`} className="toque text-[15px] font-medium [overflow-wrap:anywhere] hover:underline">
+                <Link href={`/negocios/${c.negocio.id}`} className="toque font-medium wrap-anywhere hover:underline">
                   {quem}
                 </Link>
               ) : (
-                <p className="text-[15px] font-medium [overflow-wrap:anywhere]">{quem}</p>
+                <p className="font-medium wrap-anywhere">{quem}</p>
               )}
-              <p className="num self-start text-right text-[15px] font-medium lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-center">{brl(c.valor)}</p>
-              <p className="text-[13px] text-tinta-3 [overflow-wrap:anywhere] max-lg:col-span-2 lg:row-start-2">
+              <p className="tabular-nums self-start text-right font-medium lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-center">{brl(c.valor)}</p>
+              <p className="text-muted-foreground wrap-anywhere max-lg:col-span-2 lg:row-start-2">
                 {[quem !== c.titulo && c.titulo, data, c.agenteNome && `por ${c.agenteNome}`].filter(Boolean).join(" · ")}
               </p>
               <span className={`selo justify-self-start max-lg:mt-1.5 lg:col-start-2 lg:row-span-2 lg:row-start-1 ${s.classe}`}>{s.texto}</span>
               <div className="flex items-center justify-end gap-1.5 max-lg:-mr-2 max-lg:mt-1.5 lg:col-start-4 lg:row-span-2 lg:row-start-1">
                 {aberta && <Copiar texto={link} rotulo="Copiar link" />}
-                <MenuAcoes rotulo={<MoreHorizontal className="h-4 w-4" aria-hidden />} nome={`Mais ações da cobrança de ${quem}`} botao="btn btn-fantasma btn-sm btn-icone">
+                <MenuAcoes rotulo={<MoreHorizontal className="size-4" aria-hidden />} nome={`Mais ações da cobrança de ${quem}`} botao="btn btn-fantasma btn-sm btn-icone">
                   <a href={link} target="_blank" rel="noreferrer">
                     Abrir página de pagamento
                   </a>
@@ -132,14 +132,14 @@ function Grupo({ titulo, lista, base, agora }: { titulo: string; lista: Cobranca
                           titulo={`Marcar ${brl(c.valor)} como recebido?`}
                           aviso={c.negocio ? `Use quando ${c.negocio.nome} pagou por fora do link. O valor entra em Recebido e o negócio passa para Fechado.` : "Use quando o cliente pagou por fora do link. O valor entra em Recebido."}
                           sim="Marcar como paga"
-                          className=""
+                         
                           perigo={false}
                         >
                           Marcar como paga
                         </Confirmar>
                       </form>
                       <form action={cancelarCobranca.bind(null, c.id)}>
-                        <Confirmar titulo={`Cancelar a cobrança de ${brl(c.valor)}?`} aviso={`O link de ${quem} para de receber. Para cobrar de novo, gere outro.`} sim="Cancelar cobrança" className="text-erro">
+                        <Confirmar titulo={`Cancelar a cobrança de ${brl(c.valor)}?`} aviso={`O link de ${quem} para de receber. Para cobrar de novo, gere outro.`} sim="Cancelar cobrança" className="text-destructive">
                           Cancelar cobrança
                         </Confirmar>
                       </form>

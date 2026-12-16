@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { AcoesPrevia } from "@/components/acoes-previa";
 import { BuscaViva } from "@/components/busca-viva";
-import { Cabecalho, quando, Vazio } from "@/components/ui";
+import { Cabecalho, quando, Vazio } from "@/components/blocos";
 import { configPages } from "@/lib/cloudflare-pages";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -106,7 +106,7 @@ async function Lista({ f = "", q = "", n }: Busca) {
         <nav className="abas -mx-1 max-w-full px-1" aria-label="Filtrar prévias">
           {FILTROS.filter((x) => !x.id || x.id === f || contas.get(x.id)).map((x) => (
             <Link key={x.id} href={link({ f: x.id })} scroll={false} aria-current={x.id === f ? "page" : undefined}>
-              {x.nome} <span className="num text-tinta-3">{contas.get(x.id) ?? 0}</span>
+              {x.nome} <span className="tabular-nums text-muted-foreground">{contas.get(x.id) ?? 0}</span>
             </Link>
           ))}
         </nav>
@@ -118,11 +118,11 @@ async function Lista({ f = "", q = "", n }: Busca) {
             const s = situacaoPrevia(x, agora);
             return (
               <li key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_110px_232px]">
-                <Link href={`/negocios/${x.negocio.id}#sites`} className="toque truncate text-[15px] font-medium hover:underline">
+                <Link href={`/negocios/${x.negocio.id}#sites`} className="toque truncate font-medium hover:underline">
                   {x.negocio.nome}
                 </Link>
                 <span className={`selo lg:row-span-2 lg:justify-self-start ${s.classe}`}>{s.texto}</span>
-                <p className="text-[13px] text-tinta-3 max-lg:order-1 max-lg:col-span-2 lg:row-start-2">
+                <p className="text-muted-foreground max-lg:order-1 max-lg:col-span-2 lg:row-start-2">
                   {[x.ia ? `Feita pelo ${x.ia}` : x.modelo.nome, quando(x.criadoEm)].join(" · ")}
                   {x.visitas > 0 && (
                     <>
@@ -182,16 +182,16 @@ async function Modelos() {
   return (
     <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {modelos.map((m) => (
-        <li key={m.id} className="caixa relative overflow-hidden transition-[border-color] duration-[120ms] hover:border-linha-forte has-focus-visible:border-linha-forte">
-          <div className={`miniatura border-b border-linha ${m.ativo ? "" : "opacity-50"}`}>
+        <li key={m.id} className="caixa relative overflow-hidden transition-[border-color] duration-[120ms] hover:border-input has-focus-visible:border-input">
+          <div className={`miniatura border-b border-border ${m.ativo ? "" : "opacity-50"}`}>
             <iframe src={`/ver-modelo/${m.id}`} title={`Miniatura de ${m.nome}`} sandbox="" loading="lazy" tabIndex={-1} />
           </div>
           <div className="flex items-start justify-between gap-3 px-4 py-3">
             <div className="min-w-0">
-              <Link href={`/previas/modelos/${m.id}`} className="block text-[15px] font-medium [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-[11px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-foco">
+              <Link href={`/previas/modelos/${m.id}`} className="block font-medium wrap-anywhere after:absolute after:inset-0 after:rounded-[11px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring">
                 {m.nome}
               </Link>
-              <p className="text-[13px] text-tinta-3">{m._count.previas ? `Usado em ${m._count.previas === 1 ? "1 prévia" : `${m._count.previas} prévias`}` : "Ainda não usado"}</p>
+              <p className="text-muted-foreground">{m._count.previas ? `Usado em ${m._count.previas === 1 ? "1 prévia" : `${m._count.previas} prévias`}` : "Ainda não usado"}</p>
             </div>
             {!m.ativo && <span className="selo">Desligado</span>}
           </div>

@@ -34,11 +34,11 @@ export default async function Pagar({ params, searchParams }: { params: Promise<
     <div className="flex min-h-[100dvh] flex-col items-center px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] sm:justify-center">
       {aberta && c.provedor !== "pix_manual" && <Atualizar segundos={6} />}
       <main className="caixa w-full max-w-[400px]">
-        <div className="border-b border-linha px-5 py-5">
-          <h1 className="text-[17px] leading-6 [overflow-wrap:anywhere]">{c.titulo}</h1>
-          {c.descricao && <p className="mt-1 whitespace-pre-line text-[14px] text-tinta-2 [overflow-wrap:anywhere]">{c.descricao}</p>}
-          <p className="num mt-3 text-[32px] font-medium leading-10 max-[359px]:text-[26px]">{brl(c.valor)}</p>
-          <div className="text-[13px] text-tinta-3 [overflow-wrap:anywhere]">
+        <div className="border-b border-border px-5 py-5">
+          <h1 className="text-base leading-6 wrap-anywhere">{c.titulo}</h1>
+          {c.descricao && <p className="mt-1 whitespace-pre-line text-foreground/80 wrap-anywhere">{c.descricao}</p>}
+          <p className="tabular-nums mt-3 text-[32px] font-medium leading-10 max-[359px]:text-[26px]">{brl(c.valor)}</p>
+          <div className="text-muted-foreground wrap-anywhere">
             {c.nomeCliente && <p>Para {c.nomeCliente}</p>}
             {aberta && <p>Vale até {dia(c.expiraEm)}</p>}
           </div>
@@ -46,16 +46,16 @@ export default async function Pagar({ params, searchParams }: { params: Promise<
         <div className="px-5 py-5">
           {paga ? (
             <div className="flex items-start gap-3">
-              <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-ok" strokeWidth={1.8} aria-hidden />
+              <CircleCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
               <div>
                 <p className="font-medium">Pagamento confirmado</p>
-                <p className="text-[14px] text-tinta-2">{c.pagaEm ? `Recebido em ${dia(c.pagaEm)}. ` : ""}Pode fechar esta página.</p>
+                <p className="text-foreground/80">{c.pagaEm ? `Recebido em ${dia(c.pagaEm)}. ` : ""}Pode fechar esta página.</p>
               </div>
             </div>
           ) : !aberta ? (
             <div>
               <p className="font-medium">{vencida ? `Este link venceu em ${dia(c.expiraEm)}` : "Este link foi cancelado"}</p>
-              <p className="text-[14px] text-tinta-2">Peça um novo para quem enviou.</p>
+              <p className="text-foreground/80">Peça um novo para quem enviou.</p>
             </div>
           ) : c.provedor === "mercadopago" ? (
             <PixMercadoPago token={c.token} email={c.email} cartao={c.urlPagamento} />
@@ -66,11 +66,11 @@ export default async function Pagar({ params, searchParams }: { params: Promise<
               Ir para o pagamento
             </a>
           ) : (
-            <p className="text-[14px] text-erro">Este link está sem forma de pagamento. Avise quem enviou.</p>
+            <p className="text-destructive">Este link está sem forma de pagamento. Avise quem enviou.</p>
           )}
         </div>
       </main>
-      <p className="mt-4 max-w-[400px] text-center text-[13px] text-tinta-3 [overflow-wrap:anywhere]">Cobrança enviada por {nomeSistema}</p>
+      <p className="mt-4 max-w-[400px] text-center text-muted-foreground wrap-anywhere">Cobrança enviada por {nomeSistema}</p>
     </div>
   );
 }

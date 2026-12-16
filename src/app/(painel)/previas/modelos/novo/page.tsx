@@ -1,7 +1,7 @@
 import { criarModelo } from "@/acoes/material";
 import { Enviar, Form } from "@/components/cliente";
 import { ImportarHtml } from "@/components/importar-html";
-import { Cabecalho, Campo } from "@/components/ui";
+import { Cabecalho, Campo } from "@/components/blocos";
 
 export const metadata = { title: "Importar modelo" };
 

@@ -6,7 +6,7 @@ import { Expansivel } from "@/components/gaveta";
 import { GuiaTokenCloudflare } from "@/components/guia-cloudflare";
 import { LogoMarca } from "@/components/marcas";
 import { BotaoTestar } from "@/components/testar";
-import { Campo } from "@/components/ui";
+import { Campo } from "@/components/blocos";
 import { grupo as pegarGrupo, type Campo as CampoDoCatalogo, type GrupoId, type Provedor } from "@/lib/catalogo";
 import type { ResumoCampo } from "@/lib/config";
 
@@ -46,12 +46,12 @@ function Chaves({ grupoId, p, salvo, emUso, proximo, webhook }: { grupoId: Grupo
   const onde = p.ondePegar && (
     <a href={p.ondePegar.link} target="_blank" rel="noreferrer" className="link">
       {p.ondePegar.texto}
-      <ArrowUpRight className="ml-0.5 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />
+      <ArrowUpRight className="ml-0.5 inline size-3.5 align-[-2px]" aria-hidden />
     </a>
   );
   return (
     <div className="flex flex-col gap-5 pt-1">
-      {p.id === "cloudflare_pages" ? <GuiaTokenCloudflare dobrado={!!salvo} /> : onde && <p className="text-[14px] text-tinta-2">Onde pegar: {onde}</p>}
+      {p.id === "cloudflare_pages" ? <GuiaTokenCloudflare dobrado={!!salvo} /> : onde && <p className="text-foreground/80">Onde pegar: {onde}</p>}
 
       <Form acao={salvarConexao.bind(null, grupoId, p.id)} className="flex flex-col gap-4">
         {proximo && <input type="hidden" name="proximo" value={proximo} />}
@@ -68,8 +68,8 @@ function Chaves({ grupoId, p, salvo, emUso, proximo, webhook }: { grupoId: Grupo
 
       {webhook && (
         <div>
-          <p className="text-[14px] font-medium">Endereço para o {p.nome} avisar o Garimpo</p>
-          <p className="text-[13px] text-tinta-3">Lá o nome é webhook. Copie e cole no painel deles.</p>
+          <p className="font-medium">Endereço para o {p.nome} avisar o Garimpo</p>
+          <p className="text-muted-foreground">Lá o nome é webhook. Copie e cole no painel deles.</p>
           <div className="mt-2 flex items-center gap-2">
             <code className="codigo min-w-0 flex-1 truncate px-3 py-2">{webhook}</code>
             <Copiar texto={webhook} />
@@ -78,7 +78,7 @@ function Chaves({ grupoId, p, salvo, emUso, proximo, webhook }: { grupoId: Grupo
       )}
 
       {p.servico && (
-        <p className="text-[13px] text-tinta-3">
+        <p className="text-muted-foreground">
           Precisa do programa da pasta <code className="cod">{p.servico}</code> aberto. O comando <code className="cod">npm run tudo</code> abre todos.
         </p>
       )}
@@ -103,7 +103,7 @@ function Chaves({ grupoId, p, salvo, emUso, proximo, webhook }: { grupoId: Grupo
 function Entrada({ c, guardado, sugestoes }: { c: CampoDoCatalogo; guardado?: ResumoCampo; sugestoes: string }) {
   if (c.tipo === "booleano")
     return (
-      <label className="flex items-center gap-2.5 text-[14px] sm:col-span-2">
+      <label className="flex items-center gap-2.5 sm:col-span-2">
         <input type="checkbox" name={c.id} defaultChecked={guardado?.mostra === "true"} className="caixinha" />
         {c.rotulo}
       </label>
@@ -114,7 +114,7 @@ function Entrada({ c, guardado, sugestoes }: { c: CampoDoCatalogo; guardado?: Re
       rotulo={
         <>
           {c.rotulo}
-          {c.opcional && <span className="font-normal text-tinta-3"> (opcional)</span>}
+          {c.opcional && <span className="font-normal text-muted-foreground"> (opcional)</span>}
         </>
       }
       dica={jaTem ? "Guardada. Deixe vazio para manter." : c.dica}
@@ -122,7 +122,7 @@ function Entrada({ c, guardado, sugestoes }: { c: CampoDoCatalogo; guardado?: Re
       <input
         name={c.id}
         type={c.secreto ? "password" : c.tipo === "url" ? "url" : "text"}
-        className={`campo ${c.secreto ? "num" : ""}`}
+        className={`campo ${c.secreto ? "tabular-nums" : ""}`}
         defaultValue={c.secreto ? "" : (guardado?.mostra ?? "")}
         placeholder={jaTem ? guardado!.mostra : c.exemplo}
         // "new-password": o navegador não coloca aqui a senha que você usa para entrar no Garimpo.

@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { Suspense } from "react";
 
-import { Cabecalho, Linha } from "@/components/ui";
+import { Cabecalho, Linha } from "@/components/blocos";
 import { lerAtualizacao, lerEstrelas, REPO } from "@/lib/comunidade";
 import { NOVIDADES } from "@/lib/novidades";
 
@@ -25,15 +25,15 @@ export default function Obrigado() {
       </div>
 
       <section id="novidades" className="mt-8 scroll-mt-6">
-        <h2 className="text-[15px]">Novidades</h2>
+        <h2>Novidades</h2>
         <div className="caixa lista mt-2.5">
           {NOVIDADES.map((n) => (
             <article key={n.versao} className="px-4 py-4 sm:px-5">
-              <h3 className="text-[15px]">{n.titulo}</h3>
-              <p className="text-[13px] text-tinta-3">
+              <h3>{n.titulo}</h3>
+              <p className="text-muted-foreground">
                 Versão {n.versao}, {new Date(`${n.data}T12:00:00`).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" })}
               </p>
-              <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-4 text-[14px] text-tinta-2 marker:text-tinta-3">
+              <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-4 text-foreground/80 marker:text-muted-foreground">
                 {n.itens.map((t) => (
                   <li key={t}>{t}</li>
                 ))}
@@ -53,7 +53,7 @@ export default function Obrigado() {
 function Fora({ href, children }: { href: string; children: string }) {
   return (
     <a href={href} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm">
-      {children} <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden />
+      {children} <ArrowUpRight className="size-3.5" aria-hidden />
     </a>
   );
 }
@@ -63,7 +63,7 @@ async function Estrelas() {
   if (!e) return POR_QUE;
   return (
     <>
-      <span className="num">{e.total.toLocaleString("pt-BR")}</span> até agora. {POR_QUE}
+      <span className="tabular-nums">{e.total.toLocaleString("pt-BR")}</span> até agora. {POR_QUE}
     </>
   );
 }
@@ -75,19 +75,19 @@ async function DoGitHub() {
     <>
       {atualizacao && atualizacao.novos > 0 && (
         <section className="mt-8">
-          <h2 className="text-[15px]">Atualização disponível</h2>
-          <div className="caixa mt-2.5 px-4 py-4 text-[14px] sm:px-5">
+          <h2>Atualização disponível</h2>
+          <div className="caixa mt-2.5 px-4 py-4 sm:px-5">
             <p>
               {atualizacao.novos} {atualizacao.novos === 1 ? "mudança no GitHub ainda não está" : "mudanças no GitHub ainda não estão"} aqui.
             </p>
-            <ul className="mt-2 flex list-disc flex-col gap-1 pl-4 text-tinta-2 marker:text-tinta-3">
+            <ul className="mt-2 flex list-disc flex-col gap-1 pl-4 text-foreground/80 marker:text-muted-foreground">
               {atualizacao.commits.map((c) => (
-                <li key={c.sha} className="[overflow-wrap:anywhere]">
+                <li key={c.sha} className="wrap-anywhere">
                   {c.titulo}
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-tinta-2">
+            <p className="mt-3 text-foreground/80">
               Para atualizar, rode <code className="cod">git pull && npm install</code> e reinicie.{" "}
               <a href={atualizacao.url} target="_blank" rel="noreferrer" className="link">
                 Ver no GitHub
@@ -98,13 +98,13 @@ async function DoGitHub() {
       )}
       {estrelas && estrelas.recentes.length > 0 && (
         <section className="mt-8">
-          <h2 className="text-[15px]">Quem deu estrela por último</h2>
+          <h2>Quem deu estrela por último</h2>
           <ul className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1">
             {estrelas.recentes.map((p) => (
               <li key={p.login}>
-                <a href={`https://github.com/${p.login}`} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-2 text-[14px] hover:underline pointer-coarse:min-h-11">
+                <a href={`https://github.com/${p.login}`} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-2 hover:underline pointer-coarse:min-h-11">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.avatar} alt="" width={24} height={24} loading="lazy" className="h-6 w-6 rounded-full bg-realce" />
+                  <img src={p.avatar} alt="" width={24} height={24} loading="lazy" className="size-6 rounded-full bg-accent" />
                   {p.login}
                 </a>
               </li>

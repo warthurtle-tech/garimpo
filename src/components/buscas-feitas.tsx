@@ -5,7 +5,7 @@ import { useContext } from "react";
 
 import { Confirmar, Fechavel } from "@/components/cliente";
 import { juntar, nomeFonte } from "@/components/fontes-rastro";
-import { dataHora, Vazio } from "@/components/ui";
+import { dataHora, Vazio } from "@/components/blocos";
 import type { BuscaResumo } from "@/lib/oportunidades";
 
 /** "barbearia em Passo Fundo" ou, na busca ao redor, "barbearia a até 10 km de Navalha de Ouro". */
@@ -29,17 +29,17 @@ export function BuscasFeitas({ buscas, atual, aoVer, aoApagar }: { buscas: Busca
                   aoVer(b.id);
                   fechar?.();
                 }}
-                className="block w-full text-left text-[14px] font-medium [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-foco"
+                className="block w-full text-left font-medium wrap-anywhere after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
               >
                 {nomeBusca(b)}
-                {atual === b.id && <span className="font-normal text-tinta-3"> (na tela)</span>}
+                {atual === b.id && <span className="font-normal text-muted-foreground"> (na tela)</span>}
               </button>
-              <p className="num text-[13px] text-tinta-3">
+              <p className="tabular-nums text-muted-foreground">
                 {dataHora(b.criadaEm)}. {b.encontrados} {b.encontrados === 1 ? "lugar" : "lugares"}
                 {b.novos > 0 && `, ${b.novos} ${b.novos === 1 ? "novo" : "novos"}`}
               </p>
               {(falhas.length > 0 || b.parcial) && (
-                <p className="text-[13px] text-alerta [overflow-wrap:anywhere]" title={falhas.map((f) => `${nomeFonte(f)}: ${b.erros[f]}`).join("\n") || undefined}>
+                <p className="text-warning wrap-anywhere" title={falhas.map((f) => `${nomeFonte(f)}: ${b.erros[f]}`).join("\n") || undefined}>
                   {falhas.length > 0 ? `${juntar(falhas.map(nomeFonte))} não ${falhas.length === 1 ? "respondeu" : "responderam"}` : "Parou antes do fim"}
                 </p>
               )}
@@ -49,9 +49,9 @@ export function BuscasFeitas({ buscas, atual, aoVer, aoApagar }: { buscas: Busca
                 titulo={`Apagar a busca ${nomeBusca(b)}?`}
                 aviso="Os lugares que só ela achou saem de Oportunidades. Quem já está na esteira continua."
                 sim="Apagar busca"
-                className="btn btn-fantasma btn-sm btn-icone text-tinta-3"
+                className="btn btn-fantasma btn-sm btn-icone text-muted-foreground"
               >
-                <Trash2 className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+                <Trash2 className="size-4" aria-hidden />
                 <span className="sr-only">Apagar a busca {nomeBusca(b)}</span>
               </Confirmar>
             </form>

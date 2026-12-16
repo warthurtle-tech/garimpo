@@ -3,6 +3,9 @@
 import { useState, useTransition } from "react";
 
 import { testarConexao } from "@/acoes/conexoes";
+import { DoisTextos, Esperando, SEM_RESPOSTA } from "@/components/cliente";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /** Testa as chaves guardadas, sem salvar nada. */
 export function BotaoTestar({ grupo, provedor }: { grupo: string; provedor: string }) {
@@ -10,20 +13,19 @@ export function BotaoTestar({ grupo, provedor }: { grupo: string; provedor: stri
   const [rodando, iniciar] = useTransition();
   return (
     <>
-      <button
-        type="button"
-        className="btn btn-linha min-w-[120px]"
+      <Button
+        variant="outline"
         disabled={rodando}
         onClick={() =>
           iniciar(async () => {
             setR(null);
-            setR(await testarConexao(grupo, provedor).catch(() => ({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." })));
+            setR(await testarConexao(grupo, provedor).catch(() => ({ ok: false, mensagem: SEM_RESPOSTA })));
           })
         }
       >
-        {rodando ? "Testando…" : "Testar agora"}
-      </button>
-      <p role="status" className={`w-full text-[14px] empty:hidden [overflow-wrap:anywhere] ${r?.ok ? "text-ok" : "text-erro"}`}>
+        <DoisTextos um="Testar agora" outro={<Esperando texto="Testando…" />} trocado={rodando} />
+      </Button>
+      <p role="status" className={cn("w-full wrap-anywhere empty:hidden", r?.ok ? "text-success" : "text-destructive")}>
         {r?.mensagem}
       </p>
     </>

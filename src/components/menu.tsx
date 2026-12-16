@@ -5,11 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
+import { BotaoLink } from "@/components/blocos";
 import { BotaoIcone } from "@/components/botao-icone";
 import { Marca } from "@/components/marca";
 import { BotaoTema } from "@/components/tema";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -54,41 +54,41 @@ export function Menu({ nomeSistema, usuario, grupos, sair }: { nomeSistema: stri
 
       <SidebarContent>
         <nav aria-label="Seções">
-        {grupos.map((g, n) => (
-          <SidebarGroup key={g.nome ?? n} className="py-1.5">
-            {g.nome && <SidebarGroupLabel>{g.nome}</SidebarGroupLabel>}
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-0.5">
-                {g.itens.map((i) => {
-                  const aqui = daqui(i.href);
-                  const marca = !!i.conta || !!i.aviso;
-                  return (
-                    <SidebarMenuItem key={i.href}>
-                      <SidebarMenuButton
-                        isActive={alvo ? alvo === i.href : aqui}
-                        tooltip={i.aviso ? `${i.nome}: ${i.aviso}` : i.nome}
-                        render={<Link href={i.href} aria-current={aqui ? "page" : undefined} onNavigate={() => setIndo({ href: i.href, de: caminho })} onClick={() => setOpenMobile(false)} />}
-                      >
-                        <span className="relative">
-                          {i.icone}
-                          {/* Recolhido, o número e o aviso viram um ponto no ícone. */}
-                          {marca && <span aria-hidden className={cn("absolute -top-1 -right-1 hidden size-2 rounded-full ring-2 ring-sidebar group-data-[collapsible=icon]:block", i.conta ? "bg-primary" : "bg-warning")} />}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{i.nome}</span>
-                        {i.aviso && (
-                          <span title={i.aviso} className="size-2 rounded-full bg-warning group-data-[collapsible=icon]:hidden">
-                            <span className="sr-only">{i.aviso}</span>
+          {grupos.map((g, n) => (
+            <SidebarGroup key={g.nome ?? n} className="py-1.5">
+              {g.nome && <SidebarGroupLabel>{g.nome}</SidebarGroupLabel>}
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-0.5">
+                  {g.itens.map((i) => {
+                    const aqui = daqui(i.href);
+                    const marca = !!i.conta || !!i.aviso;
+                    return (
+                      <SidebarMenuItem key={i.href}>
+                        <SidebarMenuButton
+                          isActive={alvo ? alvo === i.href : aqui}
+                          tooltip={i.aviso ? `${i.nome}: ${i.aviso}` : i.nome}
+                          render={<Link href={i.href} aria-current={aqui ? "page" : undefined} onNavigate={() => setIndo({ href: i.href, de: caminho })} onClick={() => setOpenMobile(false)} />}
+                        >
+                          <span className="relative">
+                            {i.icone}
+                            {/* Recolhido, o número e o aviso viram um ponto no ícone. */}
+                            {marca && <span aria-hidden className={cn("absolute -top-1 -right-1 hidden size-2 rounded-full ring-2 ring-sidebar group-data-[collapsible=icon]:block", i.conta ? "bg-primary" : "bg-warning")} />}
                           </span>
-                        )}
-                        {!!i.conta && <Conta n={i.conta} />}
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+                          <span className="min-w-0 flex-1 truncate">{i.nome}</span>
+                          {i.aviso && (
+                            <span title={i.aviso} className="size-2 rounded-full bg-warning group-data-[collapsible=icon]:hidden">
+                              <span className="sr-only">{i.aviso}</span>
+                            </span>
+                          )}
+                          {!!i.conta && <Conta n={i.conta} />}
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
         </nav>
       </SidebarContent>
 
@@ -123,10 +123,10 @@ export function BarraCelular({ nomeSistema, naoLidas }: { nomeSistema: string; n
         <Marca tamanho={24} />
         <span className="truncate">{nomeSistema}</span>
       </Link>
-      <Button variant="ghost" size="icon" className="relative" nativeButton={false} render={<Link href="/conversas" aria-label={naoLidas ? `Conversas, ${naoLidas} esperando resposta` : "Conversas"} />}>
+      <BotaoLink href="/conversas" variant="ghost" size="icon" className="relative" aria-label={naoLidas ? `Conversas, ${naoLidas} esperando resposta` : "Conversas"}>
         <MessagesSquareIcon />
         {naoLidas > 0 && <Conta n={naoLidas} className="absolute top-0.5 right-0 h-4.5 min-w-4.5 px-1" />}
-      </Button>
+      </BotaoLink>
     </header>
   );
 }
