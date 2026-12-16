@@ -9,7 +9,7 @@ export const metadata = { title: "Importar modelo" };
 
 export default function NovoModelo() {
   return (
-    <div className="mx-auto max-w-160">
+    <div className="max-w-160">
       <Cabecalho titulo="Importar modelo" voltar={{ href: "/previas?ver=modelos", texto: "Modelos" }} sub="Traga a página de um site que você já fez. Depois você escolhe o que muda para cada cliente." />
       <Card>
         <CardContent>

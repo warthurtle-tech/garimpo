@@ -172,13 +172,13 @@ export function BriefingSite(p: Props) {
   return (
     <Card id="sites" className="scroll-mt-6 gap-0 py-0 max-lg:scroll-mt-20">
       {criando && <Atualizar segundos={5} />}
-      <CardHeader className="items-center py-3.5 max-sm:has-data-[slot=card-action]:grid-cols-1">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-3.5">
         <CardTitle className="flex items-center gap-2">
           Site
           {selo && <Badge variant={selo.tom}>{selo.texto}</Badge>}
         </CardTitle>
         {(p.status === "na_fila" || !criando) && (
-          <CardAction className="row-span-1 flex items-center gap-2 self-center max-sm:col-start-1 max-sm:row-start-2 max-sm:mt-2 max-sm:w-full">
+          <CardAction className="flex max-w-full items-center gap-2 self-center max-sm:w-full">
             {p.status === "na_fila" ? (
               <Button variant="outline" size="sm" onClick={cancelar} disabled={!!fazendo}>
                 Tirar da fila

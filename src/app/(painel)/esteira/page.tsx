@@ -76,7 +76,7 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
         />
       </div>
       {cartoes.length ? (
-        <Quadro cartoes={cartoes} sites={sites} />
+        <Quadro cartoes={cartoes} sites={sites} busca={q ?? ""} />
       ) : (
         <div className="lg:px-10">
           {q ? (

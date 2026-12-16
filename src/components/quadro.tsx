@@ -55,12 +55,19 @@ function seloDe(c: Cartao): { tom: "secondary" | "info" | "warning" | "destructi
 }
 
 /** Esteira: uma coluna por etapa. No computador arrasta; no celular mostra uma etapa por vez e move pelo menu do cartão. */
-export function Quadro({ cartoes, sites }: { cartoes: Cartao[]; sites: SituacaoSites }) {
+export function Quadro({ cartoes, sites, busca = "" }: { cartoes: Cartao[]; sites: SituacaoSites; busca?: string }) {
   const [, iniciar] = useTransition();
   const [lista, mover] = useOptimistic(cartoes, (atual, { id, etapa }: { id: string; etapa: string }) => atual.map((c) => (c.id === id ? { ...c, etapa } : c)));
   const [sobre, setSobre] = useState<string | null>(null);
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [aberta, setAberta] = useState<string>(() => ETAPAS.find((e) => cartoes.some((c) => c.etapa === e.id))?.id ?? ETAPAS[0].id);
+  // Busca nova no celular: se a etapa aberta ficou sem ninguém, mostra a primeira que tem resultado.
+  const [buscaVista, setBuscaVista] = useState(busca);
+  if (buscaVista !== busca) {
+    setBuscaVista(busca);
+    const achada = cartoes.some((c) => c.etapa === aberta) ? null : ETAPAS.find((e) => cartoes.some((c) => c.etapa === e.id));
+    if (achada) setAberta(achada.id);
+  }
   const quadro = useRef<HTMLDivElement>(null);
   // Um menu só para o quadro inteiro: cada cartão tem o botão, e o menu sabe quem chamou.
   const [menu] = useState(() => createDropdownMenuHandle<Cartao>());

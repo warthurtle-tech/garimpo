@@ -144,7 +144,24 @@ export function Form({
   useEffect(() => {
     if (!estado) return;
     if (estado.ok && limparAoSalvar) ref.current?.reset();
-    if (estado.ok && estado.mensagem && !respostaAqui) toast.add({ title: estado.mensagem, type: "success" });
+    if (estado.ok && estado.mensagem && !respostaAqui) {
+      const link = estado.dados?.link;
+      const aviso: string = toast.add({
+        title: estado.mensagem,
+        type: "success",
+        // Criou um endereço para mandar a alguém: o próprio aviso já copia.
+        actionProps:
+          typeof link === "string"
+            ? {
+                children: "Copiar link",
+                onClick: async (e) => {
+                  const deu = await copiar(link, e.currentTarget);
+                  toast.update(aviso, deu ? { title: "Link copiado.", actionProps: undefined } : { title: "Não copiou. Use Copiar link na lista.", type: "error", actionProps: undefined });
+                },
+              }
+            : undefined,
+      });
+    }
     if (estado.ok && fecharAoSalvar && fechar) fechar();
     if (estado.ir) router.push(estado.ir);
     else if (estado.ok) router.refresh();

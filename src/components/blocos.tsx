@@ -54,10 +54,10 @@ export function Caixa({ titulo, sub, acoes, children, className, rente = false }
   return (
     <Card className={cn(rente && "gap-0 py-0", className)}>
       {(titulo || acoes) && (
-        <CardHeader className={cn(!sub && "items-center", rente && "border-b py-3.5 [.border-b]:pb-3.5")}>
+        <CardHeader className={cn(!sub && "flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5", rente && "border-b py-3.5 [.border-b]:pb-3.5")}>
           {titulo && <CardTitle>{titulo}</CardTitle>}
           {sub && <CardDescription>{sub}</CardDescription>}
-          {acoes && <CardAction className={cn("flex items-center gap-2", !sub && "row-span-1 self-center")}>{acoes}</CardAction>}
+          {acoes && <CardAction className={cn("flex items-center gap-2", !sub && "max-w-full self-center")}>{acoes}</CardAction>}
         </CardHeader>
       )}
       {rente ? children : <CardContent>{children}</CardContent>}

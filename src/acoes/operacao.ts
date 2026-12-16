@@ -490,7 +490,7 @@ export async function novaCobranca(_: Resultado, f: FormData): Promise<Resultado
     });
     revalidatePath("/cobrancas");
     if (c.negocioId) revalidatePath(`/negocios/${c.negocioId}`);
-    return { ok: true, mensagem: `Link criado: ${c.link}`, dados: { link: c.link } };
+    return { ok: true, mensagem: "Link de pagamento criado.", dados: { link: c.link } };
   } catch (e) {
     return falha(e);
   }

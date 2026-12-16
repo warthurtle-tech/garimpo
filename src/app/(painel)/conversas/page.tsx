@@ -267,13 +267,13 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
                 <form action={pausarConversa.bind(null, conversa.id, true)}>
                   <Enviar variant="ghost" size="sm" className={SO_ICONE} title="Ninguém escreve para este negócio, nem o bot, até você retomar">
                     <PauseIcon data-icon="inline-start" />
-                    <span className="max-sm:sr-only">Parar conversa</span>
+                    <span className="@max-xl/topo:sr-only">Parar conversa</span>
                   </Enviar>
                 </form>
               )}
               <BotaoLink href={`/negocios/${conversa.id}`} variant="outline" size="sm" className={SO_ICONE} title="Abrir a ficha do negócio">
                 <SquareArrowOutUpRightIcon data-icon="inline-start" />
-                <span className="max-sm:sr-only">Abrir ficha</span>
+                <span className="@max-xl/topo:sr-only">Abrir ficha</span>
               </BotaoLink>
             </TopoConversa>
             <AreaMensagens ultima={rascunho?.id ?? itensNegocio.at(-1)?.id ?? ""}>
@@ -306,7 +306,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
                 rotulo={
                   <>
                     <UserPlusIcon data-icon="inline-start" />
-                    <span className="max-sm:sr-only">Pôr na esteira</span>
+                    <span className="@max-xl/topo:sr-only">Pôr na esteira</span>
                   </>
                 }
                 titulo="Pôr na esteira"
@@ -336,7 +336,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
 }
 
 /** Botão do topo que, no celular, fica só com o ícone. */
-const SO_ICONE = "max-sm:size-9.5 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0";
+const SO_ICONE = "@max-xl/topo:size-8 @max-xl/topo:px-0 @max-xl/topo:has-data-[icon=inline-start]:pl-0 pointer-coarse:@max-xl/topo:size-9.5";
 
 /** Uma conversa na lista: quem é, quando foi a última e o começo dela. */
 function LinhaConversa({ x, aqui }: { x: ItemLista; aqui: boolean }) {
@@ -380,7 +380,7 @@ function LinhaConversa({ x, aqui }: { x: ItemLista; aqui: boolean }) {
 
 function TopoConversa({ voltar, nome, titulo, sub, children }: { voltar: string; nome: string; titulo: ReactNode; sub: ReactNode; children: ReactNode }) {
   return (
-    <header className="flex shrink-0 items-center gap-2 border-b bg-card px-3 pt-[calc(--spacing(2.5)+env(safe-area-inset-top,0px))] pb-2.5 sm:px-4">
+    <header className="@container/topo flex shrink-0 items-center gap-2 border-b bg-card px-3 pt-[calc(--spacing(2.5)+env(safe-area-inset-top,0px))] pb-2.5 sm:px-4">
       <BotaoLink href={voltar} variant="ghost" size="icon" className="-mr-1 -ml-2 lg:hidden" aria-label="Voltar para a lista">
         <ArrowLeftIcon />
       </BotaoLink>

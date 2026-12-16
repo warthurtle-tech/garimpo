@@ -155,14 +155,14 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
               <Caixa titulo="Últimas visitas" rente>
                 <Linhas>
                   {listaVisitas.map((v, i) => (
-                    <Item key={i} variant="row" role="listitem" className="min-h-11 flex-wrap gap-x-4 gap-y-0.5 py-3">
-                      <span className="min-w-0 flex-1 first-letter:uppercase sm:max-w-50">{[quando(v.inicio), APARELHO[v.aparelho ?? ""]].filter(Boolean).join(", ")}</span>
+                    <Item key={i} variant="row" role="listitem" className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_--spacing(16)]">
+                      <span className="first-letter:uppercase">{[quando(v.inicio), APARELHO[v.aparelho ?? ""]].filter(Boolean).join(", ")}</span>
                       {v.contato && (
-                        <Badge variant="success" className="sm:order-last">
+                        <Badge variant="success" className="justify-self-end sm:order-last">
                           Contato
                         </Badge>
                       )}
-                      <span className="w-full text-muted-foreground tabular-nums sm:w-auto sm:flex-1">
+                      <span className="text-muted-foreground tabular-nums max-sm:col-span-2">
                         {[tempo(v.tempo), `viu ${v.rolagem ?? 0}% da página`, v.cliques > 0 && contar(v.cliques, "clique", "cliques")].filter(Boolean).join(", ")}
                       </span>
                     </Item>

@@ -10,7 +10,7 @@ export const metadata = { title: "Rastro" };
 export default async function Rastro() {
   const [fontes, achados] = await Promise.all([fontesLigadas(), db.achado.count()]);
   return (
-    <div className="mx-auto max-w-225">
+    <div className="max-w-225">
       <Cabecalho
         titulo="Rastro"
         sub="Acha negócios por tipo e cidade. Tudo o que aparecer fica guardado em Oportunidades."

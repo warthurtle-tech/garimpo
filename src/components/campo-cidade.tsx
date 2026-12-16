@@ -29,6 +29,8 @@ export function CampoCidade({ name = "cidade", valor, aoMudar, placeholder = "Ci
     const q = norm(texto.split(",")[0]);
     const uf = texto.includes(",") ? texto.split(",")[1].trim().toUpperCase() : "";
     if (q.length < 2 || !lista.length) return [];
+    // Cidade e estado já escritos por inteiro: a lista fecha e o Enter já busca.
+    if (lista.some((c) => c.replace("|", ", ") === texto.trim())) return [];
     const comeca: string[] = [];
     const contem: string[] = [];
     for (const c of lista) {

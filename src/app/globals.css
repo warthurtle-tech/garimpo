@@ -5,7 +5,6 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "shadcn/tailwind.css";
-@import "./legado.css";
 
 @custom-variant dark (&:is(.dark *));
 
