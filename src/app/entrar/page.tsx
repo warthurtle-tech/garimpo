@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { entrar } from "@/acoes/acesso";
+import { BotaoLink, Campo } from "@/components/blocos";
 import { CampoSenha, Enviar, Form } from "@/components/cliente";
 import { TelaAcesso } from "@/components/tela-acesso";
-import { Campo } from "@/components/blocos";
+import { Input } from "@/components/ui/input";
 import { configGeral, instalado } from "@/lib/config";
 import { usuarioAtual } from "@/lib/sessao";
 
@@ -17,20 +17,18 @@ export default async function Entrar() {
   const { nomeSistema } = await configGeral();
   return (
     <TelaAcesso nomeSistema={nomeSistema} titulo="Entrar">
-      <Form acao={entrar} className="flex flex-col gap-4">
+      <Form acao={entrar}>
         <Campo rotulo="E-mail">
-          <input name="email" type="email" className="campo" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />
+          <Input name="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />
         </Campo>
         <CampoSenha rotulo="Senha" name="senha" autoComplete="current-password" required />
-        <Enviar className="btn btn-acao btn-lg mt-1 w-full" pendente="Entrando…">
+        <Enviar size="lg" className="w-full" pendente="Entrando…">
           Entrar
         </Enviar>
       </Form>
-      <p className="mt-4 text-center">
-        <Link href="/esqueci" className="link inline-flex min-h-11 items-center">
-          Esqueci a senha
-        </Link>
-      </p>
+      <BotaoLink href="/esqueci" variant="link" className="w-full">
+        Esqueci a senha
+      </BotaoLink>
     </TelaAcesso>
   );
 }

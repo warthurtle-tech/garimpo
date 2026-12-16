@@ -1,9 +1,12 @@
-import { CircleCheck } from "lucide-react";
+import { CircleCheckIcon } from "lucide-react";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 
+import { Aviso, BotaoLink } from "@/components/blocos";
 import { Atualizar } from "@/components/cliente";
 import { PixMercadoPago, PixParaPagar } from "@/components/pix-mp";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { conferirPagamento } from "@/lib/checkout";
 import { configGeral } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -31,46 +34,46 @@ export default async function Pagar({ params, searchParams }: { params: Promise<
   const qrManual = aberta && c.provedor === "pix_manual" && c.pixCopiaCola ? await QRCode.toDataURL(c.pixCopiaCola, { margin: 1, width: 440 }) : null;
 
   return (
-    <div className="flex min-h-[100dvh] flex-col items-center px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] sm:justify-center">
+    <main className="flex min-h-dvh flex-col items-center gap-4 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:justify-center">
       {aberta && c.provedor !== "pix_manual" && <Atualizar segundos={6} />}
-      <main className="caixa w-full max-w-[400px]">
-        <div className="border-b border-border px-5 py-5">
-          <h1 className="text-base leading-6 wrap-anywhere">{c.titulo}</h1>
-          {c.descricao && <p className="mt-1 whitespace-pre-line text-foreground/80 wrap-anywhere">{c.descricao}</p>}
-          <p className="tabular-nums mt-3 text-[32px] font-medium leading-10 max-[359px]:text-[26px]">{brl(c.valor)}</p>
+      <Card className="w-full max-w-100">
+        <CardHeader className="border-b">
+          <CardTitle render={<h1 />} className="wrap-anywhere">
+            {c.titulo}
+          </CardTitle>
+          {c.descricao && <CardDescription className="whitespace-pre-line wrap-anywhere">{c.descricao}</CardDescription>}
+          <p className="mt-2 text-[2rem] leading-10 font-medium tabular-nums max-[359px]:text-[1.625rem]">{brl(c.valor)}</p>
           <div className="text-muted-foreground wrap-anywhere">
             {c.nomeCliente && <p>Para {c.nomeCliente}</p>}
             {aberta && <p>Vale até {dia(c.expiraEm)}</p>}
           </div>
-        </div>
-        <div className="px-5 py-5">
+        </CardHeader>
+        <CardContent>
           {paga ? (
-            <div className="flex items-start gap-3">
-              <CircleCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
-              <div>
-                <p className="font-medium">Pagamento confirmado</p>
-                <p className="text-foreground/80">{c.pagaEm ? `Recebido em ${dia(c.pagaEm)}. ` : ""}Pode fechar esta página.</p>
-              </div>
-            </div>
+            <Alert variant="success" role="status">
+              <CircleCheckIcon />
+              <AlertTitle>Pagamento confirmado</AlertTitle>
+              <AlertDescription>{c.pagaEm ? `Recebido em ${dia(c.pagaEm)}. ` : ""}Pode fechar esta página.</AlertDescription>
+            </Alert>
           ) : !aberta ? (
-            <div>
-              <p className="font-medium">{vencida ? `Este link venceu em ${dia(c.expiraEm)}` : "Este link foi cancelado"}</p>
-              <p className="text-foreground/80">Peça um novo para quem enviou.</p>
-            </div>
+            <Alert role="status">
+              <AlertTitle>{vencida ? `Este link venceu em ${dia(c.expiraEm)}` : "Este link foi cancelado"}</AlertTitle>
+              <AlertDescription>Peça um novo para quem enviou.</AlertDescription>
+            </Alert>
           ) : c.provedor === "mercadopago" ? (
             <PixMercadoPago token={c.token} email={c.email} cartao={c.urlPagamento} />
           ) : c.provedor === "pix_manual" && c.pixCopiaCola ? (
             <PixParaPagar codigo={c.pixCopiaCola} qr={qrManual} depois="Depois de pagar, mande o comprovante para quem enviou este link." />
           ) : c.urlPagamento ? (
-            <a href={c.urlPagamento} className="btn btn-acao btn-lg w-full">
+            <BotaoLink href={c.urlPagamento} size="lg" className="w-full">
               Ir para o pagamento
-            </a>
+            </BotaoLink>
           ) : (
-            <p className="text-destructive">Este link está sem forma de pagamento. Avise quem enviou.</p>
+            <Aviso tipo="erro">Este link está sem forma de pagamento. Avise quem enviou.</Aviso>
           )}
-        </div>
-      </main>
-      <p className="mt-4 max-w-[400px] text-center text-muted-foreground wrap-anywhere">Cobrança enviada por {nomeSistema}</p>
-    </div>
+        </CardContent>
+      </Card>
+      <p className="max-w-100 text-center text-muted-foreground wrap-anywhere">Cobrança enviada por {nomeSistema}</p>
+    </main>
   );
 }

@@ -1,10 +1,12 @@
-import { Check } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Abas } from "@/components/abas";
+import { BotaoLink, Cabecalho, Linha, Lista } from "@/components/blocos";
 import { Integracao } from "@/components/integracao";
 import { Marca } from "@/components/marca";
-import { Linha } from "@/components/blocos";
+import { Badge } from "@/components/ui/badge";
 import { grupo as pegarGrupo, type GrupoId } from "@/lib/catalogo";
 import { configGeral, resumoIntegracoes } from "@/lib/config";
 import { exigirUsuario } from "@/lib/sessao";
@@ -30,44 +32,46 @@ export default async function Passo({ params, searchParams }: { params: Promise<
   const proximo = `/instalar/${PASSOS[i + 1]?.id ?? "pronto"}`;
 
   return (
-    <div className="min-h-[100dvh] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
-      <header className="flex h-14 items-center justify-between gap-4 border-b border-border pl-4 pr-2 sm:pl-6 sm:pr-4">
+    <div className="min-h-dvh pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <header className="flex h-14 items-center justify-between gap-4 border-b pr-2 pl-4 sm:pr-4 sm:pl-6">
         <span className="flex min-w-0 items-center gap-2.5 font-medium">
           <Marca tamanho={26} />
           <span className="truncate">{geral.nomeSistema}</span>
         </span>
         {atual && (
-          <Link href="/" className="btn btn-fantasma btn-sm">
+          <BotaoLink href="/" variant="ghost" size="sm">
             Terminar depois
-          </Link>
+          </BotaoLink>
         )}
       </header>
-      <main className="mx-auto max-w-[720px] px-4 py-6 sm:px-6 sm:py-10">
+      <main className="mx-auto max-w-192 px-4 py-6 sm:px-6 sm:py-10">
         {atual ? (
           <>
-            <nav className="abas -mx-2.5 mb-6" aria-label="Passos da instalação">
-              {PASSOS.map((x) => (
-                <Link key={x.id} href={`/instalar/${x.id}`} aria-current={x.id === passo ? "step" : undefined}>
-                  {resumo[x.id]?.ativo && <Check className="size-3.5 text-success" strokeWidth={2} aria-label="Ligado:" />}
-                  {x.nome}
-                </Link>
-              ))}
-            </nav>
-            <h1 className="text-2xl leading-8">{pegarGrupo(atual.id).pergunta}</h1>
-            <p className="mt-1 max-w-[62ch] text-muted-foreground">
-              {atual.id === "rastro" && "As fontes que você ligar buscam juntas. "}
-              Ao salvar, o Garimpo testa na hora. Dá para trocar depois em Conexões.
-            </p>
-            <div className="mt-6">
-              <Integracao grupoId={atual.id} resumo={resumo[atual.id]} escolhido={p} proximo={proximo} webhooks={webhooks} />
-            </div>
+            <Abas
+              nome="Passos da instalação"
+              variante="linha"
+              atual={passo}
+              className="mb-6"
+              itens={PASSOS.map((x) => ({
+                id: x.id,
+                href: `/instalar/${x.id}`,
+                rotulo: (
+                  <>
+                    {resumo[x.id]?.ativo && <CheckIcon className="text-success" aria-label="Ligado:" />}
+                    {x.nome}
+                  </>
+                ),
+              }))}
+            />
+            <Cabecalho titulo={pegarGrupo(atual.id).pergunta} sub={`${atual.id === "rastro" ? "As fontes que você ligar buscam juntas. " : ""}Ao salvar, o Garimpo testa na hora. Dá para trocar depois em Conexões.`} />
+            <Integracao grupoId={atual.id} resumo={resumo[atual.id]} escolhido={p} proximo={proximo} webhooks={webhooks} />
             <div className="mt-5 flex items-center justify-between gap-4">
-              <p className="tabular-nums text-muted-foreground">
+              <p className="text-muted-foreground tabular-nums">
                 Passo {i + 1} de {PASSOS.length}
               </p>
-              <Link href={proximo} className={resumo[atual.id]?.ativo ? "btn btn-acao" : "btn btn-linha"}>
+              <BotaoLink href={proximo} variant={resumo[atual.id]?.ativo ? "default" : "outline"}>
                 {resumo[atual.id]?.ativo ? "Continuar" : "Pular por agora"}
-              </Link>
+              </BotaoLink>
             </div>
           </>
         ) : (
@@ -82,29 +86,26 @@ function Pronto({ resumo }: { resumo: Awaited<ReturnType<typeof resumoIntegracoe
   const faltam = PASSOS.filter((x) => !resumo[x.id]?.ativo).length;
   return (
     <>
-      <h1 className="text-2xl leading-8">Pronto para usar</h1>
-      <p className="mt-1 text-muted-foreground">{faltam ? "O que ficou para depois também está em Conexões." : "Tudo ligado."}</p>
-      <div className="caixa lista mt-6">
+      <Cabecalho titulo="Pronto para usar" sub={faltam ? "O que ficou para depois também está em Conexões." : "Tudo ligado."} />
+      <Lista>
         {PASSOS.map((x) => {
           const ok = !!resumo[x.id]?.ativo;
           return (
-            <Linha key={x.id} titulo={x.nome} selo={ok && <span className="selo selo-ok">Ligado</span>} texto={ok ? undefined : x.falta}>
+            <Linha key={x.id} titulo={x.nome} selo={ok && <Badge variant="success">Ligado</Badge>} texto={ok ? undefined : x.falta}>
               {!ok && (
-                <Link href={`/instalar/${x.id}`} className="btn btn-linha btn-sm">
+                <BotaoLink href={`/instalar/${x.id}`} variant="outline" size="sm">
                   Ligar
-                </Link>
+                </BotaoLink>
               )}
             </Linha>
           );
         })}
-      </div>
+      </Lista>
       <div className="mt-6 flex flex-wrap gap-2">
-        <Link href="/rastro" className="btn btn-acao">
-          Buscar os primeiros negócios
-        </Link>
-        <Link href="/" className="btn btn-linha">
+        <BotaoLink href="/rastro">Buscar os primeiros negócios</BotaoLink>
+        <BotaoLink href="/" variant="outline">
           Ir para o painel
-        </Link>
+        </BotaoLink>
       </div>
       <p className="mt-8 text-muted-foreground">
         O Garimpo é grátis. Quem quiser ajudar quem criou pode{" "}

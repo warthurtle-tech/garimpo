@@ -1,6 +1,5 @@
-import Link from "next/link";
-
 import { redefinirSenha } from "@/acoes/acesso";
+import { BotaoLink } from "@/components/blocos";
 import { CampoSenha, Enviar, Form } from "@/components/cliente";
 import { TelaAcesso } from "@/components/tela-acesso";
 import { configGeral } from "@/lib/config";
@@ -17,17 +16,19 @@ export default async function Redefinir({ params }: { params: Promise<{ token: s
   if (!t || t.usadoEm || t.expiraEm < new Date())
     return (
       <TelaAcesso nomeSistema={nomeSistema} titulo="Este link não vale mais" sub="Ele dura 1 hora e só funciona uma vez.">
-        <Link href="/esqueci" className="btn btn-acao btn-lg w-full">
+        <BotaoLink href="/esqueci" size="lg" className="w-full">
           Pedir outro link
-        </Link>
+        </BotaoLink>
       </TelaAcesso>
     );
   return (
     <TelaAcesso nomeSistema={nomeSistema} titulo="Nova senha" sub="Os outros aparelhos saem da conta.">
-      <Form acao={redefinirSenha} className="flex flex-col gap-4">
+      <Form acao={redefinirSenha} respostaAqui>
         <input type="hidden" name="token" value={token} />
         <CampoSenha rotulo="Senha nova" dica="8 caracteres ou mais." name="senha" autoComplete="new-password" minLength={8} required autoFocus />
-        <Enviar className="btn btn-acao btn-lg mt-1 w-full">Salvar e entrar</Enviar>
+        <Enviar size="lg" className="w-full">
+          Salvar e entrar
+        </Enviar>
       </Form>
     </TelaAcesso>
   );
