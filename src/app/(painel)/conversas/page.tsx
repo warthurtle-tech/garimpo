@@ -196,7 +196,7 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
       : null;
 
   return (
-    <div data-conversas className="grid h-full lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
+    <div data-cheia className="grid h-full lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
       {s.estado !== "sem_configuracao" && <Atualizar segundos={s.estado === "aguardando_qr" || s.estado === "reconectando" ? 4 : 20} />}
       {conectado && <AoMudar url="/api/conversas/marca" marca={marca} />}
       {marcou > 0 && <BaixarConta key={selecionado} />}

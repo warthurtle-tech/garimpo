@@ -57,7 +57,7 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
   }));
   const criando = cartoes.some((c) => c.briefing?.site === "na_fila" || c.briefing?.site === "gerando");
   return (
-    <div data-quadro className="flex flex-col lg:h-full lg:min-h-0">
+    <div data-cheia-lg className="flex flex-col lg:h-full lg:min-h-0">
       {criando && <Atualizar segundos={6} />}
       <div className="lg:px-10">
         <Cabecalho

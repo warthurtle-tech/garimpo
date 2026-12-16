@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 
-import { CorDaBarra } from "@/components/tema";
+import { SegueTema } from "@/components/tema";
+import { Toaster } from "@/components/ui/toast";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 import "./globals.css";
 
@@ -20,20 +22,23 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
+/** Tema aplicado antes da primeira pintura (sem piscar). Sem escolha, vale o do sistema. */
+const TEMA = `var t;try{t=localStorage.getItem("garimpo:tema")}catch(e){}document.documentElement.classList.toggle("dark",t?t==="escuro":matchMedia("(prefers-color-scheme: dark)").matches)`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <head>
-        {/* Tema e menu recolhido aplicados antes da primeira pintura (sem piscar). */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("garimpo:tema");if(t)document.documentElement.dataset.tema=t;var m=localStorage.getItem("garimpo:menu");if(m)document.documentElement.dataset.menu=m}catch(e){}`,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: TEMA }} />
       </head>
       <body suppressHydrationWarning>
-        {children}
-        <CorDaBarra />
+        <TooltipProvider delay={400}>
+          <Toaster>
+            {/* isolate: janela, menu e aviso ficam sempre por cima da página. */}
+            <div className="isolate">{children}</div>
+          </Toaster>
+        </TooltipProvider>
+        <SegueTema />
       </body>
     </html>
   );

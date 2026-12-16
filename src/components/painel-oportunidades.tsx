@@ -352,7 +352,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
   const textoLugar = (l: LugarPista) => [l.categoria, cidades.length > 1 ? l.pista.cidade : l.endereco].filter(Boolean).join(" · ");
 
   return (
-    <div data-mapa className="flex h-full flex-col lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+    <div data-cheia className="flex h-full flex-col lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
       <section className={`relative min-h-0 flex-col border-linha bg-superficie lg:flex lg:border-r ${soMapa ? "flex flex-none" : "flex flex-1"}`}>
         <div className="contents" inert={cobreTudo || undefined}>
           <header className="shrink-0 px-4 pb-3 pt-4 lg:px-5 lg:pt-6">

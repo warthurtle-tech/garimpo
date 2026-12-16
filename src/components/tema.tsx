@@ -1,19 +1,36 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { MoonIcon, SunIcon } from "lucide-react";
+import { useEffect, useSyncExternalStore } from "react";
+
+import { BotaoIcone } from "@/components/botao-icone";
 
 export type Tema = "claro" | "escuro";
 
 /** Cor da barra do navegador no celular: a mesma do fundo da tela. */
 const COR_BARRA: Record<Tema, string> = { claro: "#f7f8f9", escuro: "#0e1013" };
+const CHAVE = "garimpo:tema";
 
-/** Tema que está valendo agora: o escolhido ou, sem escolha, o do sistema. */
+/** Tema que está valendo agora (a classe .dark no <html>, posta antes da primeira pintura). */
 export function temaAtual(): Tema {
-  if (typeof document === "undefined") return "claro";
-  const t = document.documentElement.dataset.tema;
-  if (t === "claro" || t === "escuro") return t;
+  return document.documentElement.classList.contains("dark") ? "escuro" : "claro";
+}
+
+/** O tema escolhido no botão; sem escolha, o do sistema. */
+function temaCerto(): Tema {
+  try {
+    const t = localStorage.getItem(CHAVE);
+    if (t === "claro" || t === "escuro") return t;
+  } catch {
+    /* sem armazenamento */
+  }
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+}
+
+function pintar(t: Tema) {
+  document.documentElement.classList.toggle("dark", t === "escuro");
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", COR_BARRA[t]));
+  window.dispatchEvent(new Event(CHAVE));
 }
 
 /**
@@ -23,13 +40,12 @@ export function temaAtual(): Tema {
 export function aplicarTema(t: Tema) {
   const raiz = document.documentElement;
   const trocar = () => {
-    raiz.dataset.tema = t;
     try {
-      localStorage.setItem("garimpo:tema", t);
+      localStorage.setItem(CHAVE, t);
     } catch {
       /* sem armazenamento */
     }
-    window.dispatchEvent(new CustomEvent("garimpo:tema", { detail: t }));
+    pintar(t);
   };
   raiz.classList.add("sem-transicao");
   const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } };
@@ -42,49 +58,39 @@ export function aplicarTema(t: Tema) {
   }
 }
 
+const assinar = (avisar: () => void) => {
+  window.addEventListener(CHAVE, avisar);
+  return () => window.removeEventListener(CHAVE, avisar);
+};
+
 /** Acompanha o tema (troca pelo botão, por outra aba ou pelo sistema). */
 export function useTema(): Tema {
-  const [tema, setTema] = useState<Tema>("claro");
-  useEffect(() => {
-    const ler = () => setTema(temaAtual());
-    ler();
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    window.addEventListener("garimpo:tema", ler);
-    window.addEventListener("storage", ler);
-    mq.addEventListener("change", ler);
-    return () => {
-      window.removeEventListener("garimpo:tema", ler);
-      window.removeEventListener("storage", ler);
-      mq.removeEventListener("change", ler);
-    };
-  }, []);
-  return tema;
+  return useSyncExternalStore(assinar, temaAtual, () => "claro");
 }
 
-/** Deixa a barra do navegador na cor do tema escolhido (sem isto ela segue só o sistema). */
-export function CorDaBarra() {
+/** Segue o sistema enquanto ninguém escolheu, a escolha feita em outra aba, e pinta a barra do navegador. */
+export function SegueTema() {
   useEffect(() => {
-    const pintar = () => document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", COR_BARRA[temaAtual()]));
-    pintar();
+    const ver = () => pintar(temaCerto());
+    ver();
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    window.addEventListener("garimpo:tema", pintar);
-    mq.addEventListener("change", pintar);
+    mq.addEventListener("change", ver);
+    window.addEventListener("storage", ver);
     return () => {
-      window.removeEventListener("garimpo:tema", pintar);
-      mq.removeEventListener("change", pintar);
+      mq.removeEventListener("change", ver);
+      window.removeEventListener("storage", ver);
     };
   }, []);
   return null;
 }
 
 /** Claro ou escuro num botão só: o ícone mostra para onde ele leva. */
-export function BotaoTema({ className = "btn btn-fantasma btn-sm btn-icone" }: { className?: string }) {
-  const tema = useTema();
-  const outro: Tema = tema === "escuro" ? "claro" : "escuro";
-  const nome = `Usar tema ${outro}`;
+export function BotaoTema() {
+  const outro: Tema = useTema() === "escuro" ? "claro" : "escuro";
   return (
-    <button type="button" className={className} onClick={() => aplicarTema(outro)} aria-label={nome} title={nome}>
-      {outro === "claro" ? <Sun className="h-4 w-4" strokeWidth={1.8} /> : <Moon className="h-4 w-4" strokeWidth={1.8} />}
-    </button>
+    <BotaoIcone nome={`Usar tema ${outro}`} size="icon-sm" onClick={() => aplicarTema(outro)}>
+      <MoonIcon className="dark:hidden" />
+      <SunIcon className="hidden dark:block" />
+    </BotaoIcone>
   );
 }
