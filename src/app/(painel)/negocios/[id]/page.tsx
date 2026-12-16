@@ -11,7 +11,7 @@ import { Aviso, BotaoLink, Cabecalho, Caixa, Campo, dataHora, Linha, Linhas, qua
 import { BriefingSite } from "@/components/briefing";
 import { CampoCidade } from "@/components/campo-cidade";
 import { Confirmar, Copiar, Enviar, Form, TextoLongo } from "@/components/cliente";
-import { Gaveta, MaisAntigos } from "@/components/gaveta";
+import { Gaveta, Recolhido } from "@/components/gaveta";
 import { CamposPrevia } from "@/components/gerar-previa";
 import { MenuAcoes } from "@/components/menu-acoes";
 import { CamposEtapa } from "@/components/mudar-etapa";
@@ -216,9 +216,9 @@ export default async function Negocio({ params, searchParams }: { params: Promis
             <>
               {vivas.length > 0 && <Previas lista={vivas} nome={n.nome} base={base} pages={!!pages} agora={agora} />}
               {descartadas.length > 0 && (
-                <MaisAntigos abrir={descartadas.length === 1 ? "Ver 1 prévia descartada" : `Ver ${descartadas.length} prévias descartadas`} fechar="Esconder as descartadas">
+                <Recolhido abrir={descartadas.length === 1 ? "Ver 1 prévia descartada" : `Ver ${descartadas.length} prévias descartadas`} fechar="Esconder as descartadas">
                   <Previas lista={descartadas} nome={n.nome} base={base} pages={!!pages} agora={agora} />
-                </MaisAntigos>
+                </Recolhido>
               )}
             </>
           )}
@@ -322,9 +322,9 @@ export default async function Negocio({ params, searchParams }: { params: Promis
             <>
               <Eventos lista={historico.slice(0, NO_HISTORICO)} />
               {historico.length > NO_HISTORICO && (
-                <MaisAntigos rente abrir={`Ver os ${historico.length - NO_HISTORICO} mais antigos`}>
+                <Recolhido rente abrir={`Ver os ${historico.length - NO_HISTORICO} mais antigos`}>
                   <Eventos lista={historico.slice(NO_HISTORICO)} />
-                </MaisAntigos>
+                </Recolhido>
               )}
             </>
           ) : (

@@ -161,15 +161,32 @@ export function Expansivel({
   return dentro ? linha : <Card className="gap-0 py-0">{linha}</Card>;
 }
 
-/** O resto de uma lista comprida, atrás de um botão. Sem `fechar`, o botão some depois de abrir. */
-export function MaisAntigos({ abrir, fechar, rente = false, children }: { abrir: string; fechar?: string; /** Numa lista de borda a borda. */ rente?: boolean; children: ReactNode }) {
+/**
+ * O que quase ninguém precisa ver, atrás de um botão: o resto de uma lista comprida, um
+ * campo avançado. Sem `fechar`, o botão some depois de abrir.
+ */
+export function Recolhido({
+  abrir,
+  fechar,
+  rente = false,
+  manter = false,
+  children,
+}: {
+  abrir: string;
+  fechar?: string;
+  /** Numa lista de borda a borda. */
+  rente?: boolean;
+  /** Tem campo de formulário dentro: fechado, ele continua na página e vai junto no envio. */
+  manter?: boolean;
+  children: ReactNode;
+}) {
   const [aberto, setAberto] = useState(false);
   return (
     <Collapsible open={aberto} onOpenChange={setAberto} className={cn("flex flex-col", rente ? "border-t" : "gap-4")}>
       {(!aberto || fechar) && (
-        <CollapsibleTrigger render={<Button variant="ghost" size="sm" className={cn("self-start text-muted-foreground", rente ? "m-1.5 sm:mx-2.5" : "-ml-2.5")} />}>{aberto ? fechar : abrir}</CollapsibleTrigger>
+        <CollapsibleTrigger render={<Button variant="ghost" size="sm" className={cn("w-auto self-start text-muted-foreground", rente ? "m-1.5 sm:mx-2.5" : "-ml-2.5")} />}>{aberto ? fechar : abrir}</CollapsibleTrigger>
       )}
-      <CollapsibleContent>{children}</CollapsibleContent>
+      <CollapsibleContent keepMounted={manter}>{children}</CollapsibleContent>
     </Collapsible>
   );
 }

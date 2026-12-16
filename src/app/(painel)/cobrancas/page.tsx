@@ -1,11 +1,14 @@
-import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 
 import { cancelarCobranca, marcarPaga, novaCobranca } from "@/acoes/operacao";
-import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
+import { BotaoLink, Cabecalho, Campo, Conta, Lista, Numeros, quando, Secao, Vazio } from "@/components/blocos";
+import { Copiar, Enviar, Form } from "@/components/cliente";
 import { Gaveta } from "@/components/gaveta";
 import { MenuAcoes } from "@/components/menu-acoes";
-import { Cabecalho, Campo, Numeros, quando, Vazio } from "@/components/blocos";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Item } from "@/components/ui/item";
+import { Textarea } from "@/components/ui/textarea";
 import { provedor } from "@/lib/catalogo";
 import { ativo, enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -32,37 +35,33 @@ export default async function Cobrancas() {
   const emAberto = lista.filter((c) => cobrancaAberta(c, agora));
   const outras = lista.filter((c) => !cobrancaAberta(c, agora));
   const acao = checkout ? (
-    <Gaveta rotulo="Nova cobrança" icone={null} titulo="Nova cobrança" descricao={`O cliente paga pelo ${provedor("checkout", checkout.id)?.nome ?? checkout.id}.`}>
-      <Form acao={novaCobranca} fecharAoSalvar className="flex flex-col gap-4">
+    <Gaveta rotulo="Nova cobrança" titulo="Nova cobrança" descricao={`O cliente paga pelo ${provedor("checkout", checkout.id)?.nome ?? checkout.id}.`}>
+      <Form acao={novaCobranca} fecharAoSalvar>
         <Campo rotulo="O que está cobrando">
-          <input name="titulo" className="campo" placeholder="Ex.: site e domínio por um ano" required />
+          <Input name="titulo" placeholder="Ex.: site e domínio por um ano" required />
         </Campo>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <Campo rotulo="Valor (R$)">
-            <input name="valor" className="campo tabular-nums" inputMode="decimal" placeholder="497,00" required />
+            <Input name="valor" className="tabular-nums" inputMode="decimal" placeholder="497,00" required />
           </Campo>
           <Campo rotulo="Vale por (dias)">
-            <input name="validade" type="number" min={1} max={90} defaultValue={7} className="campo tabular-nums" />
+            <Input name="validade" type="number" min={1} max={90} defaultValue={7} className="tabular-nums" />
           </Campo>
         </div>
         <Campo rotulo="Nome do cliente">
-          <input name="nomeCliente" className="campo" autoComplete="off" />
+          <Input name="nomeCliente" autoComplete="off" />
         </Campo>
         <Campo rotulo="E-mail do cliente (opcional)" dica={checkout.id === "mercadopago" ? "O Mercado Pago pede um e-mail no Pix. Sem ele, o cliente digita na hora de pagar." : undefined}>
-          <input name="email" type="email" className="campo" autoComplete="off" />
+          <Input name="email" type="email" autoComplete="off" />
         </Campo>
         <Campo rotulo="Detalhes para o cliente ler (opcional)">
-          <textarea name="descricao" rows={3} className="campo" />
+          <Textarea name="descricao" className="min-h-20" />
         </Campo>
-        <div>
-          <Enviar pendente="Gerando…">Gerar link de pagamento</Enviar>
-        </div>
+        <Enviar pendente="Gerando…">Gerar link de pagamento</Enviar>
       </Form>
     </Gaveta>
   ) : (
-    <Link href="/conexoes?g=checkout" className="btn btn-acao">
-      Escolher como receber
-    </Link>
+    <BotaoLink href="/conexoes?g=checkout">Escolher como receber</BotaoLink>
   );
 
   return (
@@ -78,7 +77,7 @@ export default async function Cobrancas() {
               { rotulo: "Cobranças pagas", valor: `${total ? Math.round((pagas._count._all / total) * 100) : 0}%`, apoio: `${pagas._count._all} de ${total}` },
             ]}
           />
-          <div className="space-y-6">
+          <div className="flex flex-col gap-8">
             <Grupo titulo="Em aberto" lista={emAberto} base={base} agora={agora} />
             <Grupo titulo="Encerradas" lista={outras} base={base} agora={agora} />
           </div>
@@ -93,11 +92,14 @@ export default async function Cobrancas() {
 function Grupo({ titulo, lista, base, agora }: { titulo: string; lista: Cobranca[]; base: string; agora: Date }) {
   if (!lista.length) return null;
   return (
-    <section>
-      <h2 className="mb-2">
-        {titulo} <span className="tabular-nums font-normal text-muted-foreground">{lista.length}</span>
-      </h2>
-      <ul className="caixa lista">
+    <Secao
+      titulo={
+        <>
+          {titulo} <Conta>{lista.length}</Conta>
+        </>
+      }
+    >
+      <Lista>
         {lista.map((c) => {
           const s = situacaoCobranca(c, agora);
           const quem = c.negocio?.nome ?? c.nomeCliente ?? c.titulo;
@@ -106,51 +108,49 @@ function Grupo({ titulo, lista, base, agora }: { titulo: string; lista: Cobranca
           const encerrada = c.status === "PAGA" || c.status === "CANCELADA";
           const data = aberta ? `vale até ${diaMes(c.expiraEm)}` : c.status === "PAGA" ? `paga ${quando(c.pagaEm ?? c.criadoEm)}` : `feita ${quando(c.criadoEm)}`;
           return (
-            <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_160px_110px_150px]">
+            <Item key={c.id} variant="row" role="listitem" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 lg:grid-cols-[minmax(0,1fr)_110px_110px_150px]">
               {c.negocio ? (
-                <Link href={`/negocios/${c.negocio.id}`} className="toque font-medium wrap-anywhere hover:underline">
+                <Link href={`/negocios/${c.negocio.id}`} className="w-fit font-medium wrap-anywhere underline-offset-4 hover:underline pointer-coarse:-my-2 pointer-coarse:py-2">
                   {quem}
                 </Link>
               ) : (
                 <p className="font-medium wrap-anywhere">{quem}</p>
               )}
-              <p className="tabular-nums self-start text-right font-medium lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-center">{brl(c.valor)}</p>
-              <p className="text-muted-foreground wrap-anywhere max-lg:col-span-2 lg:row-start-2">
-                {[quem !== c.titulo && c.titulo, data, c.agenteNome && `por ${c.agenteNome}`].filter(Boolean).join(" · ")}
-              </p>
-              <span className={`selo justify-self-start max-lg:mt-1.5 lg:col-start-2 lg:row-span-2 lg:row-start-1 ${s.classe}`}>{s.texto}</span>
-              <div className="flex items-center justify-end gap-1.5 max-lg:-mr-2 max-lg:mt-1.5 lg:col-start-4 lg:row-span-2 lg:row-start-1">
+              <p className="self-start text-right font-medium tabular-nums lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-center">{brl(c.valor)}</p>
+              <p className="wrap-anywhere text-muted-foreground max-lg:col-span-2 lg:row-start-2">{[quem !== c.titulo && c.titulo, data, c.agenteNome && `por ${c.agenteNome}`].filter(Boolean).join(" · ")}</p>
+              <Badge variant={s.tom} className="justify-self-start max-lg:mt-1.5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+                {s.texto}
+              </Badge>
+              <div className="flex items-center justify-end gap-1.5 max-lg:mt-1.5 lg:col-start-4 lg:row-span-2 lg:row-start-1">
                 {aberta && <Copiar texto={link} rotulo="Copiar link" />}
-                <MenuAcoes rotulo={<MoreHorizontal className="size-4" aria-hidden />} nome={`Mais ações da cobrança de ${quem}`} botao="btn btn-fantasma btn-sm btn-icone">
-                  <a href={link} target="_blank" rel="noreferrer">
-                    Abrir página de pagamento
-                  </a>
-                  {!encerrada && (
-                    <>
-                      <form action={marcarPaga.bind(null, c.id)}>
-                        <Confirmar
-                          titulo={`Marcar ${brl(c.valor)} como recebido?`}
-                          aviso={c.negocio ? `Use quando ${c.negocio.nome} pagou por fora do link. O valor entra em Recebido e o negócio passa para Fechado.` : "Use quando o cliente pagou por fora do link. O valor entra em Recebido."}
-                          sim="Marcar como paga"
-                         
-                          perigo={false}
-                        >
-                          Marcar como paga
-                        </Confirmar>
-                      </form>
-                      <form action={cancelarCobranca.bind(null, c.id)}>
-                        <Confirmar titulo={`Cancelar a cobrança de ${brl(c.valor)}?`} aviso={`O link de ${quem} para de receber. Para cobrar de novo, gere outro.`} sim="Cancelar cobrança" className="text-destructive">
-                          Cancelar cobrança
-                        </Confirmar>
-                      </form>
-                    </>
-                  )}
-                </MenuAcoes>
+                <MenuAcoes
+                  nome={`Mais ações da cobrança de ${quem}`}
+                  variant="ghost"
+                  size="icon-sm"
+                  itens={[
+                    { rotulo: "Abrir página de pagamento", href: link, novaAba: true },
+                    !encerrada && {
+                      rotulo: "Marcar como paga",
+                      acao: marcarPaga.bind(null, c.id),
+                      confirmar: {
+                        titulo: `Marcar ${brl(c.valor)} como recebido?`,
+                        aviso: c.negocio ? `Use quando ${c.negocio.nome} pagou por fora do link. O valor entra em Recebido e o negócio passa para Fechado.` : "Use quando o cliente pagou por fora do link. O valor entra em Recebido.",
+                        sim: "Marcar como paga",
+                        perigo: false,
+                      },
+                    },
+                    !encerrada && {
+                      rotulo: "Cancelar cobrança",
+                      acao: cancelarCobranca.bind(null, c.id),
+                      confirmar: { titulo: `Cancelar a cobrança de ${brl(c.valor)}?`, aviso: `O link de ${quem} para de receber. Para cobrar de novo, gere outro.`, sim: "Cancelar cobrança" },
+                    },
+                  ]}
+                />
               </div>
-            </li>
+            </Item>
           );
         })}
-      </ul>
-    </section>
+      </Lista>
+    </Secao>
   );
 }

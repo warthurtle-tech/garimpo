@@ -2,7 +2,9 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 
-import { Campo } from "@/components/blocos";
+import { Campo, Linha, Lista } from "@/components/blocos";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 
 type Item = { id: string; termo: string; tipo: string; substituicao: string | null; motivo: string | null };
 
@@ -36,7 +38,7 @@ export function Testador({ itens }: { itens: Item[] }) {
   achados.forEach((m, k) => {
     pedacos.push(texto.slice(cursor, m.ini));
     pedacos.push(
-      <mark key={k} className="rounded-[4px] bg-destructive/10 px-0.5 text-destructive">
+      <mark key={k} className="rounded-sm bg-destructive/10 px-0.5 text-destructive">
         {texto.slice(m.ini, m.fim)}
       </mark>,
     );
@@ -47,24 +49,24 @@ export function Testador({ itens }: { itens: Item[] }) {
   return (
     <div className="flex flex-col gap-5">
       <Campo rotulo="Mensagem" dica="Só testa: nada é enviado.">
-        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} className="campo" placeholder="Escreva ou cole aqui" />
+        <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} className="min-h-32" placeholder="Escreva ou cole aqui" />
       </Campo>
       {texto.trim() && (
-        <section aria-live="polite">
-          <p className={`selo ${achados.length ? "selo-erro" : "selo-ok"}`}>{achados.length ? (achados.length === 1 ? "1 termo proibido" : `${achados.length} termos proibidos`) : "Pode sair"}</p>
+        <section aria-live="polite" className="flex flex-col items-start gap-4">
+          <Badge variant={achados.length ? "destructive" : "success"}>{achados.length ? (achados.length === 1 ? "1 termo proibido" : `${achados.length} termos proibidos`) : "Pode sair"}</Badge>
           {achados.length > 0 && (
             <>
-              <p className="mt-3 whitespace-pre-wrap leading-relaxed wrap-anywhere">{pedacos}</p>
-              <ul className="caixa lista mt-4">
+              <p className="leading-relaxed whitespace-pre-wrap wrap-anywhere">{pedacos}</p>
+              <Lista className="self-stretch">
                 {achados.map((a, k) => (
-                  <li key={k} className="px-4 py-2.5 wrap-anywhere">
-                    <p>{texto.slice(a.ini, a.fim)}</p>
-                    {(a.item.substituicao !== null || a.item.motivo) && (
-                      <p className="text-muted-foreground">{[a.item.substituicao !== null && (a.item.substituicao ? `Troque por "${a.item.substituicao}".` : "Tire do texto."), a.item.motivo].filter(Boolean).join(" ")}</p>
-                    )}
-                  </li>
+                  <Linha
+                    key={k}
+                    className="min-h-11 py-2.5"
+                    titulo={texto.slice(a.ini, a.fim)}
+                    texto={[a.item.substituicao !== null && (a.item.substituicao ? `Troque por "${a.item.substituicao}".` : "Tire do texto."), a.item.motivo].filter(Boolean).join(" ")}
+                  />
                 ))}
-              </ul>
+              </Lista>
             </>
           )}
         </section>

@@ -20,7 +20,7 @@ const ITENS: ItemPedagio[] = [
 
 export default function Pedagio() {
   return (
-    <div className="max-w-[720px]">
+    <div className="max-w-180">
       <Cabecalho titulo="Pedágio" sub="O Garimpo é aberto e grátis para sempre. O pedágio é outro: não custa nada e ajuda quem faz e quem está começando." />
       <ListaPedagio itens={ITENS} />
     </div>

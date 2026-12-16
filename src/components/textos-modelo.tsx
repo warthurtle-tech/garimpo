@@ -4,7 +4,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { salvarTrocas } from "@/acoes/material";
+import { Linhas } from "@/components/blocos";
 import { Enviar, useFormulario } from "@/components/cliente";
+import { Escolha } from "@/components/escolhas";
+import { Button } from "@/components/ui/button";
+import { CardFooter } from "@/components/ui/card";
+import { FieldError } from "@/components/ui/field";
+import { Item, ItemContent, ItemDescription } from "@/components/ui/item";
+import { toast } from "@/components/ui/toast";
 
 type Texto = { texto: string; onde: string; sugestao: string | null };
 
@@ -14,52 +21,44 @@ export function TextosModelo({ id, lista, campos, escolhidos }: { id: string; li
   const { ref, estado, despachar } = useFormulario(salvarTrocas.bind(null, id));
   const [para, setPara] = useState(escolhidos);
   useEffect(() => {
-    if (estado?.ok) router.refresh();
+    if (!estado?.ok) return;
+    if (estado.mensagem) toast.add({ title: estado.mensagem, type: "success" });
+    router.refresh();
   }, [estado, router]);
   const sugeridos = lista.filter((c) => c.sugestao && !para[c.texto]);
   const nome = (campo: string) => campos.find((c) => c.id === campo)?.rotulo ?? campo;
+  const opcoes = [{ valor: "", rotulo: "Deixar como está" }, ...campos.map((v) => ({ valor: v.id, rotulo: v.rotulo }))];
   return (
     <form ref={ref} action={despachar}>
       {sugeridos.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-muted px-4 py-2.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-muted px-4 py-2.5 sm:px-5">
           <p>{sugeridos.length === 1 ? "1 texto parece ser dado do cliente." : `${sugeridos.length} textos parecem ser dados do cliente.`}</p>
-          <button type="button" className="btn btn-linha btn-sm" onClick={() => setPara((p) => ({ ...p, ...Object.fromEntries(sugeridos.map((c) => [c.texto, c.sugestao!])) }))}>
+          <Button variant="outline" size="sm" onClick={() => setPara((p) => ({ ...p, ...Object.fromEntries(sugeridos.map((c) => [c.texto, c.sugestao!])) }))}>
             Usar as sugestões
-          </button>
+          </Button>
         </div>
       )}
-      <ul className="divide-y divide-border">
+      <Linhas>
         {lista.map((c, i) => (
-          <li key={c.texto} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_190px] sm:items-center sm:px-5">
+          <Item key={c.texto} variant="row" role="listitem" className="flex-wrap gap-y-2 py-3 sm:flex-nowrap">
             <input type="hidden" name={`de_${i}`} value={c.texto} />
-            <div className="min-w-0">
+            <ItemContent className="max-sm:basis-full">
               <p className="line-clamp-2 wrap-anywhere" title={c.texto}>
                 {c.texto}
               </p>
-              <p className="text-muted-foreground first-letter:uppercase">
+              <ItemDescription className="first-letter:uppercase">
                 {c.onde}
                 {c.sugestao && !para[c.texto] && `, parece ser: ${nome(c.sugestao)}`}
-              </p>
-            </div>
-            <select name={`para_${i}`} value={para[c.texto] ?? ""} onChange={(e) => setPara((p) => ({ ...p, [c.texto]: e.target.value }))} className="campo" aria-label={`O que entra no lugar de: ${c.texto}`}>
-              <option value="">Deixar como está</option>
-              {campos.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.rotulo}
-                </option>
-              ))}
-            </select>
-          </li>
+              </ItemDescription>
+            </ItemContent>
+            <Escolha name={`para_${i}`} valor={para[c.texto] ?? ""} aoMudar={(v) => setPara((p) => ({ ...p, [c.texto]: v }))} opcoes={opcoes} className="w-full sm:w-48" aria-label={`O que entra no lugar de: ${c.texto}`} />
+          </Item>
         ))}
-      </ul>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-4 py-3 sm:px-5">
+      </Linhas>
+      <CardFooter className="flex-wrap gap-x-4 gap-y-2 rounded-none border-t py-3 [.border-t]:pt-3">
         <Enviar pendente="Salvando…">Salvar textos</Enviar>
-        {estado?.mensagem && (
-          <p role={estado.ok ? "status" : "alert"} className={`${estado.ok ? "text-success" : "text-destructive"}`}>
-            {estado.mensagem}
-          </p>
-        )}
-      </div>
+        {estado && !estado.ok && <FieldError>{estado.mensagem}</FieldError>}
+      </CardFooter>
     </form>
   );
 }

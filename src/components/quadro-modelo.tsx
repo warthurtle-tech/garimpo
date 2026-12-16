@@ -2,25 +2,32 @@
 
 import { useState } from "react";
 
+import { Caixa } from "@/components/blocos";
+import { Opcoes } from "@/components/escolhas";
+import { cn } from "@/lib/utils";
+
 /** A página do modelo num quadro que rola, no tamanho do computador ou do celular. */
 export function QuadroModelo({ src, versao }: { src: string; /** Muda quando o modelo é salvo: a página recarrega. */ versao: string }) {
-  const [celular, setCelular] = useState(false);
+  const [tela, setTela] = useState("computador");
   return (
-    <section className="caixa overflow-hidden">
-      <header className="flex items-center justify-between gap-3 border-b border-border py-2 pl-4 pr-2 sm:pl-5">
-        <h2>Como fica</h2>
-        <div className="segmento" role="group" aria-label="Tamanho da tela">
-          <button type="button" aria-pressed={!celular} onClick={() => setCelular(false)}>
-            Computador
-          </button>
-          <button type="button" aria-pressed={celular} onClick={() => setCelular(true)}>
-            Celular
-          </button>
-        </div>
-      </header>
-      <div className={`quadro-pagina h-[70dvh] ${celular ? "quadro-celular" : ""}`}>
+    <Caixa
+      rente
+      titulo="Como fica"
+      acoes={
+        <Opcoes
+          aria-label="Tamanho da tela"
+          valor={tela}
+          aoMudar={setTela}
+          opcoes={[
+            { valor: "computador", rotulo: "Computador" },
+            { valor: "celular", rotulo: "Celular" },
+          ]}
+        />
+      }
+    >
+      <div className={cn("quadro-pagina h-[70dvh]", tela === "celular" && "quadro-celular")}>
         <iframe key={versao} src={src} title="Como o modelo fica com dados de exemplo" sandbox="allow-scripts" />
       </div>
-    </section>
+    </Caixa>
   );
 }

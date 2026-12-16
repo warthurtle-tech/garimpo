@@ -1,9 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+
+import { Recolhido } from "@/components/gaveta";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 /** Arraste um .html ou cole o código. O arquivo é lido aqui mesmo e vai no campo "html". */
 export function ImportarHtml() {
+  const id = useId();
   const [html, setHtml] = useState("");
   const [arquivo, setArquivo] = useState<string | null>(null);
   const [sobre, setSobre] = useState(false);
@@ -13,8 +19,8 @@ export function ImportarHtml() {
     setHtml(await f.text());
   };
   return (
-    <div>
-      <p className="mb-1.5 font-medium">Página</p>
+    <Field>
+      <FieldLabel htmlFor={id}>Página</FieldLabel>
       <label
         onDragOver={(e) => {
           e.preventDefault();
@@ -26,16 +32,18 @@ export function ImportarHtml() {
           setSobre(false);
           void ler(e.dataTransfer.files[0]);
         }}
-        className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border border-dashed px-4 py-8 text-center transition-[border-color,background-color] duration-[120ms] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring ${sobre ? "border-info bg-info/10" : "border-input hover:border-muted-foreground"}`}
+        className={cn(
+          "flex cursor-pointer flex-col items-center gap-0.5 rounded-lg border border-dashed border-input px-4 py-8 text-center transition-colors hover:bg-muted has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+          sobre && "border-ring bg-muted",
+        )}
       >
         <span className="font-medium wrap-anywhere">{arquivo ?? "Escolher o arquivo .html"}</span>
         <span className="text-muted-foreground">{arquivo ? "Clique ou arraste outro para trocar." : "Ou arraste até aqui. Um arquivo só, até 2 MB."}</span>
-        <input type="file" accept=".html,.htm,text/html" className="sr-only" onChange={(e) => void ler(e.target.files?.[0])} />
+        <input id={id} type="file" accept=".html,.htm,text/html" className="sr-only" onChange={(e) => void ler(e.target.files?.[0])} />
       </label>
-      <details className="mt-3" open={!arquivo && html.length > 0}>
-        <summary className="toque w-fit text-foreground/80 hover:text-foreground">Colar o código em vez do arquivo</summary>
-        <textarea name="html" value={html} onChange={(e) => setHtml(e.target.value)} rows={10} className="campo mt-2 font-mono" placeholder="<!doctype html>…" spellCheck={false} aria-label="Código da página" />
-      </details>
-    </div>
+      <Recolhido abrir="Colar o código em vez do arquivo" fechar="Esconder o código" manter>
+        <Textarea name="html" value={html} onChange={(e) => setHtml(e.target.value)} className="max-h-100 min-h-50 font-mono" placeholder="<!doctype html>…" spellCheck={false} aria-label="Código da página" />
+      </Recolhido>
+    </Field>
   );
 }

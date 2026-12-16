@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowUpRight, Check } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { BotaoLink, Lista } from "@/components/blocos";
 import { LogoMarca } from "@/components/marcas";
-import { Linha } from "@/components/blocos";
+import { Button } from "@/components/ui/button";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 
 export type ItemPedagio = { id: string; titulo: string; texto: string; acao: string; link: string; marca: string };
 
@@ -31,33 +33,36 @@ export function ListaPedagio({ itens }: { itens: ItemPedagio[] }) {
   };
   const total = itens.filter((i) => feitos.includes(i.id)).length;
   return (
-    <>
-      <p className="mb-2.5 text-muted-foreground" role="status">
+    <div className="flex flex-col gap-3">
+      <p className="text-muted-foreground" role="status">
         {total === itens.length ? "Pedágio pago. Bom garimpo!" : `${total} de ${itens.length} feitos`}
       </p>
-      <ul className="caixa lista">
-        {itens.map((i) => {
-          const feito = feitos.includes(i.id);
-          return (
-            <li key={i.id} className="flex items-center pl-4 sm:pl-5">
+      <Lista>
+        {itens.map((i) => (
+          <Item key={i.id} variant="row" role="listitem">
+            <ItemMedia>
               <LogoMarca id={i.marca} tamanho={28} />
-              <div className="min-w-0 flex-1">
-                <Linha titulo={i.titulo} texto={i.texto}>
-                  {feito ? (
-                    <button type="button" className="btn btn-fantasma btn-sm" aria-pressed onClick={() => marcar(i.id, false)} aria-label={`Feito: ${i.titulo}. Clique para desmarcar`}>
-                      <Check className="size-4 text-success" strokeWidth={2} aria-hidden /> Feito
-                    </button>
-                  ) : (
-                    <a href={i.link} target="_blank" rel="noreferrer" className="btn btn-linha btn-sm" onClick={() => marcar(i.id, true)}>
-                      {i.acao} <ArrowUpRight className="size-3.5" aria-hidden />
-                    </a>
-                  )}
-                </Linha>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </>
+            </ItemMedia>
+            <ItemContent>
+              <ItemTitle>{i.titulo}</ItemTitle>
+              <ItemDescription>{i.texto}</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              {feitos.includes(i.id) ? (
+                <Button variant="ghost" size="sm" aria-pressed onClick={() => marcar(i.id, false)} aria-label={`Feito: ${i.titulo}. Clique para desmarcar`}>
+                  <CheckIcon data-icon="inline-start" />
+                  Feito
+                </Button>
+              ) : (
+                <BotaoLink href={i.link} novaAba variant="outline" size="sm" onClick={() => marcar(i.id, true)}>
+                  {i.acao}
+                  <ArrowUpRightIcon data-icon="inline-end" aria-hidden />
+                </BotaoLink>
+              )}
+            </ItemActions>
+          </Item>
+        ))}
+      </Lista>
+    </div>
   );
 }

@@ -1,8 +1,12 @@
 import Link from "next/link";
 
+import { Abas } from "@/components/abas";
 import { AcoesPrevia } from "@/components/acoes-previa";
 import { BuscaViva } from "@/components/busca-viva";
-import { Cabecalho, quando, Vazio } from "@/components/blocos";
+import { BotaoLink, Cabecalho, Lista, quando, Vazio } from "@/components/blocos";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Item } from "@/components/ui/item";
 import { configPages } from "@/lib/cloudflare-pages";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -10,6 +14,7 @@ import { garantirModelosProntos } from "@/lib/semente";
 import { SLUG_MODELO_IA } from "@/lib/sites/gerar";
 import { situacaoPrevia } from "@/lib/situacao";
 import { semAcento } from "@/lib/texto";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Prévias e modelos" };
 
@@ -44,27 +49,27 @@ export default async function Previas({ searchParams }: { searchParams: Promise<
         acoes={
           <>
             {modelos && (
-              <Link href="/previas/modelos/novo" className="btn btn-acao max-sm:order-last">
+              <BotaoLink href="/previas/modelos/novo" className="max-sm:order-last">
                 Importar modelo
-              </Link>
+              </BotaoLink>
             )}
-            <nav className="segmento" aria-label="O que mostrar">
-              <Link href="/previas" aria-current={modelos ? undefined : "page"}>
-                Prévias
-              </Link>
-              <Link href="/previas?ver=modelos" aria-current={modelos ? "page" : undefined}>
-                Modelos
-              </Link>
-            </nav>
+            <Abas
+              nome="O que mostrar"
+              atual={modelos ? "modelos" : "previas"}
+              itens={[
+                { id: "previas", href: "/previas", rotulo: "Prévias" },
+                { id: "modelos", href: "/previas?ver=modelos", rotulo: "Modelos" },
+              ]}
+            />
           </>
         }
       />
-      {modelos ? <Modelos /> : <Lista {...p} />}
+      {modelos ? <Modelos /> : <ListaPrevias {...p} />}
     </>
   );
 }
 
-async function Lista({ f = "", q = "", n }: Busca) {
+async function ListaPrevias({ f = "", q = "", n }: Busca) {
   const agora = new Date();
   // Só o que os filtros precisam; o resto vem depois, para as que aparecem.
   const todas = await db.previa.findMany({ orderBy: { criadoEm: "desc" }, select: { id: true, status: true, aConferir: true, expiraEm: true, negocio: { select: { nome: true } } } });
@@ -74,9 +79,7 @@ async function Lista({ f = "", q = "", n }: Busca) {
         titulo="Nenhuma prévia ainda"
         texto="A prévia é o site de teste que você mostra ao cliente. Ela nasce dentro da ficha de um negócio da esteira."
         acao={
-          <Link href="/esteira" className="btn btn-acao">
-            Abrir a esteira
-          </Link>
+          <BotaoLink href="/esteira">Abrir a esteira</BotaoLink>
         }
       />
     );
@@ -102,26 +105,27 @@ async function Lista({ f = "", q = "", n }: Busca) {
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <nav className="abas -mx-1 max-w-full px-1" aria-label="Filtrar prévias">
-          {FILTROS.filter((x) => !x.id || x.id === f || contas.get(x.id)).map((x) => (
-            <Link key={x.id} href={link({ f: x.id })} scroll={false} aria-current={x.id === f ? "page" : undefined}>
-              {x.nome} <span className="tabular-nums text-muted-foreground">{contas.get(x.id) ?? 0}</span>
-            </Link>
-          ))}
-        </nav>
-        <BuscaViva rotulo="Buscar negócio" className="w-full sm:w-[240px]" />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <Abas
+          nome="Filtrar prévias"
+          variante="linha"
+          atual={f}
+          itens={FILTROS.filter((x) => !x.id || x.id === f || contas.get(x.id)).map((x) => ({ id: x.id, href: link({ f: x.id }), rotulo: x.nome, conta: contas.get(x.id) ?? 0 }))}
+        />
+        <BuscaViva rotulo="Buscar negócio" className="w-full sm:w-60" />
       </div>
       {previas.length ? (
-        <ul className="caixa lista">
+        <Lista>
           {previas.map((x) => {
             const s = situacaoPrevia(x, agora);
             return (
-              <li key={x.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(0,1fr)_110px_232px]">
-                <Link href={`/negocios/${x.negocio.id}#sites`} className="toque truncate font-medium hover:underline">
+              <Item key={x.id} variant="row" role="listitem" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 lg:grid-cols-[minmax(0,1fr)_110px_232px]">
+                <Link href={`/negocios/${x.negocio.id}#sites`} className="truncate font-medium underline-offset-4 hover:underline pointer-coarse:-my-2 pointer-coarse:py-2">
                   {x.negocio.nome}
                 </Link>
-                <span className={`selo lg:row-span-2 lg:justify-self-start ${s.classe}`}>{s.texto}</span>
+                <Badge variant={s.tom} className="lg:row-span-2 lg:justify-self-start">
+                  {s.texto}
+                </Badge>
                 <p className="text-muted-foreground max-lg:order-1 max-lg:col-span-2 lg:row-start-2">
                   {[x.ia ? `Feita pelo ${x.ia}` : x.modelo.nome, quando(x.criadoEm)].join(" · ")}
                   {x.visitas > 0 && (
@@ -133,32 +137,32 @@ async function Lista({ f = "", q = "", n }: Busca) {
                     </>
                   )}
                 </p>
-                <div className="max-lg:order-2 max-lg:col-span-2 max-lg:mt-2.5 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:justify-self-end">
+                <div className="max-lg:order-2 max-lg:col-span-2 max-lg:mt-2 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:justify-self-end">
                   <AcoesPrevia
                     p={{ id: x.id, slug: x.slug, link: x.linkPublico || `${base}/p/${x.slug}`, nome: x.negocio.nome, status: x.status, aprovar: x.aConferir, vencida: x.expiraEm < agora, publicada: !!x.linkPublico }}
                     pages={!!pages}
                   />
                 </div>
-              </li>
+              </Item>
             );
           })}
-        </ul>
+        </Lista>
       ) : (
         <Vazio
           titulo={procura ? `Nenhuma prévia de "${q.trim()}"` : f === "aprovar" ? "Nada para aprovar" : "Nenhuma prévia com este filtro"}
           texto={!procura && f === "aprovar" ? "Quando a IA terminar um site, ele aparece aqui para você conferir." : undefined}
           acao={
-            <Link href="/previas" className="btn btn-linha">
+            <BotaoLink href="/previas" variant="outline">
               Ver todas
-            </Link>
+            </BotaoLink>
           }
         />
       )}
       {achadas.length > previas.length && (
         <div className="mt-4 text-center">
-          <Link href={link({ n: String(limite + POR_VEZ) })} scroll={false} className="btn btn-linha">
+          <BotaoLink href={link({ n: String(limite + POR_VEZ) })} scroll={false} variant="outline">
             Mostrar mais
-          </Link>
+          </BotaoLink>
         </div>
       )}
     </>
@@ -173,28 +177,32 @@ async function Modelos() {
         titulo="Nenhum modelo ainda"
         texto="Um modelo é uma página pronta que troca o nome, o telefone e o endereço sozinha para cada cliente. Traga o arquivo .html de um site que você já fez."
         acao={
-          <Link href="/previas/modelos/novo" className="btn btn-acao">
-            Importar modelo
-          </Link>
+          <BotaoLink href="/previas/modelos/novo">Importar modelo</BotaoLink>
         }
       />
     );
   return (
     <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {modelos.map((m) => (
-        <li key={m.id} className="caixa relative overflow-hidden transition-[border-color] duration-[120ms] hover:border-input has-focus-visible:border-input">
-          <div className={`miniatura border-b border-border ${m.ativo ? "" : "opacity-50"}`}>
-            <iframe src={`/ver-modelo/${m.id}`} title={`Miniatura de ${m.nome}`} sandbox="" loading="lazy" tabIndex={-1} />
-          </div>
-          <div className="flex items-start justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <Link href={`/previas/modelos/${m.id}`} className="block font-medium wrap-anywhere after:absolute after:inset-0 after:rounded-[11px] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring">
-                {m.nome}
-              </Link>
-              <p className="text-muted-foreground">{m._count.previas ? `Usado em ${m._count.previas === 1 ? "1 prévia" : `${m._count.previas} prévias`}` : "Ainda não usado"}</p>
+        <li key={m.id}>
+          <Card size="sm" className="relative h-full gap-0 py-0 transition-colors hover:border-input has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+            <div className={cn("miniatura border-b", !m.ativo && "opacity-50")}>
+              <iframe src={`/ver-modelo/${m.id}`} title={`Miniatura de ${m.nome}`} sandbox="" loading="lazy" tabIndex={-1} />
             </div>
-            {!m.ativo && <span className="selo">Desligado</span>}
-          </div>
+            <CardHeader className="gap-0 py-3">
+              <CardTitle>
+                <Link href={`/previas/modelos/${m.id}`} className="outline-none after:absolute after:inset-0">
+                  {m.nome}
+                </Link>
+              </CardTitle>
+              <CardDescription>{m._count.previas ? `Usado em ${m._count.previas === 1 ? "1 prévia" : `${m._count.previas} prévias`}` : "Ainda não usado"}</CardDescription>
+              {!m.ativo && (
+                <CardAction>
+                  <Badge variant="secondary">Desligado</Badge>
+                </CardAction>
+              )}
+            </CardHeader>
+          </Card>
         </li>
       ))}
     </ul>

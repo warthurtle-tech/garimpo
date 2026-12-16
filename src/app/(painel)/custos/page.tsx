@@ -1,11 +1,16 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { restaurarPrecos, salvarPrecosAcao } from "@/acoes/travas";
+import { Abas } from "@/components/abas";
+import { Aviso, Barras, BotaoLink, Cabecalho, Caixa, Linha, Linhas, Numeros, quando, Vazio } from "@/components/blocos";
 import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
+import { Codigo } from "@/components/codigo";
 import { Expansivel } from "@/components/gaveta";
 import { GraficoDias } from "@/components/grafico-dias";
-import { Aviso, Barras, Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/blocos";
+import { CardContent } from "@/components/ui/card";
+import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { GRUPOS } from "@/lib/catalogo";
 import { enderecoPublico } from "@/lib/config";
 import { lerPrecos, resumoCustos, type Periodo } from "@/lib/custos";
@@ -45,20 +50,14 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
         titulo="Custos"
         sub="O que a inteligência artificial, os áudios e os sites gastaram."
         acoes={
-          <nav className="segmento" aria-label="Período">
-            {PERIODOS.map((x) => (
-              <Link key={x.id} href={x.id === "30d" ? "/custos" : `/custos?p=${x.id}`} aria-current={x.id === periodo ? "page" : undefined}>
-                {x.nome}
-              </Link>
-            ))}
-          </nav>
+          <Abas nome="Período" atual={periodo} itens={PERIODOS.map((x) => ({ id: x.id, href: x.id === "30d" ? "/custos" : `/custos?p=${x.id}`, rotulo: x.nome }))} />
         }
       />
 
       {r.semPreco > 0 && (
         <Aviso tipo="alerta" className="mb-5">
           {r.semPreco === 1 ? "1 uso entrou como R$ 0" : `${inteiro(r.semPreco)} usos entraram como R$ 0`} porque o modelo não está na tabela de preços.{" "}
-          <a href="#precos" className="underline underline-offset-2">
+          <a href="#precos">
             Cadastrar o preço
           </a>
         </Aviso>
@@ -103,155 +102,143 @@ export default async function Custos({ searchParams }: { searchParams: Promise<{
                 <p className="text-muted-foreground">Nenhum gasto no período.</p>
               )}
             </Caixa>
-            <Caixa titulo="Com quem gastou mais" corpo={r.porNegocio.length ? "" : undefined}>
+            <Caixa titulo="Com quem gastou mais" rente>
               {r.porNegocio.length ? (
-                <ul className="lista">
+                <Linhas>
                   {r.porNegocio.slice(0, 8).map((x) => {
-                    const miolo = (
-                      <>
-                        <span className="min-w-0 truncate">{x.nome === "(apagado)" ? "Negócio apagado" : x.nome}</span>
-                        <span className="tabular-nums shrink-0 text-foreground/80">{dinheiro(reais(x.usd))}</span>
-                      </>
-                    );
-                    const classe = "flex min-h-11 items-center justify-between gap-4 px-4 py-2 text-[14px] sm:px-5";
+                    const apagado = x.nome === "(apagado)";
                     return (
-                      <li key={x.id}>
-                        {x.nome === "(apagado)" ? (
-                          <div className={`${classe} text-muted-foreground`}>{miolo}</div>
-                        ) : (
-                          <Link href={`/conversas?n=${x.id}`} className={`linha-clicavel focus-visible:outline-offset-[-2px] ${classe}`}>
-                            {miolo}
-                          </Link>
-                        )}
-                      </li>
+                      <Linha key={x.id} curta className="min-h-11 py-2" titulo={<span className={apagado ? "text-muted-foreground" : undefined}>{apagado ? "Negócio apagado" : x.nome}</span>} href={apagado ? undefined : `/conversas?n=${x.id}`}>
+                        <Valor>{dinheiro(reais(x.usd))}</Valor>
+                      </Linha>
                     );
                   })}
-                </ul>
+                </Linhas>
               ) : (
-                <p className="text-muted-foreground">Nenhuma conversa com gasto no período.</p>
+                <CardContent className="py-5 text-muted-foreground">Nenhuma conversa com gasto no período.</CardContent>
               )}
             </Caixa>
           </div>
         </>
       )}
 
-      <div className="space-y-3">
+      <div className="flex flex-col gap-3">
         {r.porModelo.length > 0 && (
           <Expansivel titulo="Serviços usados" resumo={[...new Set(r.porModelo.map((x) => servico(x.provedor, x.grupo)))].join(", ")} acao="Ver">
-            <ul className="lista -mx-4 border-t border-border sm:-mx-5">
+            <Linhas className="-mx-4 -mt-2 -mb-5 w-auto border-t sm:-mx-5">
               {r.porModelo.map((x) => (
-                <li key={`${x.grupo}-${x.provedor}-${x.modelo}`} className="flex items-center justify-between gap-4 px-4 py-3 last:pb-0 sm:px-5">
-                  <div className="min-w-0">
-                    <p className="font-medium wrap-anywhere">{x.modelo || servico(x.provedor, x.grupo)}</p>
-                    <p className="tabular-nums text-muted-foreground">
-                      {[
-                        x.modelo && servico(x.provedor, x.grupo),
-                        contar(x.chamadas, "uso", "usos"),
-                        x.tokensEntrada + x.tokensSaida > 0 && `${compacto(x.tokensEntrada)} tokens lidos e ${compacto(x.tokensSaida)} escritos`,
-                        x.segundos > 0 && `${(x.segundos / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} min de áudio`,
-                        !x.segundos && x.caracteres > 0 && `${compacto(x.caracteres)} letras faladas`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                  <span className="tabular-nums shrink-0">{x.usd === 0 && x.provedor === "local" ? "Grátis" : dinheiro(reais(x.usd))}</span>
-                </li>
+                <Linha
+                  key={`${x.grupo}-${x.provedor}-${x.modelo}`}
+                  titulo={x.modelo || servico(x.provedor, x.grupo)}
+                  texto={[
+                    x.modelo && servico(x.provedor, x.grupo),
+                    contar(x.chamadas, "uso", "usos"),
+                    x.tokensEntrada + x.tokensSaida > 0 && `${compacto(x.tokensEntrada)} tokens lidos e ${compacto(x.tokensSaida)} escritos`,
+                    x.segundos > 0 && `${(x.segundos / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} min de áudio`,
+                    !x.segundos && x.caracteres > 0 && `${compacto(x.caracteres)} letras faladas`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                >
+                  <Valor>{x.usd === 0 && x.provedor === "local" ? "Grátis" : dinheiro(reais(x.usd))}</Valor>
+                </Linha>
               ))}
-            </ul>
+            </Linhas>
           </Expansivel>
         )}
 
         {r.agentes.length > 0 && (
           <Expansivel titulo="Programas de fora" resumo="Quem usa o Garimpo com uma chave de acesso" acao="Ver">
-            <ul className="lista -mx-4 border-y border-border sm:-mx-5">
+            <Linhas className="-mx-4 -mt-2 w-auto border-y sm:-mx-5">
               {r.agentes.map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{a.nome}</p>
-                    <p className="text-muted-foreground">{[a.chamadasApi ? contar(a.chamadasApi, "uso", "usos") : "Nunca usado", a.ultimoUsoEm ? `último ${quando(a.ultimoUsoEm)}` : null, !a.ativa && "chave desligada"].filter(Boolean).join(", ")}</p>
-                  </div>
-                  <span className="tabular-nums shrink-0 text-foreground/80">{a.reportes ? dinheiro(reais(a.usd)) : "Custo não informado"}</span>
-                </li>
+                <Linha
+                  key={a.id}
+                  titulo={a.nome}
+                  texto={[a.chamadasApi ? contar(a.chamadasApi, "uso", "usos") : "Nunca usado", a.ultimoUsoEm ? `último ${quando(a.ultimoUsoEm)}` : null, !a.ativa && "chave desligada"].filter(Boolean).join(", ")}
+                >
+                  <Valor>{a.reportes ? dinheiro(reais(a.usd)) : "Custo não informado"}</Valor>
+                </Linha>
               ))}
-            </ul>
-            <p className="mt-4 text-foreground/80">Esses programas gastam na conta de quem os usa. Para o valor aparecer aqui, cole este pedido nas instruções do programa:</p>
-            <pre className="codigo mt-3 max-h-40 !whitespace-pre-wrap wrap-anywhere">{pedido}</pre>
+            </Linhas>
+            <p className="mt-4">Esses programas gastam na conta de quem os usa. Para o valor aparecer aqui, cole este pedido nas instruções do programa:</p>
+            <Codigo quebra className="mt-3 max-h-40 overflow-y-auto">
+              {pedido}
+            </Codigo>
             <div className="mt-3 flex flex-wrap gap-2">
               <Copiar texto={pedido} rotulo="Copiar pedido" />
-              <Link href="/chaves" className="btn btn-fantasma btn-sm">
+              <BotaoLink href="/chaves" variant="ghost" size="sm">
                 Ver chaves de acesso
-              </Link>
+              </BotaoLink>
             </div>
           </Expansivel>
         )}
 
         <Expansivel ancora="precos" titulo="Tabela de preços" resumo={`Dólar a ${dinheiro(precos.dolar)}, ${contar(modelos.length, "modelo", "modelos")}`}>
-          <Form acao={salvarPrecosAcao} className="flex flex-col gap-6">
-            <p className="max-w-[68ch] text-foreground/80">O Garimpo calcula os gastos com estes preços, em dólar. Conferidos em 30/11/2026: se um serviço mudar o preço, atualize aqui.</p>
-            <label className="flex items-center justify-between gap-4 font-medium sm:w-[300px]">
-              Dólar em reais
-              <input name="dolar" defaultValue={precos.dolar.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} inputMode="decimal" className="campo tabular-nums max-w-[110px]" />
-            </label>
+          <Form acao={salvarPrecosAcao} className="gap-6">
+            <p className="max-w-[68ch] text-muted-foreground">O Garimpo calcula os gastos com estes preços, em dólar. Conferidos em 30/11/2026: se um serviço mudar o preço, atualize aqui.</p>
+            <Preco nome="Dólar em reais" campo="dolar" valor={precos.dolar.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} className="sm:w-75" />
             <TabelaPrecos titulo="Modelos de texto" unidade="Dólares por 1 milhão de tokens">
-              <div className="grid grid-cols-[minmax(0,1fr)_76px_76px] gap-2 text-muted-foreground sm:grid-cols-[minmax(0,1fr)_110px_110px]">
+              <div aria-hidden className="grid grid-cols-[minmax(0,1fr)_76px_76px] gap-2 text-muted-foreground sm:grid-cols-[minmax(0,1fr)_110px_110px]">
                 <span>Modelo</span>
                 <span>Lidos</span>
                 <span>Escritos</span>
               </div>
               {[...modelos.map(([m, x]) => ({ m, entrada: String(x.entrada), saida: String(x.saida) })), { m: "", entrada: "", saida: "" }, { m: "", entrada: "", saida: "" }].map(({ m, entrada, saida }, i) => (
                 <div key={`${m}-${i}`} className="grid grid-cols-[minmax(0,1fr)_76px_76px] gap-2 sm:grid-cols-[minmax(0,1fr)_110px_110px]">
-                  <input name="ia_modelo" defaultValue={m} placeholder="Outro modelo" aria-label="Modelo" className="campo" />
-                  <input name="ia_entrada" defaultValue={entrada.replace(".", ",")} inputMode="decimal" aria-label={`Tokens lidos, ${m || "outro modelo"}`} className="campo tabular-nums" />
-                  <input name="ia_saida" defaultValue={saida.replace(".", ",")} inputMode="decimal" aria-label={`Tokens escritos, ${m || "outro modelo"}`} className="campo tabular-nums" />
+                  <Input name="ia_modelo" defaultValue={m} placeholder="Outro modelo" aria-label="Modelo" />
+                  <Input name="ia_entrada" defaultValue={entrada.replace(".", ",")} inputMode="decimal" aria-label={`Tokens lidos, ${m || "outro modelo"}`} className="tabular-nums" />
+                  <Input name="ia_saida" defaultValue={saida.replace(".", ",")} inputMode="decimal" aria-label={`Tokens escritos, ${m || "outro modelo"}`} className="tabular-nums" />
                 </div>
               ))}
-              <p className="text-muted-foreground">Para tirar um modelo, apague o nome dele.</p>
+              <FieldDescription>Para tirar um modelo, apague o nome dele.</FieldDescription>
             </TabelaPrecos>
             <div className="grid gap-6 lg:grid-cols-2">
               <TabelaPrecos titulo="Ouvir áudios" unidade="Dólares por hora de áudio">
                 {Object.entries(precos.transcricao).map(([k, v]) => (
-                  <Preco key={k} nome={servico(k, "transcricao")} campo={`tr_${k}`} valor={v} />
+                  <Preco key={k} nome={servico(k, "transcricao")} campo={`tr_${k}`} valor={String(v).replace(".", ",")} />
                 ))}
               </TabelaPrecos>
               <TabelaPrecos titulo="Mandar áudios" unidade="Dólares por mil letras">
                 {Object.entries(precos.voz).map(([k, v]) => (
-                  <Preco key={k} nome={nomeVoz(k)} campo={`vz_${k}`} valor={v} />
+                  <Preco key={k} nome={nomeVoz(k)} campo={`vz_${k}`} valor={String(v).replace(".", ",")} />
                 ))}
               </TabelaPrecos>
             </div>
-            <div>
-              <Enviar pendente="Salvando…">Salvar preços</Enviar>
-            </div>
+            <Enviar pendente="Salvando…">Salvar preços</Enviar>
           </Form>
-          <form action={restaurarPrecos} className="mt-5 border-t border-border pt-4">
-            <Confirmar titulo="Restaurar os preços originais?" aviso="Os preços que você mudou aqui se perdem." sim="Restaurar preços" className="btn btn-linha btn-sm">
-              Restaurar preços originais
-            </Confirmar>
-          </form>
+          <Separator className="my-5" />
+          <Confirmar acao={restaurarPrecos} titulo="Restaurar os preços originais?" aviso="Os preços que você mudou aqui se perdem." sim="Restaurar preços" variant="outline">
+            Restaurar preços originais
+          </Confirmar>
         </Expansivel>
       </div>
     </>
   );
 }
 
+function Valor({ children }: { children: ReactNode }) {
+  return <span className="text-muted-foreground tabular-nums">{children}</span>;
+}
+
 function TabelaPrecos({ titulo, unidade, children }: { titulo: string; unidade: string; children: ReactNode }) {
   return (
-    <fieldset>
-      <legend className="font-medium">{titulo}</legend>
-      <p className="mb-2.5 text-muted-foreground">{unidade}</p>
-      <div className="grid gap-2">{children}</div>
-    </fieldset>
+    <FieldSet className="gap-2">
+      <FieldLegend variant="label" className="mb-0">
+        {titulo}
+      </FieldLegend>
+      <FieldDescription>{unidade}</FieldDescription>
+      {children}
+    </FieldSet>
   );
 }
 
-function Preco({ nome, campo, valor }: { nome: string; campo: string; valor: number }) {
+function Preco({ nome, campo, valor, className }: { nome: string; campo: string; valor: string; className?: string }) {
   return (
-    <label className="grid grid-cols-[minmax(0,1fr)_76px] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_110px]">
-      <span className="truncate" title={nome}>
-        {nome}
-      </span>
-      <input name={campo} defaultValue={String(valor).replace(".", ",")} inputMode="decimal" className="campo tabular-nums" />
-    </label>
+    <Field orientation="horizontal" className={className}>
+      <FieldLabel htmlFor={campo} className="min-w-0 font-normal" title={nome}>
+        <span className="truncate">{nome}</span>
+      </FieldLabel>
+      <Input id={campo} name={campo} defaultValue={valor} inputMode="decimal" className="w-19 tabular-nums sm:w-27.5" />
+    </Field>
   );
 }
