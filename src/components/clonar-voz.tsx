@@ -1,13 +1,19 @@
 "use client";
 
-import { Mic, Square, Trash2, Upload } from "lucide-react";
+import { MicIcon, SquareIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { clonarMinhaVoz } from "@/acoes/conversas";
+import { Campo, Lista, Ponto } from "@/components/blocos";
+import { BotaoIcone } from "@/components/botao-icone";
+import { DoisTextos, Esperando } from "@/components/cliente";
 import { Expansivel } from "@/components/gaveta";
 import { mmss, Ondas, useGravador } from "@/components/gravador";
-import { Campo } from "@/components/blocos";
+import { Button } from "@/components/ui/button";
+import { FieldDescription, FieldError } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Item } from "@/components/ui/item";
 
 const ROTEIRO = `Oi, tudo bem? Aqui é quem cuida dos sites. Eu vi o seu negócio no Google e achei o trabalho de vocês muito bonito, então montei uma prévia de como ficaria uma página só sua, com os horários, as fotos e o botão do WhatsApp.
 
@@ -65,39 +71,38 @@ export function ClonarVoz() {
   return (
     <Expansivel titulo="Usar a minha voz" resumo="Grave um texto curto e a ElevenLabs cria uma voz igual à sua. Só em plano pago de lá." acao="Abrir">
       <div className="flex flex-col gap-5">
-        <div>
+        <div className="flex flex-col gap-3">
           <p className="text-foreground/80">Leia em voz alta, num lugar quieto. Um a dois minutos bastam: leia mais de uma vez se precisar.</p>
-          <blockquote className="mt-3 whitespace-pre-line rounded-[10px] bg-muted px-4 py-3 leading-relaxed">{ROTEIRO}</blockquote>
+          <blockquote className="rounded-md bg-muted px-4 py-3 leading-relaxed whitespace-pre-line">{ROTEIRO}</blockquote>
         </div>
 
-        <div>
+        <div className="flex flex-col gap-2">
           {g.gravando ? (
-            <div className="flex items-center gap-3 rounded-[10px] border border-border px-3 py-2">
-              <span className="ponto bg-destructive" aria-hidden />
-              <span className="tabular-nums w-10">{mmss(g.segundos)}</span>
-              <div className="min-w-0 flex-1 overflow-hidden">
+            <Item variant="outline" size="sm" className="flex-nowrap">
+              <Ponto tom="erro" />
+              <span className="w-10 tabular-nums">{mmss(g.segundos)}</span>
+              <span className="flex min-w-0 flex-1 overflow-hidden">
                 <Ondas nivel={g.nivel} barras={28} />
-              </div>
-              <button
-                type="button"
-                className="btn btn-acao btn-sm"
+              </span>
+              <Button
+                size="sm"
                 onClick={async () => {
                   const s = g.segundos;
                   const b = await g.parar();
                   if (b) adicionar(new File([b], `amostra.${b.type.includes("ogg") ? "ogg" : b.type.includes("mp4") ? "m4a" : "webm"}`, { type: b.type }), s);
                 }}
               >
-                <Square className="size-3.5" aria-hidden /> Parar
-              </button>
-            </div>
+                <SquareIcon data-icon="inline-start" /> Parar
+              </Button>
+            </Item>
           ) : (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn btn-linha" onClick={() => void g.iniciar()} disabled={enviando || cheio}>
-                <Mic className="size-4" aria-hidden /> {amostras.length ? "Gravar mais uma" : "Gravar"}
-              </button>
-              <button type="button" className="btn btn-fantasma" onClick={() => entrada.current?.click()} disabled={enviando || cheio}>
-                <Upload className="size-4" aria-hidden /> Enviar áudios
-              </button>
+              <Button variant="outline" onClick={() => void g.iniciar()} disabled={enviando || cheio}>
+                <MicIcon data-icon="inline-start" /> {amostras.length ? "Gravar mais uma" : "Gravar"}
+              </Button>
+              <Button variant="ghost" onClick={() => entrada.current?.click()} disabled={enviando || cheio}>
+                <UploadIcon data-icon="inline-start" /> Enviar áudios
+              </Button>
             </div>
           )}
           <input
@@ -111,43 +116,38 @@ export function ClonarVoz() {
               e.target.value = "";
             }}
           />
-          {g.erro && (
-            <p role="alert" className="mt-2 text-destructive">
-              {g.erro}
-            </p>
-          )}
-          {cheio && <p className="mt-2 text-muted-foreground">{MAXIMO} áudios é o máximo. Tire um para colocar outro.</p>}
+          {g.erro && <FieldError>{g.erro}</FieldError>}
+          {cheio && <FieldDescription>{MAXIMO} áudios é o máximo. Tire um para colocar outro.</FieldDescription>}
         </div>
 
         {amostras.length > 0 && (
-          <div>
-            <ul className="caixa lista">
-              {amostras.map((a, i) => (
-                <li key={a.id} className="flex items-center gap-2 py-2 pl-3 pr-1.5">
-                  <audio src={a.url} controls aria-label={`Áudio ${i + 1}`} className="h-9 min-w-0 flex-1" />
-                  <button type="button" aria-label={`Tirar o áudio ${i + 1}`} title="Tirar" className="btn btn-fantasma btn-icone" onClick={() => setAmostras((x) => x.filter((y) => y.id !== a.id))}>
-                    <Trash2 className="size-4" aria-hidden />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {total > 0 && total < 45 && <p className="mt-2 text-warning">Com menos de um minuto a voz sai menos parecida. Grave mais uma se puder.</p>}
-          </div>
-        )}
-
-        {amostras.length > 0 && (
           <>
-            <Campo rotulo="Nome da voz">
-              <input value={nome} onChange={(e) => setNome(e.target.value)} className="campo sm:max-w-[320px]" maxLength={60} autoComplete="off" />
+            <div className="flex flex-col gap-2">
+              <Lista>
+                {amostras.map((a, i) => (
+                  <Item key={a.id} variant="row" role="listitem" size="sm" className="pr-1.5 sm:pr-1.5 sm:pl-3">
+                    <audio src={a.url} controls aria-label={`Áudio ${i + 1}`} className="h-9 min-w-0 flex-1" />
+                    <BotaoIcone nome={`Tirar o áudio ${i + 1}`} onClick={() => setAmostras((x) => x.filter((y) => y.id !== a.id))}>
+                      <Trash2Icon />
+                    </BotaoIcone>
+                  </Item>
+                ))}
+              </Lista>
+              {total > 0 && total < 45 && <p className="text-warning">Com menos de um minuto a voz sai menos parecida. Grave mais uma se puder.</p>}
+            </div>
+            <Campo rotulo="Nome da voz" className="sm:max-w-80">
+              <Input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} autoComplete="off" />
             </Campo>
-            <button type="button" className="btn btn-acao self-start" disabled={enviando || g.gravando || !nome.trim()} onClick={clonar}>
-              {enviando ? "Criando, leva até 1 minuto…" : "Criar a voz"}
-            </button>
+            <Button className="self-start" disabled={enviando || g.gravando || !nome.trim()} onClick={clonar}>
+              <DoisTextos um="Criar a voz" outro={<Esperando texto="Criando, leva até 1 minuto…" />} trocado={enviando} />
+            </Button>
           </>
         )}
-        <p role="status" className={`empty:hidden wrap-anywhere ${r?.ok ? "text-success" : "text-destructive"}`}>
-          {r?.mensagem}
-        </p>
+        {r?.mensagem && (
+          <FieldError role={r.ok ? "status" : "alert"} className={r.ok ? "text-success" : undefined}>
+            {r.mensagem}
+          </FieldError>
+        )}
       </div>
     </Expansivel>
   );

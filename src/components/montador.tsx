@@ -1,59 +1,51 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useOptimistic, useState, useTransition, type ReactNode } from "react";
 
 import { cancelarSites, criarChaveDoMontador, mudarMontagem } from "@/acoes/sites";
-import { Confirmar, Copiar } from "@/components/cliente";
+import { Caixa, Campo, Lista, Secao, Situacao } from "@/components/blocos";
+import { CampoCopiar, Confirmar, DoisTextos, Esperando, SEM_RESPOSTA } from "@/components/cliente";
+import { Cod } from "@/components/codigo";
+import { Alternativas, Escolha } from "@/components/escolhas";
 import { Expansivel } from "@/components/gaveta";
 import { Interruptor } from "@/components/interruptor";
 import { LogoMarca } from "@/components/marcas";
-import { Campo } from "@/components/blocos";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "@/components/ui/toast";
 import { emUso, horaVolta, IAS_SITE, parada, RACIOCINIOS, type ConfigSites, type EstadoIa, type IdIa, type Montador, type Raciocinio } from "@/lib/sites/assinaturas";
 
-const RESERVAS = [0, 10, 20, 30, 50];
+const RESERVAS = [0, 10, 20, 30, 50].map((r) => ({ valor: String(r), rotulo: r ? `${r}% do limite` : "Nada" }));
 
 type Resposta = { ok: boolean; mensagem?: string };
-
-function Opcao({ nome, marcada, titulo, texto, aoEscolher, desligado }: { nome: string; marcada: boolean; titulo: string; texto: string; aoEscolher: () => void; desligado: boolean }) {
-  return (
-    <label className="linha-clicavel flex cursor-pointer items-start gap-3 px-4 py-3 sm:px-5">
-      <input type="radio" name={nome} checked={marcada} disabled={desligado} onChange={aoEscolher} className="caixinha mt-0.5" />
-      <span className="min-w-0">
-        <span className="block font-medium">{titulo}</span>
-        <span className="block text-muted-foreground">{texto}</span>
-      </span>
-    </label>
-  );
-}
-
-const Titulo = ({ children, sub, id }: { children: ReactNode; sub?: ReactNode; id?: string }) => (
-  <div className="mb-2.5 mt-8">
-    <h3 id={id}>
-      {children}
-    </h3>
-    {sub && <p className="text-muted-foreground">{sub}</p>}
-  </div>
-);
+type Mudanca = Partial<ConfigSites>;
 
 /** "33% do limite de 5 horas e 9% do limite da semana". Limite cuja hora de voltar já passou não conta mais. */
 const usoDe = (e: EstadoIa) => {
   const valendo = e.limites.filter((l) => !(l.volta && new Date(l.volta) < new Date()));
-  return valendo.length ? `Usou ${valendo.map((l) => `${Math.round(l.usado)}% do limite ${l.nome}`).join(" e ")}` : e.limites.length ? "Limite renovado" : null;
+  return valendo.length ? `Usou ${valendo.map((l) => `${Math.round(l.usado)}% do limite ${l.nome}`).join(" e ")}.` : e.limites.length ? "Limite renovado." : null;
 };
 
 /** Conexões, IA: quem monta os sites, como dividir e como está cada assinatura. */
-export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSites; montador: Montador; naFila: number; endereco: string }) {
+export function QuemMonta({ cfg: salvo, montador, naFila, endereco }: { cfg: ConfigSites; montador: Montador; naFila: number; endereco: string }) {
   const router = useRouter();
-  const [mexendo, iniciar] = useTransition();
-  const [erro, setErro] = useState<string | null>(null);
+  const [, iniciar] = useTransition();
+  // A escolha aparece marcada no clique; se o servidor recusar, volta sozinha.
+  const [cfg, prever] = useOptimistic(salvo, (c: ConfigSites, m: Mudanca) => ({ ...c, ...m, modelos: { ...c.modelos, ...m.modelos }, raciocinio: { ...c.raciocinio, ...m.raciocinio } }));
 
-  const pedir = async (fn: () => Promise<Resposta>) => {
-    const r = await fn().catch((): Resposta => ({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." }));
-    setErro(r.ok ? null : (r.mensagem ?? "Não deu certo. Tente de novo."));
+  const pedir = async (m: Mudanca) => {
+    const r = await mudarMontagem(m).catch((): Resposta => ({ ok: false, mensagem: SEM_RESPOSTA }));
+    if (!r.ok) toast.add({ title: r.mensagem ?? "Não deu certo. Tente de novo.", type: "error" });
     router.refresh();
   };
-  const mudar = (m: Partial<ConfigSites>) => iniciar(() => pedir(() => mudarMontagem(m)));
+  const mudar = (m: Mudanca) =>
+    iniciar(async () => {
+      prever(m);
+      await pedir(m);
+    });
   const trocarOrdem = (i: number, para: number) => {
     const ordem = [...cfg.ordem];
     [ordem[i], ordem[para]] = [ordem[para], ordem[i]];
@@ -61,121 +53,124 @@ export function QuemMonta({ cfg, montador, naFila, endereco }: { cfg: ConfigSite
   };
 
   const assinaturas = cfg.por === "assinaturas";
+  const bem = montador.ligado && !montador.aviso;
   return (
-    <>
-      <Titulo id="quem-monta" sub="Quem trabalha quando você pede um site na ficha do negócio.">
-        Sites dos leads
-      </Titulo>
-      <div className="caixa lista" role="radiogroup" aria-labelledby="quem-monta">
-        <Opcao nome="por" marcada={assinaturas} desligado={mexendo} aoEscolher={() => mudar({ por: "assinaturas" })} titulo="Minhas assinaturas" texto="Claude, Gemini e ChatGPT, pelo T3 Code do seu computador. Sem custo por site." />
-        <Opcao nome="por" marcada={!assinaturas} desligado={mexendo} aoEscolher={() => mudar({ por: "api" })} titulo="A IA das conversas" texto="Cobra por site, e o computador pode ficar desligado." />
-      </div>
-      {erro && (
-        <p role="alert" className="mt-2.5 text-destructive">
-          {erro}
-        </p>
-      )}
+    <div className="flex flex-col gap-8">
+      <Secao nivel={3} titulo="Sites dos leads" sub="Quem trabalha quando você pede um site na ficha do negócio.">
+        <Caixa>
+          <Alternativas<ConfigSites["por"]>
+            aria-label="Quem monta os sites"
+            valor={cfg.por}
+            aoMudar={(por) => mudar({ por })}
+            opcoes={[
+              { valor: "assinaturas", rotulo: "Minhas assinaturas", dica: "Claude, Gemini e ChatGPT, pelo T3 Code do seu computador. Sem custo por site." },
+              { valor: "api", rotulo: "A IA das conversas", dica: "Cobra por site, e o computador pode ficar desligado." },
+            ]}
+          />
+        </Caixa>
+      </Secao>
 
       {assinaturas && (
         <>
-          <Titulo>Assinaturas</Titulo>
-          <div className="caixa lista">
-            <div className="flex items-center gap-3 px-4 py-3 text-foreground/80 sm:px-5">
-              <span className={`ponto ${montador.ligado && !montador.aviso ? "bg-success" : "bg-warning"}`} aria-hidden />
-              <p className="min-w-0 flex-1 wrap-anywhere">
+          <Secao nivel={3} titulo="Assinaturas">
+            <Lista>
+              <Situacao tom={bem ? "ok" : "alerta"}>
                 {montador.ligado
                   ? (montador.aviso ?? `Montador aberto${montador.computador ? ` em ${montador.computador}` : ""}.`)
                   : montador.visto
                     ? "Montador fechado. Os pedidos esperam na fila até você abrir."
                     : "Falta abrir o montador no seu computador. O passo a passo está no fim desta tela."}
-              </p>
-            </div>
-            {cfg.ordem.map((id, i) => {
-              const ia = IAS_SITE.find((x) => x.id === id)!;
-              const e = montador.ias.find((x) => x.id === id);
-              const ligada = cfg.ligadas.includes(id);
-              const porque = ligada && montador.visto ? parada(e, cfg.reserva) : null;
-              return (
-                <Expansivel
-                  key={id}
-                  dentro
-                  marca={<LogoMarca id={ia.marca} tamanho={28} />}
-                  titulo={cfg.divisao === "ordem" ? `${i + 1}. ${ia.nome}` : ia.nome}
-                  selo={ligada && montador.visto ? <span className={`selo ${porque ? "selo-alerta" : "selo-ok"}`}>{porque ? "Parada" : "Pronta"}</span> : null}
-                  resumo={porque ?? ((e && usoDe(e)) || (ligada ? "Aparece aqui quando o montador abrir." : "Não monta sites."))}
-                  acao="Ajustar"
-                  controle={<Interruptor ligado={ligada} rotulo={`Usar ${ia.nome} para sites`} acao={(ligar) => pedir(() => mudarMontagem({ ligadas: ligar ? ([...cfg.ligadas, id] as IdIa[]) : cfg.ligadas.filter((x) => x !== id) }))} />}
+              </Situacao>
+              {naFila > 0 && (
+                <Situacao
+                  tom="neutro"
+                  acao={
+                    <Confirmar
+                      acao={() => cancelarSites()}
+                      titulo="Esvaziar a fila de sites?"
+                      aviso={naFila === 1 ? "O site que está esperando não será feito. Dá para pedir de novo na ficha do negócio." : `Os ${naFila} sites que estão esperando não serão feitos. Dá para pedir de novo na ficha de cada negócio.`}
+                      sim="Esvaziar a fila"
+                      variant="outline"
+                    >
+                      Esvaziar a fila
+                    </Confirmar>
+                  }
                 >
-                  <DetalheIa cfg={cfg} e={e} id={id} nome={ia.nome} mexendo={mexendo} mudar={mudar} subir={i > 0 ? () => trocarOrdem(i, i - 1) : undefined} descer={i < cfg.ordem.length - 1 ? () => trocarOrdem(i, i + 1) : undefined} />
-                </Expansivel>
-              );
-            })}
-          </div>
+                  {naFila === 1 ? "1 site esperando na fila." : `${naFila} sites esperando na fila.`}
+                </Situacao>
+              )}
+              {cfg.ordem.map((id, i) => {
+                const ia = IAS_SITE.find((x) => x.id === id)!;
+                const e = montador.ias.find((x) => x.id === id);
+                const ligada = cfg.ligadas.includes(id);
+                const porque = ligada && montador.visto ? parada(e, cfg.reserva) : null;
+                return (
+                  <Expansivel
+                    key={id}
+                    dentro
+                    marca={<LogoMarca id={ia.marca} />}
+                    titulo={cfg.divisao === "ordem" ? `${i + 1}. ${ia.nome}` : ia.nome}
+                    selo={ligada && montador.visto && <Badge variant={porque ? "warning" : "success"}>{porque ? "Parada" : "Pronta"}</Badge>}
+                    resumo={porque ?? ((e && usoDe(e)) || (ligada ? "Aparece aqui quando o montador abrir." : "Não monta sites."))}
+                    acao="Ajustar"
+                    controle={<Interruptor ligado={ligada} rotulo={`Usar ${ia.nome} para sites`} acao={(ligar) => pedir({ ligadas: ligar ? ([...cfg.ligadas, id] as IdIa[]) : cfg.ligadas.filter((x) => x !== id) })} />}
+                  >
+                    <DetalheIa cfg={cfg} e={e} id={id} nome={ia.nome} mudar={mudar} subir={i > 0 ? () => trocarOrdem(i, i - 1) : undefined} descer={i < cfg.ordem.length - 1 ? () => trocarOrdem(i, i + 1) : undefined} />
+                  </Expansivel>
+                );
+              })}
+            </Lista>
+          </Secao>
 
-          <Titulo id="dividir">Como dividir</Titulo>
-          <div className="caixa lista" role="radiogroup" aria-labelledby="dividir">
-            <Opcao nome="divisao" marcada={cfg.divisao === "revezar"} desligado={mexendo} aoEscolher={() => mudar({ divisao: "revezar" })} titulo="Revezar" texto="Um site para cada IA, todas trabalhando ao mesmo tempo." />
-            <Opcao nome="divisao" marcada={cfg.divisao === "ordem"} desligado={mexendo} aoEscolher={() => mudar({ divisao: "ordem" })} titulo="Por ordem" texto="Usa a primeira até chegar no limite, depois passa para a próxima." />
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
-              <label htmlFor="reserva" className="min-w-0 flex-1 basis-[240px]">
-                <span className="block font-medium">Guardar para o meu uso</span>
-                <span className="block text-muted-foreground">Quem chegar nesse ponto para de montar sites até o limite voltar.</span>
-              </label>
-              <select id="reserva" className="campo campo-sm w-auto" value={cfg.reserva} disabled={mexendo} onChange={(ev) => mudar({ reserva: Number(ev.target.value) })}>
-                {RESERVAS.map((r) => (
-                  <option key={r} value={r}>
-                    {r ? `${r}% do limite` : "Nada"}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {naFila > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
-                <p>{naFila === 1 ? "1 site esperando na fila" : `${naFila} sites esperando na fila`}</p>
-                <form action={() => pedir(() => cancelarSites())}>
-                  <Confirmar titulo="Esvaziar a fila de sites?" aviso={naFila === 1 ? "O site que está esperando não será feito. Dá para pedir de novo na ficha do negócio." : `Os ${naFila} sites que estão esperando não serão feitos. Dá para pedir de novo na ficha de cada negócio.`} sim="Esvaziar a fila" className="btn btn-linha btn-sm">
-                    Esvaziar a fila
-                  </Confirmar>
-                </form>
-              </div>
-            )}
-          </div>
+          <Secao nivel={3} titulo="Como dividir">
+            <Caixa>
+              <FieldGroup>
+                <Alternativas<ConfigSites["divisao"]>
+                  aria-label="Como dividir os sites entre as IAs"
+                  valor={cfg.divisao}
+                  aoMudar={(divisao) => mudar({ divisao })}
+                  opcoes={[
+                    { valor: "revezar", rotulo: "Revezar", dica: "Um site para cada IA, todas trabalhando ao mesmo tempo." },
+                    { valor: "ordem", rotulo: "Por ordem", dica: "Usa a primeira até chegar no limite, depois passa para a próxima." },
+                  ]}
+                />
+                <Separator />
+                <Field orientation="responsive">
+                  <FieldContent>
+                    <FieldLabel htmlFor="reserva">Guardar para o meu uso</FieldLabel>
+                    <FieldDescription id="reserva-apoio">Quem chegar nesse ponto para de montar sites até o limite voltar.</FieldDescription>
+                  </FieldContent>
+                  <Escolha id="reserva" aria-describedby="reserva-apoio" valor={String(cfg.reserva)} aoMudar={(r) => mudar({ reserva: Number(r) })} opcoes={RESERVAS} className="w-40 shrink-0" />
+                </Field>
+              </FieldGroup>
+            </Caixa>
+          </Secao>
 
-          <div className="mt-4">
-            <ComoLigar visto={!!montador.visto} endereco={endereco} />
-          </div>
+          <ComoLigar visto={!!montador.visto} endereco={endereco} />
         </>
       )}
-    </>
+    </div>
   );
 }
 
-function DetalheIa({ cfg, e, id, nome, mexendo, mudar, subir, descer }: { cfg: ConfigSites; e?: EstadoIa; id: IdIa; nome: string; mexendo: boolean; mudar: (m: Partial<ConfigSites>) => void; subir?: () => void; descer?: () => void }) {
+function DetalheIa({ cfg, e, id, nome, mudar, subir, descer }: { cfg: ConfigSites; e?: EstadoIa; id: IdIa; nome: string; mudar: (m: Mudanca) => void; subir?: () => void; descer?: () => void }) {
   const uso = e && emUso(cfg, e);
   const voltas = e?.limites.filter((l) => l.volta && new Date(l.volta) > new Date()) ?? [];
   return (
     <div className="flex flex-col gap-4">
       {!e?.modelos.length && <p className="text-foreground/80">Os modelos aparecem quando o montador está aberto e o {nome} conectado no T3 Code.</p>}
       {!!e?.modelos.length && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
           <Campo rotulo="Modelo">
-            <select className="campo" disabled={mexendo} value={uso?.modelo} onChange={(ev) => mudar({ modelos: { [id]: ev.target.value } })}>
-              {e.modelos.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nome}
-                </option>
-              ))}
-            </select>
+            <Escolha valor={uso?.modelo} aoMudar={(m) => mudar({ modelos: { [id]: m } })} opcoes={e.modelos.map((m) => ({ valor: m.id, rotulo: m.nome }))} />
           </Campo>
           {!!uso?.raciocinio && (
             <Campo rotulo="Raciocínio" dica="Mais raciocínio: pensa mais, demora mais e gasta mais do limite.">
-              <select className="campo" disabled={mexendo} value={uso.raciocinio} onChange={(ev) => mudar({ raciocinio: { [id]: ev.target.value as Raciocinio } })}>
-                {RACIOCINIOS.filter((r) => uso.niveis.includes(r.id)).map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.nome[0].toUpperCase() + r.nome.slice(1)}
-                  </option>
-                ))}
-              </select>
+              <Escolha<Raciocinio>
+                valor={uso.raciocinio}
+                aoMudar={(r) => mudar({ raciocinio: { [id]: r } })}
+                opcoes={RACIOCINIOS.filter((r) => uso.niveis.includes(r.id)).map((r) => ({ valor: r.id, rotulo: r.nome[0].toUpperCase() + r.nome.slice(1) }))}
+              />
             </Campo>
           )}
         </div>
@@ -191,64 +186,62 @@ function DetalheIa({ cfg, e, id, nome, mexendo, mudar, subir, descer }: { cfg: C
         </ul>
       )}
       {cfg.divisao === "ordem" && (
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-linha btn-sm" disabled={!subir || mexendo} onClick={subir}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" disabled={!subir} onClick={subir}>
             Subir na ordem
-          </button>
-          <button type="button" className="btn btn-linha btn-sm" disabled={!descer || mexendo} onClick={descer}>
+          </Button>
+          <Button variant="outline" size="sm" disabled={!descer} onClick={descer}>
             Descer na ordem
-          </button>
+          </Button>
         </div>
       )}
     </div>
   );
 }
 
+const Nome = ({ children }: { children: ReactNode }) => <strong className="font-medium text-foreground">{children}</strong>;
+
 function ComoLigar({ visto, endereco }: { visto: boolean; endereco: string }) {
   const [chave, setChave] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [criando, iniciar] = useTransition();
-  const criar = () =>
-    iniciar(async () => {
-      const r = await criarChaveDoMontador().catch((): Awaited<ReturnType<typeof criarChaveDoMontador>> => ({ ok: false, mensagem: "Sem resposta do servidor. Tente de novo." }));
-      setChave(r.chave ?? null);
-      setErro(r.ok ? null : (r.mensagem ?? "Não deu para criar a chave. Tente de novo."));
-    });
-  const B = ({ children }: { children: ReactNode }) => <strong className="font-medium text-foreground">{children}</strong>;
+  const criar = async (): Promise<Resposta> => {
+    const r = await criarChaveDoMontador().catch((): Awaited<ReturnType<typeof criarChaveDoMontador>> => ({ ok: false, mensagem: SEM_RESPOSTA }));
+    if (r.chave) setChave(r.chave);
+    return { ok: r.ok, mensagem: r.mensagem };
+  };
   return (
-    <Expansivel titulo="Como ligar o montador" resumo="O programa do seu computador que passa os pedidos para o T3 Code" acao="Ver" aberto={!visto}>
-      <ol className="flex max-w-[64ch] list-decimal flex-col gap-3 pl-5 text-foreground/80 marker:text-muted-foreground">
+    <Expansivel titulo="Como ligar o montador" resumo="O programa do seu computador que passa os pedidos para o T3 Code." acao="Ver" aberto={!visto}>
+      <ol className="flex max-w-140 list-decimal flex-col gap-3 pl-5 text-foreground/80 marker:text-muted-foreground">
         <li>Deixe o T3 Code aberto no computador, com Claude, Codex (é o ChatGPT) e Antigravity (é o Gemini) conectados.</li>
         <li>
-          Na pasta do Garimpo, abra <B>servicos</B>, depois <B>montador</B>, e dê dois cliques em <B>Abrir montador</B>.
+          Na pasta do Garimpo, abra <Nome>servicos</Nome>, depois <Nome>montador</Nome>, e dê dois cliques em <Nome>Abrir montador</Nome>.
         </li>
         <li>
-          Na primeira vez, ele pede o endereço e a chave. Com o Garimpo neste mesmo computador, é só apertar Enter no endereço. Em outro, use <span className="cod">{endereco}</span>. A chave você cria aqui:
-          <div className="mt-2.5 flex flex-col items-start gap-2">
+          Na primeira vez, ele pede o endereço e a chave. Com o Garimpo neste mesmo computador, é só apertar Enter no endereço. Em outro, use <Cod>{endereco}</Cod>. A chave você cria aqui:
+          <div className="mt-3 flex flex-col items-start gap-2">
             {chave ? (
-              <>
-                <div className="flex max-w-full items-center gap-2">
-                  <code className="codigo min-w-0 truncate px-3 py-2">{chave}</code>
-                  <Copiar texto={chave} />
-                </div>
-                <p className="text-muted-foreground">Cole na janela do montador. Ela não aparece de novo.</p>
-              </>
+              <CampoCopiar rotulo="Chave do montador" dica="Cole na janela do montador. Ela não aparece de novo." texto={chave} />
             ) : visto ? (
-              <form action={criar}>
-                <Confirmar titulo="Criar outra chave do montador?" aviso="A chave atual para de valer, e o montador aberto vai pedir a nova." sim="Criar chave" perigo={false} className="btn btn-linha btn-sm">
-                  Criar chave nova
-                </Confirmar>
-              </form>
+              <Confirmar acao={criar} titulo="Criar outra chave do montador?" aviso="A chave atual para de valer, e o montador aberto vai pedir a nova." sim="Criar chave" perigo={false}>
+                Criar chave nova
+              </Confirmar>
             ) : (
-              <button type="button" className="btn btn-linha btn-sm" disabled={criando} onClick={criar}>
-                Criar chave do montador
-              </button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={criando}
+                onClick={() =>
+                  iniciar(async () => {
+                    const r = await criar();
+                    setErro(r.ok ? null : (r.mensagem ?? "Não deu para criar a chave. Tente de novo."));
+                  })
+                }
+              >
+                <DoisTextos um="Criar chave do montador" outro={<Esperando />} trocado={criando} />
+              </Button>
             )}
-            {erro && (
-              <p role="alert" className="text-destructive">
-                {erro}
-              </p>
-            )}
+            {erro && <FieldError>{erro}</FieldError>}
           </div>
         </li>
         <li>Deixe a janela do montador aberta enquanto quiser sites sendo feitos. Com ela fechada, os pedidos esperam na fila.</li>

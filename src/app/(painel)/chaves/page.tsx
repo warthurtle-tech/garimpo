@@ -1,11 +1,15 @@
 import { revogarChave } from "@/acoes/material";
+import { Cabecalho, Linha, Lista, quando, Secao, Vazio } from "@/components/blocos";
 import { ChaveNova } from "@/components/chave-nova";
 import { Confirmar, Copiar } from "@/components/cliente";
+import { Codigo } from "@/components/codigo";
 import { Expansivel, Gaveta } from "@/components/gaveta";
-import { Cabecalho, Linha, quando, Vazio } from "@/components/blocos";
+import { Badge } from "@/components/ui/badge";
+import { ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { AREAS, ROTAS } from "@/lib/catalogo-api";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "API e chaves" };
 
@@ -17,7 +21,7 @@ export default async function Chaves() {
   const teste = `curl ${base}/api/v1 -H "Authorization: Bearer gar_..."`;
   const areas = [...new Set(ROTAS.map((r) => r.area))];
   return (
-    <div className="max-w-[720px]">
+    <div className="max-w-180">
       <Cabecalho
         titulo="API e chaves"
         sub="Para outro programa usar o Garimpo: o montador de sites, o n8n ou um agente como o Claude Code. Uma chave para cada um."
@@ -28,69 +32,65 @@ export default async function Chaves() {
         }
       />
 
-      {chaves.length ? (
-        <ul className="caixa lista">
-          {chaves.map((c) => (
-            <li key={c.id}>
+      <div className="flex flex-col gap-8">
+        {chaves.length ? (
+          <Lista>
+            {chaves.map((c) => (
               <Linha
-                titulo={<span className={c.ativa ? "" : "text-muted-foreground"}>{c.nome}</span>}
-                selo={!c.ativa && <span className="selo">Cancelada</span>}
-                texto={
-                  <>
-                    <span className="tabular-nums">{c.prefixo}…</span> {c.ultimoUsoEm ? `usada ${quando(c.ultimoUsoEm)}` : "nunca usada"}
-                  </>
-                }
+                key={c.id}
+                titulo={<span className={cn(!c.ativa && "text-muted-foreground")}>{c.nome}</span>}
+                selo={!c.ativa && <Badge variant="secondary">Cancelada</Badge>}
+                texto={`${c.prefixo}… ${c.ultimoUsoEm ? `usada ${quando(c.ultimoUsoEm)}` : "nunca usada"}`}
               >
                 {c.ativa && (
-                  <form action={revogarChave.bind(null, c.id)}>
-                    <Confirmar titulo={`Cancelar a chave de ${c.nome}?`} aviso="O programa que usa esta chave para de funcionar na hora. Não dá para voltar atrás." sim="Cancelar chave">
-                      Cancelar
-                    </Confirmar>
-                  </form>
+                  <Confirmar acao={revogarChave.bind(null, c.id)} titulo={`Cancelar a chave de ${c.nome}?`} aviso="O programa que usa esta chave para de funcionar na hora. Não dá para voltar atrás." sim="Cancelar chave" variant="outline">
+                    Cancelar
+                  </Confirmar>
                 )}
               </Linha>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Vazio titulo="Nenhuma chave" texto="Crie uma quando for ligar outro programa ao Garimpo." />
-      )}
+            ))}
+          </Lista>
+        ) : (
+          <Vazio titulo="Nenhuma chave" texto="Crie uma quando for ligar outro programa ao Garimpo." />
+        )}
 
-      <section className="mt-8">
-        <h2>Ligar um agente</h2>
-        <div className="caixa lista mt-2.5">
-          <Trecho titulo="Cole isto no agente" sub="Troque <CHAVE> pela chave criada aqui." texto={pedido} />
-          <Trecho titulo="Testar a chave no terminal" sub="Responde com o mapa da API." texto={teste} />
-          <Expansivel dentro titulo="O que a API alcança" resumo={`${ROTAS.length} rotas em ${areas.length} áreas.`} acao="Ver">
-            <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[130px_minmax(0,1fr)]">
-              {areas.map((a) => (
-                <div key={a} className="sm:contents">
-                  <dt className="font-medium">{NOME_AREA[a] ?? a.charAt(0).toUpperCase() + a.slice(1)}</dt>
-                  <dd className="text-foreground/80">{AREAS[a]}</dd>
-                </div>
-              ))}
-            </dl>
-            <a href="/api/v1/openapi.json" target="_blank" className="link mt-4 inline-block">
-              Abrir a lista completa (OpenAPI)
-            </a>
-          </Expansivel>
-        </div>
-      </section>
+        <Secao titulo="Ligar um agente">
+          <Lista>
+            <Trecho titulo="Cole isto no agente" sub="Troque <CHAVE> pela chave criada aqui." texto={pedido} />
+            <Trecho titulo="Testar a chave no terminal" sub="Responde com o mapa da API." texto={teste} />
+            <Expansivel dentro titulo="O que a API alcança" resumo={`${ROTAS.length} rotas em ${areas.length} áreas.`} acao="Ver">
+              <div className="flex flex-col items-start gap-4">
+                <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-[--spacing(32)_minmax(0,1fr)]">
+                  {areas.map((a) => (
+                    <div key={a} className="sm:contents">
+                      <dt className="font-medium">{NOME_AREA[a] ?? a.charAt(0).toUpperCase() + a.slice(1)}</dt>
+                      <dd className="text-foreground/80">{AREAS[a]}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <a href="/api/v1/openapi.json" target="_blank" className="link">
+                  Abrir a lista completa (OpenAPI)
+                </a>
+              </div>
+            </Expansivel>
+          </Lista>
+        </Secao>
+      </div>
     </div>
   );
 }
 
 function Trecho({ titulo, sub, texto }: { titulo: string; sub: string; texto: string }) {
   return (
-    <div className="px-4 py-3.5 sm:px-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="font-medium">{titulo}</p>
-          <p className="text-muted-foreground">{sub}</p>
-        </div>
+    <div role="listitem" className="flex flex-col gap-3 px-4 py-3.5 sm:px-5">
+      <div className="flex items-center gap-4">
+        <ItemContent>
+          <ItemTitle>{titulo}</ItemTitle>
+          <ItemDescription>{sub}</ItemDescription>
+        </ItemContent>
         <Copiar texto={texto} />
       </div>
-      <pre className="codigo mt-3 whitespace-pre-wrap wrap-anywhere">{texto}</pre>
+      <Codigo quebra>{texto}</Codigo>
     </div>
   );
 }

@@ -1,12 +1,13 @@
-import { MoreHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { apagarSkill, salvarSkillPainel } from "@/acoes/material";
-import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
+import { Cabecalho, Caixa, Campo, Linha, Lista } from "@/components/blocos";
+import { Copiar, Enviar, Form } from "@/components/cliente";
 import { Expansivel } from "@/components/gaveta";
 import { MenuAcoes } from "@/components/menu-acoes";
-import { Cabecalho, Campo } from "@/components/blocos";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/lib/db";
 import { nomeSkill } from "@/lib/nome-skill";
 import type { Referencia } from "@/lib/skills";
@@ -23,53 +24,60 @@ export default async function Skill({ params }: { params: Promise<{ slug: string
   const nome = nomeSkill(s.slug, s.nome);
   const endereco = `/api/v1/skills/${s.slug}`;
   return (
-    <div className="max-w-[860px]">
+    <div className="max-w-215">
       <Cabecalho
         titulo={nome}
         voltar={{ href: "/skills", texto: "Skills" }}
         sub={s.ativa ? undefined : "Desligada: a IA não lê esta skill."}
         acoes={
-          <MenuAcoes rotulo={<MoreHorizontal className="size-[18px]" aria-hidden />} nome="Mais ações">
-            <form action={apagarSkill.bind(null, s.id)}>
-              <Confirmar titulo={`Apagar a skill ${nome}?`} aviso={s.origem === "pasta" ? "O arquivo na pasta do projeto fica: ler a pasta de novo traz a skill de volta." : "O texto some daqui. Não dá para voltar atrás."} sim="Apagar skill" className="text-destructive">
-                Apagar skill
-              </Confirmar>
-            </form>
-          </MenuAcoes>
+          <MenuAcoes
+            nome="Mais ações"
+            itens={[
+              {
+                rotulo: "Apagar skill",
+                acao: apagarSkill.bind(null, s.id),
+                confirmar: {
+                  titulo: `Apagar a skill ${nome}?`,
+                  aviso: s.origem === "pasta" ? "O arquivo na pasta do projeto fica: ler a pasta de novo traz a skill de volta." : "O texto some daqui. Não dá para voltar atrás.",
+                  sim: "Apagar skill",
+                },
+              },
+            ]}
+          />
         }
       />
-      <Form acao={salvarSkillPainel.bind(null, s.slug)} className="caixa flex flex-col gap-4 p-4 sm:p-5">
-        <Campo rotulo="Nome">
-          <input name="nome" defaultValue={s.nome} className="campo" autoComplete="off" />
-        </Campo>
-        <Campo rotulo="Quando usar" dica="É o que um agente de fora lê para saber se a skill serve.">
-          <textarea name="descricao" defaultValue={s.descricao} rows={3} className="campo" />
-        </Campo>
-        <Campo rotulo="Texto da skill (SKILL.md)">
-          <textarea name="conteudo" defaultValue={s.conteudo} rows={24} className="campo tabular-nums leading-[1.6] pointer-coarse:text-base" spellCheck={false} />
-        </Campo>
-        <Enviar className="btn btn-acao self-start">Salvar skill</Enviar>
-      </Form>
+      <div className="flex flex-col gap-6">
+        <Caixa>
+          <Form acao={salvarSkillPainel.bind(null, s.slug)}>
+            <Campo rotulo="Nome">
+              <Input name="nome" defaultValue={s.nome} autoComplete="off" />
+            </Campo>
+            <Campo rotulo="Quando usar" dica="É o que um agente de fora lê para saber se a skill serve.">
+              <Textarea name="descricao" defaultValue={s.descricao} className="min-h-20" />
+            </Campo>
+            <Campo rotulo="Texto da skill (SKILL.md)">
+              <Textarea name="conteudo" defaultValue={s.conteudo} className="h-130 field-sizing-fixed leading-relaxed" spellCheck={false} />
+            </Campo>
+            <Enviar>Salvar skill</Enviar>
+          </Form>
+        </Caixa>
 
-      <div className="caixa lista mt-6">
-        {apoio.length > 0 && (
-          <Expansivel dentro titulo="Arquivos de apoio" resumo={`${apoio.length} ${apoio.length === 1 ? "arquivo vai junto" : "arquivos vão juntos"} quando um agente lê a skill.`} acao="Ver">
-            <ul className="flex flex-col gap-1">
-              {apoio.map((r) => (
-                <li key={r.nome} className="tabular-nums wrap-anywhere">
-                  {r.nome}
-                </li>
-              ))}
-            </ul>
-          </Expansivel>
-        )}
-        <div className="flex items-center gap-4 px-4 py-3 sm:px-5">
-          <div className="min-w-0 flex-1">
-            <p className="font-medium">Endereço na API</p>
-            <p className="tabular-nums text-muted-foreground wrap-anywhere">{endereco}</p>
-          </div>
-          <Copiar texto={endereco} />
-        </div>
+        <Lista>
+          {apoio.length > 0 && (
+            <Expansivel dentro titulo="Arquivos de apoio" resumo={`${apoio.length} ${apoio.length === 1 ? "arquivo vai junto" : "arquivos vão juntos"} quando um agente lê a skill.`} acao="Ver">
+              <ul className="flex flex-col gap-1">
+                {apoio.map((r) => (
+                  <li key={r.nome} className="wrap-anywhere">
+                    {r.nome}
+                  </li>
+                ))}
+              </ul>
+            </Expansivel>
+          )}
+          <Linha titulo="Endereço na API" texto={endereco}>
+            <Copiar texto={endereco} />
+          </Linha>
+        </Lista>
       </div>
     </div>
   );

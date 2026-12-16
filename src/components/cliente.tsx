@@ -205,6 +205,23 @@ export function Copiar({ texto, rotulo = "Copiar", variant = "outline", size = "
   );
 }
 
+/** Um endereço ou uma chave para levar a outro lugar: só leitura, com o botão de copiar junto. */
+export function CampoCopiar({ rotulo, dica, texto, className }: { rotulo: ReactNode; dica?: ReactNode; texto: string; className?: string }) {
+  const id = useId();
+  return (
+    <Field className={className}>
+      <FieldLabel htmlFor={id}>{rotulo}</FieldLabel>
+      <InputGroup>
+        <InputGroupInput id={id} value={texto} readOnly onFocus={(e) => e.currentTarget.select()} aria-describedby={dica ? `${id}-apoio` : undefined} className="text-ellipsis tabular-nums" />
+        <InputGroupAddon align="inline-end">
+          <Copiar texto={texto} variant="ghost" />
+        </InputGroupAddon>
+      </InputGroup>
+      {dica && <FieldDescription id={`${id}-apoio`}>{dica}</FieldDescription>}
+    </Field>
+  );
+}
+
 /** Recarrega a página a cada N segundos enquanto estiver visível (QR, conversas). */
 export function Atualizar({ segundos = 5 }: { segundos?: number }) {
   const router = useRouter();

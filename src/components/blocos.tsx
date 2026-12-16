@@ -10,6 +10,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 /** Link com cara de botão. Continua sendo link: abre em outra aba, copia o endereço. */
@@ -66,7 +67,8 @@ export function Caixa({ titulo, sub, acoes, children, className, rente = false }
 
 /** Uma linha embaixo da outra, com um fio entre elas. Dentro de um cartão (`Caixa rente`). */
 export function Linhas({ className, ...props }: ComponentProps<typeof ItemGroup>) {
-  return <ItemGroup className={cn("gap-0 *:not-last:border-b", className)} {...props} />;
+  // O ItemGroup abre espaço quando há um botão pequeno dentro: aqui as linhas ficam sempre encostadas.
+  return <ItemGroup className={cn("gap-0 *:not-last:border-b has-data-[size=sm]:gap-0 has-data-[size=xs]:gap-0", className)} {...props} />;
 }
 
 /** Cartão só de linhas: ajustes, pessoas, chaves. */
@@ -110,21 +112,42 @@ export function Linha({ titulo, selo, texto, children, href, curta = false, clas
   );
 }
 
+const COR_PONTO = { ok: "bg-success", alerta: "bg-warning", erro: "bg-destructive", neutro: "bg-muted-foreground/40" } as const;
+export type TomPonto = keyof typeof COR_PONTO;
+
+/** Bolinha de situação. Vai sempre ao lado do texto que diz a mesma coisa. */
+export function Ponto({ tom = "neutro", className }: { tom?: TomPonto; className?: string }) {
+  return <span className={cn("size-2 shrink-0 rounded-full", COR_PONTO[tom], className)} aria-hidden />;
+}
+
+/** Linha de uma `Lista` que conta como está agora e, quando falta algo, traz o botão que resolve. */
+export function Situacao({ tom, children, acao }: { tom: TomPonto | "esperando"; children: ReactNode; acao?: ReactNode }) {
+  const espera = tom === "esperando";
+  return (
+    <Item variant="row" role="listitem" className={cn("min-h-12 gap-3 py-2.5", espera && "text-muted-foreground")}>
+      <span className="flex w-4 shrink-0 justify-center">{espera ? <Spinner aria-hidden role="presentation" /> : <Ponto tom={tom} />}</span>
+      <p className="min-w-0 flex-1 wrap-anywhere">{children}</p>
+      {acao && <ItemActions>{acao}</ItemActions>}
+    </Item>
+  );
+}
+
 /** Quantos são, ao lado do nome da lista ou do filtro. */
 export function Conta({ children }: { children: ReactNode }) {
   return <span className="font-normal text-muted-foreground tabular-nums">{children}</span>;
 }
 
 /** Título de um grupo de linhas ou cartões, com uma linha de apoio quando ajuda. */
-export function Secao({ titulo, sub, acoes, children, className, ...props }: Omit<ComponentProps<"section">, "title"> & { titulo: ReactNode; sub?: ReactNode; acoes?: ReactNode }) {
+export function Secao({ titulo, sub, acoes, nivel = 2, children, className, ...props }: Omit<ComponentProps<"section">, "title"> & { titulo: ReactNode; sub?: ReactNode; acoes?: ReactNode; /** 3: dentro de outro grupo. */ nivel?: 2 | 3 }) {
   const id = useId();
+  const Titulo = nivel === 3 ? "h3" : "h2";
   return (
     <section aria-labelledby={id} className={cn("flex flex-col gap-3", className)} {...props}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 id={id} className="text-base wrap-anywhere">
+          <Titulo id={id} className={cn("wrap-anywhere", nivel === 2 && "text-base")}>
             {titulo}
-          </h2>
+          </Titulo>
           {sub && <p className="max-w-160 text-muted-foreground">{sub}</p>}
         </div>
         {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}

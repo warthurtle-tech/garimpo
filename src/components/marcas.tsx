@@ -44,23 +44,22 @@ const SIGLAS: Record<string, { sigla: string; cor: string }> = {
   local: { sigla: "BR", cor: "#15803d" },
 };
 
-/** O símbolo da marca na cor dela. Vai sempre ao lado do nome: sem `titulo`, quem usa leitor de tela não ouve duas vezes. */
-export function LogoMarca({ id, tamanho = 40, titulo }: { id: string; tamanho?: number; titulo?: string }) {
+/** O símbolo da marca na cor dela. Vai sempre ao lado do nome: quem usa leitor de tela não ouve duas vezes. */
+export function LogoMarca({ id }: { id: string }) {
   const ic = ICONES[id];
-  const caixa = { width: tamanho, height: tamanho, borderRadius: Math.round(tamanho * 0.25) };
-  const nome = titulo ? { role: "img", "aria-label": titulo, title: titulo } : { "aria-hidden": true };
   if (!ic) {
     const s = SIGLAS[id] ?? { sigla: id.slice(0, 2), cor: "#475467" };
     return (
-      <span {...nome} className="grid shrink-0 place-items-center font-medium text-white" style={{ ...caixa, background: s.cor, fontSize: tamanho * 0.38 }}>
+      <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md text-[11px] font-medium text-white" style={{ background: s.cor }}>
         {s.sigla}
       </span>
     );
   }
+  // Marca preta: no tema escuro ela sumiria, então acompanha a cor do texto.
   const cor = ["000000", "191919", "181717"].includes(ic.hex) ? "var(--foreground)" : `#${ic.hex}`;
   return (
-    <span {...nome} className="grid shrink-0 place-items-center border border-border bg-card" style={caixa}>
-      <svg viewBox="0 0 24 24" width={tamanho * 0.56} height={tamanho * 0.56} fill={cor} aria-hidden>
+    <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-md border bg-card">
+      <svg viewBox="0 0 24 24" className="size-4" fill={cor}>
         <path d={ic.path} />
       </svg>
     </span>

@@ -41,7 +41,7 @@ export function ListaPedagio({ itens }: { itens: ItemPedagio[] }) {
         {itens.map((i) => (
           <Item key={i.id} variant="row" role="listitem">
             <ItemMedia>
-              <LogoMarca id={i.marca} tamanho={28} />
+              <LogoMarca id={i.marca} />
             </ItemMedia>
             <ItemContent>
               <ItemTitle>{i.titulo}</ItemTitle>

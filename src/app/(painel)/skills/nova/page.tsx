@@ -1,6 +1,8 @@
 import { salvarSkillPainel } from "@/acoes/material";
+import { Cabecalho, Caixa, Campo } from "@/components/blocos";
 import { Enviar, Form } from "@/components/cliente";
-import { Cabecalho, Campo } from "@/components/blocos";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export const metadata = { title: "Criar skill" };
 
@@ -20,17 +22,19 @@ description: Quando a IA deve usar esta skill, numa frase.
 
 export default function NovaSkill() {
   return (
-    <div className="max-w-[860px]">
+    <div className="max-w-215">
       <Cabecalho titulo="Criar skill" voltar={{ href: "/skills", texto: "Skills" }} />
-      <Form acao={salvarSkillPainel.bind(null, null)} className="caixa flex flex-col gap-4 p-4 sm:p-5">
-        <Campo rotulo="Nome" dica="Vira o endereço dela, sem acento e com traços.">
-          <input name="slug" className="campo" placeholder="Ex.: abordagem para clínicas" maxLength={80} autoComplete="off" required autoFocus />
-        </Campo>
-        <Campo rotulo="Texto da skill (SKILL.md)" dica="A linha description diz quando usar a skill.">
-          <textarea name="conteudo" defaultValue={MODELO} rows={20} className="campo tabular-nums leading-[1.6] pointer-coarse:text-base" spellCheck={false} />
-        </Campo>
-        <Enviar className="btn btn-acao self-start">Criar skill</Enviar>
-      </Form>
+      <Caixa>
+        <Form acao={salvarSkillPainel.bind(null, null)}>
+          <Campo rotulo="Nome" dica="Vira o endereço dela, sem acento e com traços.">
+            <Input name="slug" placeholder="Ex.: abordagem para clínicas" maxLength={80} autoComplete="off" required autoFocus />
+          </Campo>
+          <Campo rotulo="Texto da skill (SKILL.md)" dica="A linha description diz quando usar a skill.">
+            <Textarea name="conteudo" defaultValue={MODELO} className="h-100 field-sizing-fixed leading-relaxed" spellCheck={false} />
+          </Campo>
+          <Enviar>Criar skill</Enviar>
+        </Form>
+      </Caixa>
     </div>
   );
 }
