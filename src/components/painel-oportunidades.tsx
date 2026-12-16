@@ -1,22 +1,31 @@
 "use client";
 
-import { X } from "lucide-react";
-import Link from "next/link";
+import { SearchIcon, XIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { adicionarLugar, apagarBusca, marcarStatusNoMapa } from "@/acoes/operacao";
+import { BotaoLink, Linhas, SeloEtapa, Vazio } from "@/components/blocos";
+import { BotaoIcone } from "@/components/botao-icone";
 import { BuscasFeitas, nomeBusca } from "@/components/buscas-feitas";
+import { DoisTextos, Esperando } from "@/components/cliente";
 import { DetalheLugar, type Marca } from "@/components/detalhe-lugar";
+import { Escolha, Opcoes, Varias } from "@/components/escolhas";
 import { Gaveta } from "@/components/gaveta";
 import { Sinais } from "@/components/lugar";
 import { boaChance, idLugar, MapaRastro, resolverEtapa, scoreOportunidade, statusTerritorial, temCelular, type AreaBusca, type LugarBusca, type PesoSite, type StatusOverride } from "@/components/mapa-rastro";
 import { MiraGarimpo, type AlvoMira } from "@/components/mira-garimpo";
-import { SeloEtapa } from "@/components/blocos";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Item, ItemActions, ItemContent, ItemDescription } from "@/components/ui/item";
+import { toast } from "@/components/ui/toast";
 import { NOME_ETAPA, type Etapa } from "@/lib/etapas";
 import type { BuscaResumo, Pista } from "@/lib/oportunidades";
 import { temSiteProprio } from "@/lib/site";
 import { semAcento } from "@/lib/texto";
+import { cn } from "@/lib/utils";
 
 /** Pontos no mapa ao mesmo tempo: acima disso o navegador sofre. A lista mostra tudo. */
 const MAX_MAPA = 700;
@@ -106,14 +115,10 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
   const [statusOverrides, setStatusOverrides] = useState<Record<string, StatusOverride>>({});
   const [ocupadoId, setOcupadoId] = useState<string | null>(null);
   const [, iniciar] = useTransition();
-  const [aviso, setAviso] = useState<{ texto: string; erro?: boolean; ficha?: string } | null>(null);
-  useEffect(() => {
-    if (!aviso) return;
-    const t = setTimeout(() => setAviso(null), aviso.erro ? 8000 : 4000);
-    return () => clearTimeout(t);
-  }, [aviso]);
+  const avisar = (texto: string, ficha: string) => toast.add({ title: texto, type: "success", actionProps: { children: "Abrir ficha", onClick: () => roteador.push(`/negocios/${ficha}`) } });
+  const avisarErro = (texto: string) => toast.add({ title: texto, type: "error" });
   /** Ação do servidor nunca derruba a página: erro vira aviso. */
-  const falhou = (e: unknown) => setAviso({ erro: true, texto: e instanceof Error && e.message && !e.message.includes("NEXT_REDIRECT") ? `Não deu certo: ${e.message}` : "Não deu certo. Recarregue a página: pode ser que você precise entrar de novo." });
+  const falhou = (e: unknown) => avisarErro(e instanceof Error && e.message && !e.message.includes("NEXT_REDIRECT") ? `Não deu certo: ${e.message}` : "Não deu certo. Recarregue a página: pode ser que você precise entrar de novo.");
 
   // Celular: lista ou mapa. Escolher na lista abre os detalhes na tela toda; escolher no mapa, só um cartão por cima dele.
   const [vista, setVista] = useState<"lista" | "mapa">("lista");
@@ -286,11 +291,11 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
     iniciar(async () => {
       try {
         const r = await adicionarLugar(semExtras(l), l.pista.cidade ?? "");
-        if (!r?.ok || !r.dados?.id) return setAviso({ erro: true, texto: r?.mensagem || "Não entrou na esteira. Tente de novo." });
+        if (!r?.ok || !r.dados?.id) return void avisarErro(r?.mensagem || "Não entrou na esteira. Tente de novo.");
         const ficha = String(r.dados.id);
         setAdicionados((a) => ({ ...a, [id]: ficha }));
         setStatusOverrides((s) => ({ ...s, [id]: { negocioId: ficha, etapa: String(r.dados?.etapa || "ENCONTRADO"), etapaEm: new Date().toISOString() } }));
-        setAviso({ texto: `${l.nome} está na esteira.`, ficha });
+        avisar(`${l.nome} está na esteira.`, ficha);
       } catch (e) {
         falhou(e);
       } finally {
@@ -305,7 +310,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
     iniciar(async () => {
       try {
         const r = await marcarStatusNoMapa(semExtras(l), l.pista.cidade ?? "", etapa, fichaDe(l));
-        if (!r?.ok || !r.dados?.id) return setAviso({ erro: true, texto: r?.mensagem || "Não deu para mudar a etapa. Tente de novo." });
+        if (!r?.ok || !r.dados?.id) return void avisarErro(r?.mensagem || "Não deu para mudar a etapa. Tente de novo.");
         const ficha = String(r.dados.id);
         const nova = String(r.dados.etapa || etapa);
         setAdicionados((a) => ({ ...a, [id]: ficha }));
@@ -318,7 +323,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
             etapaEm: (r.dados?.etapaEm as string | null | undefined) ?? new Date().toISOString(),
           },
         }));
-        setAviso({ texto: `${l.nome} agora está em ${NOME_ETAPA[nova as Etapa] ?? nova}.`, ficha });
+        avisar(`${l.nome} agora está em ${NOME_ETAPA[nova as Etapa] ?? nova}.`, ficha);
       } catch (e) {
         falhou(e);
       } finally {
@@ -334,7 +339,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
       try {
         const r = await apagarBusca(id);
         if (!r?.ok) throw new Error(r?.mensagem || "a busca não foi apagada");
-        setAviso({ texto: "Busca apagada." });
+        toast.add({ title: "Busca apagada.", type: "success" });
       } catch (e) {
         // Volta como estava: a tela não pode mostrar apagado o que o servidor não apagou.
         setApagadas((a) => {
@@ -353,104 +358,121 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
 
   return (
     <div data-cheia className="flex h-full flex-col lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
-      <section className={`relative min-h-0 flex-col border-border bg-card lg:flex lg:border-r ${soMapa ? "flex flex-none" : "flex flex-1"}`}>
+      <section className={cn("relative flex min-h-0 flex-col bg-card lg:border-r", soMapa ? "max-lg:flex-none" : "flex-1")}>
         <div className="contents" inert={cobreTudo || undefined}>
-          <header className="shrink-0 px-4 pb-3 pt-4 lg:px-5 lg:pt-6">
-            <div className="flex items-center justify-between gap-3">
-              <h1 className="text-2xl leading-9">Oportunidades</h1>
-              <Link href="/rastro" className="btn btn-acao btn-sm">
-                Nova busca
-              </Link>
+          <header className="flex shrink-0 flex-col gap-3 px-4 pt-4 pb-3 lg:px-5 lg:pt-6">
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <h1 className="text-2xl leading-9">Oportunidades</h1>
+                <BotaoLink href="/rastro" size="sm">
+                  Nova busca
+                </BotaoLink>
+              </div>
+              <p className="text-muted-foreground">
+                {contar(total, "lugar", "lugares")} em{" "}
+                <Gaveta variant="link" className={TEXTO_QUE_ABRE} rotulo={contar(buscas.length, "busca", "buscas")} titulo="Buscas feitas" descricao="Escolha uma para ver só os lugares dela.">
+                  <BuscasFeitas buscas={buscas} atual={buscaId} aoVer={verBusca} aoApagar={apagar} />
+                </Gaveta>
+              </p>
             </div>
-            <p className="text-muted-foreground">
-              {contar(total, "lugar", "lugares")} em{" "}
-              <Gaveta icone={null} botao="link" rotulo={contar(buscas.length, "busca", "buscas")} titulo="Buscas feitas" descricao="Escolha uma para ver só os lugares dela.">
-                <BuscasFeitas buscas={buscas} atual={buscaId} aoVer={verBusca} aoApagar={apagar} />
-              </Gaveta>
-            </p>
-            <div className="segmento mt-3 flex lg:hidden" role="group" aria-label="Ver como">
-              <button type="button" aria-pressed={vista === "lista"} onClick={() => setVista("lista")}>
-                Lista
-              </button>
-              <button
-                type="button"
-                aria-pressed={vista === "mapa"}
-                onClick={() => {
-                  setComMapa(true);
-                  setVista("mapa");
-                }}
-              >
-                Mapa
-              </button>
-            </div>
+            <Opcoes
+              aria-label="Ver como"
+              className="lg:hidden"
+              opcoes={[
+                { valor: "lista", rotulo: "Lista" },
+                { valor: "mapa", rotulo: "Mapa" },
+              ]}
+              valor={vista}
+              aoMudar={(v) => {
+                if (v === "mapa") setComMapa(true);
+                setVista(v);
+              }}
+            />
           </header>
 
-          <div className={`min-h-0 flex-1 flex-col lg:flex ${soMapa ? "hidden" : "flex"}`}>
-            <div className="shrink-0 border-b border-border px-4 pb-3 lg:px-5">
-              <input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nome, rua ou telefone" aria-label="Buscar nos lugares" enterKeyHint="search" className="campo" />
+          <div className={cn("flex min-h-0 flex-1 flex-col", soMapa && "max-lg:hidden")}>
+            <div className="shrink-0 border-b px-4 pb-3 lg:px-5">
+              <InputGroup>
+                <InputGroupAddon>
+                  <SearchIcon />
+                </InputGroupAddon>
+                <InputGroupInput type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nome, rua ou telefone" aria-label="Buscar nos lugares" enterKeyHint="search" />
+              </InputGroup>
             </div>
             <div className="rolagem min-h-0 flex-1">
-              <div className="space-y-3 px-4 pt-3 lg:px-5">
+              <div className="flex flex-col gap-3 px-4 pt-3 lg:px-5">
                 <div className="flex gap-2">
                   {cidades.length > 1 && (
-                    <select value={cidade} onChange={(e) => setCidade(e.target.value)} aria-label="Cidade" className="campo campo-sm min-w-0 flex-1">
-                      <option value="todas">Todas as cidades</option>
-                      {cidades.map(([c, n]) => (
-                        <option key={c} value={c}>
-                          {c} ({n})
-                        </option>
-                      ))}
-                    </select>
+                    <Escolha aria-label="Cidade" size="sm" className="min-w-0 flex-1" valor={cidade} aoMudar={setCidade} opcoes={[{ valor: "todas", rotulo: "Todas as cidades" }, ...cidades.map(([c, n]) => ({ valor: c, rotulo: `${c} (${n})` }))]} />
                   )}
-                  <select value={situacao} onChange={(e) => setSituacao(e.target.value as Situacao)} aria-label="Situação" className="campo campo-sm min-w-0 flex-1">
-                    <option value="todos">Todos os lugares</option>
-                    <option value="fora">Fora da esteira</option>
-                    <option value="esteira">Na esteira</option>
-                  </select>
+                  <Escolha
+                    aria-label="Situação"
+                    size="sm"
+                    className="min-w-0 flex-1"
+                    valor={situacao}
+                    aoMudar={setSituacao}
+                    opcoes={[
+                      { valor: "todos", rotulo: "Todos os lugares" },
+                      { valor: "fora", rotulo: "Fora da esteira" },
+                      { valor: "esteira", rotulo: "Na esteira" },
+                    ]}
+                  />
                 </div>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros">
-                  <button type="button" aria-pressed={soBoas} onClick={() => setSoBoas((v) => !v)} className="chip" title="Sem site próprio, bem avaliado e com celular">
-                    Boa chance <span className="tabular-nums opacity-70">{num(boas)}</span>
-                  </button>
-                  <button type="button" aria-pressed={soSemSite} onClick={() => setSoSemSite((v) => !v)} className="chip">
-                    Sem site
-                  </button>
-                  <button type="button" aria-pressed={soCelular} onClick={() => setSoCelular((v) => !v)} className="chip">
-                    Com celular
-                  </button>
-                </div>
+                <Varias
+                  aria-label="Filtros"
+                  opcoes={[
+                    { valor: "boas", rotulo: <>Boa chance <span className="font-normal tabular-nums opacity-70">{num(boas)}</span></>, titulo: "Sem site próprio, bem avaliado e com celular" },
+                    { valor: "semSite", rotulo: "Sem site" },
+                    { valor: "celular", rotulo: "Com celular" },
+                  ]}
+                  valor={[soBoas && "boas", soSemSite && "semSite", soCelular && "celular"].filter((v): v is Marcado => !!v)}
+                  aoMudar={(v) => {
+                    setSoBoas(v.includes("boas"));
+                    setSoSemSite(v.includes("semSite"));
+                    setSoCelular(v.includes("celular"));
+                  }}
+                />
                 {busca && (
-                  <div className="flex items-center gap-2 rounded-lg bg-muted py-1 pl-3 pr-1">
-                    <span className="min-w-0 flex-1 wrap-anywhere">Só a busca: {nomeBusca(busca)}</span>
-                    <button type="button" onClick={() => ir({ busca: null })} className="btn btn-fantasma btn-sm btn-icone" aria-label="Ver os lugares de todas as buscas" title="Ver todas as buscas">
-                      <X className="size-4" />
-                    </button>
-                  </div>
+                  <Item variant="muted" size="xs" className="flex-nowrap">
+                    <ItemContent className="wrap-anywhere">Só a busca: {nomeBusca(busca)}</ItemContent>
+                    <ItemActions>
+                      <BotaoIcone nome="Ver os lugares de todas as buscas" size="icon-sm" onClick={() => ir({ busca: null })}>
+                        <XIcon />
+                      </BotaoIcone>
+                    </ItemActions>
+                  </Item>
                 )}
               </div>
 
               <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-muted-foreground lg:px-5">
-                <p aria-live="polite">
+                <p aria-live="polite" className="flex flex-wrap gap-x-2">
                   {comFiltro ? `${num(filtrados.length)} de ${num(todos.length)}` : contar(filtrados.length, "lugar", "lugares")}
                   {comFiltro && (
-                    <button type="button" onClick={limparFiltros} className="link ml-2">
+                    <Button variant="link" className={TEXTO_QUE_ABRE} onClick={limparFiltros}>
                       Limpar filtros
-                    </button>
+                    </Button>
                   )}
                 </p>
-                <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} aria-label="Ordem" className="campo campo-sm w-auto">
-                  <option value="chance">Maior chance</option>
-                  <option value="recentes">Vistos por último</option>
-                  <option value="vistos">Em mais buscas</option>
-                </select>
+                <Escolha
+                  aria-label="Ordem"
+                  size="sm"
+                  className="w-auto"
+                  valor={ordem}
+                  aoMudar={setOrdem}
+                  opcoes={[
+                    { valor: "chance", rotulo: "Maior chance" },
+                    { valor: "recentes", rotulo: "Vistos por último" },
+                    { valor: "vistos", rotulo: "Em mais buscas" },
+                  ]}
+                />
               </div>
 
               {filtrados.length ? (
-                <ul className="lista border-t border-border">
+                <Linhas className="border-t">
                   {filtrados.slice(0, quantos).map((l) => {
                     const id = idLugar(l);
                     return (
-                      <Linha
+                      <LinhaLugar
                         key={id}
                         id={id}
                         lugar={l}
@@ -465,16 +487,18 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
                       />
                     );
                   })}
-                </ul>
+                </Linhas>
               ) : (
-                <p className="border-t border-border px-5 py-10 text-center text-muted-foreground">Nenhum lugar com esses filtros.</p>
+                <div className="border-t">
+                  <Vazio dentro titulo="Nenhum lugar com esses filtros" />
+                </div>
               )}
               {(filtrados.length > quantos || comPosicao.length < filtrados.length || comPosicao.length > MAX_MAPA || cortado) && (
-                <div className="space-y-3 border-t border-border px-4 py-4 text-muted-foreground lg:px-5">
+                <div className="flex flex-col gap-3 border-t px-4 py-4 text-muted-foreground lg:px-5">
                   {filtrados.length > quantos && (
-                    <button type="button" onClick={() => setQuantos((q) => q + POR_VEZ)} className="btn btn-linha w-full">
+                    <Button variant="outline" className="text-foreground" onClick={() => setQuantos((q) => q + POR_VEZ)}>
                       Mostrar mais {num(Math.min(POR_VEZ, filtrados.length - quantos))}
-                    </button>
+                    </Button>
                   )}
                   {comPosicao.length < filtrados.length && <p>{contar(filtrados.length - comPosicao.length, "lugar veio sem posição e não aparece", "lugares vieram sem posição e não aparecem")} no mapa.</p>}
                   {comPosicao.length > MAX_MAPA && <p>O mapa mostra os {MAX_MAPA} primeiros desta lista. Filtre por cidade para ver os outros.</p>}
@@ -529,7 +553,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
         )}
       </section>
 
-      <div role="region" aria-label="Mapa" className={`relative min-h-0 flex-1 ${soMapa ? "" : "hidden lg:block"}`}>
+      <div role="region" aria-label="Mapa" className={cn("relative min-h-0 flex-1", !soMapa && "max-lg:hidden")}>
         {comMapa && (
           <MapaRastro
             lugares={noMapa}
@@ -547,60 +571,46 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
         )}
         {/* Celular: o lugar tocado no mapa, sem cobrir o mapa todo */}
         {aberto && soMapa && (
-          <div className="absolute inset-x-3 bottom-3 z-30 rounded-xl bg-card p-4 shadow-[var(--sombra-alta)] lg:hidden">
-            <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 font-medium wrap-anywhere">{aberto.nome}</p>
-                <p className="truncate text-muted-foreground">{textoLugar(aberto)}</p>
-              </div>
-              <button type="button" onClick={fecharLugar} className="btn btn-fantasma btn-sm btn-icone -mr-2 -mt-2" aria-label="Fechar">
-                <X className="size-4" />
-              </button>
-            </div>
-            <div className="mt-1">
+          <Card size="sm" className="absolute inset-x-3 bottom-3 gap-3 shadow-lg lg:hidden">
+            <CardHeader>
+              <CardTitle className="line-clamp-2">{aberto.nome}</CardTitle>
+              <CardDescription className="truncate">{textoLugar(aberto)}</CardDescription>
+              <CardAction className="-mt-2 -mr-2">
+                <BotaoIcone nome="Fechar" size="icon-sm" onClick={fecharLugar}>
+                  <XIcon />
+                </BotaoIcone>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
               <Sinais lugar={aberto} />
-            </div>
-            <div className="mt-3 flex gap-2">
-              <button type="button" onClick={() => setTelaCheia(true)} className="btn btn-linha flex-1">
+            </CardContent>
+            <CardFooter className="gap-2 *:flex-1">
+              <Button variant="outline" onClick={() => setTelaCheia(true)}>
                 Ver detalhes
-              </button>
+              </Button>
               {fichaDe(aberto) ? (
-                <Link href={`/negocios/${fichaDe(aberto)}`} className="btn btn-acao flex-1">
-                  Abrir ficha
-                </Link>
+                <BotaoLink href={`/negocios/${fichaDe(aberto)}`}>Abrir ficha</BotaoLink>
               ) : (
-                <button type="button" onClick={() => porNaEsteira(aberto)} disabled={ocupadoId === idAberto} aria-busy={ocupadoId === idAberto} className="btn btn-acao flex-1">
-                  Pôr na esteira
-                </button>
+                <Button onClick={() => porNaEsteira(aberto)} disabled={ocupadoId === idAberto} aria-busy={ocupadoId === idAberto}>
+                  <DoisTextos um="Pôr na esteira" outro={<Esperando />} trocado={ocupadoId === idAberto} />
+                </Button>
               )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div role={aviso?.erro ? "alert" : "status"} className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center">
-        {aviso && (
-          <div className="pointer-events-auto flex max-w-[480px] items-center gap-4 rounded-lg bg-card py-2 pl-4 pr-2 shadow-[var(--sombra-alta)] transition-opacity duration-150 starting:opacity-0">
-            <span className={`min-w-0 py-1 wrap-anywhere ${aviso.erro ? "text-destructive" : ""}`}>{aviso.texto}</span>
-            {aviso.ficha ? (
-              <Link href={`/negocios/${aviso.ficha}`} className="btn btn-linha btn-sm">
-                Abrir ficha
-              </Link>
-            ) : (
-              <button type="button" onClick={() => setAviso(null)} className="btn btn-fantasma btn-sm btn-icone" aria-label="Fechar aviso">
-                <X className="size-4" />
-              </button>
-            )}
-          </div>
+            </CardFooter>
+          </Card>
         )}
       </div>
     </div>
   );
 }
 
+/** Botão no meio do texto: do tamanho da letra, com a área de toque maior que ele. */
+const TEXTO_QUE_ABRE = "relative h-auto p-0 align-baseline font-normal after:absolute after:-inset-x-2 after:-inset-y-3 pointer-coarse:h-auto";
+
+type Marcado = "boas" | "semSite" | "celular";
+
 /** Ocupa o lugar da lista sem desmontá-la: ao voltar, ela está na mesma altura. */
 function Cobre({ children, soNoMonitor = false }: { children: React.ReactNode; soNoMonitor?: boolean }) {
-  return <div className={`absolute inset-0 z-20 flex-col bg-card ${soNoMonitor ? "hidden lg:flex" : "flex"}`}>{children}</div>;
+  return <div className={cn("absolute inset-0 flex flex-col bg-card", soNoMonitor && "max-lg:hidden")}>{children}</div>;
 }
 
 /** Tira os campos da tela antes de mandar para a ação do servidor. */
@@ -609,7 +619,7 @@ function semExtras(l: LugarPista) {
   return lugar;
 }
 
-function Linha({
+function LinhaLugar({
   id,
   lugar,
   texto,
@@ -633,28 +643,30 @@ function Linha({
   aoPor: () => void;
 }) {
   return (
-    <li onMouseEnter={() => aoDestacar(id)} onMouseLeave={() => aoDestacar(null)} className={`linha-clicavel relative px-4 py-3 lg:px-5 ${destacado ? "bg-muted" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <button
-          id={`lugar-${id}`}
-          type="button"
-          onClick={aoAbrir}
-          className="min-w-0 text-left font-medium wrap-anywhere after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
-        >
-          {lugar.nome}
-        </button>
-        {etapa ? <SeloEtapa etapa={etapa} nome={NOME_ETAPA[etapa as Etapa] ?? etapa} /> : boa && <span className="selo selo-ok">Boa chance</span>}
-      </div>
-      <p className="truncate text-muted-foreground">{texto}</p>
-      <div className="mt-1 flex min-h-8 items-center justify-between gap-3">
-        <Sinais lugar={lugar} />
-        {!etapa && (
-          <button type="button" onClick={aoPor} disabled={ocupado} aria-busy={ocupado} className="btn btn-linha btn-sm relative z-10">
-            Pôr na esteira
-            <span className="sr-only"> {lugar.nome}</span>
+    <Item variant="row" role="listitem" onMouseEnter={() => aoDestacar(id)} onMouseLeave={() => aoDestacar(null)} className={cn("relative py-3 hover:bg-muted", destacado && "bg-muted")}>
+      <ItemContent>
+        <div className="flex items-start justify-between gap-3">
+          <button
+            id={`lugar-${id}`}
+            type="button"
+            onClick={aoAbrir}
+            className="min-w-0 text-left font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+          >
+            {lugar.nome}
           </button>
-        )}
-      </div>
-    </li>
+          {etapa ? <SeloEtapa etapa={etapa} nome={NOME_ETAPA[etapa as Etapa] ?? etapa} /> : boa && <Badge variant="success">Boa chance</Badge>}
+        </div>
+        <ItemDescription className="truncate">{texto}</ItemDescription>
+        <div className="mt-1 flex min-h-8 items-center justify-between gap-3">
+          <Sinais lugar={lugar} />
+          {!etapa && (
+            <Button variant="outline" size="sm" onClick={aoPor} disabled={ocupado} aria-busy={ocupado} className="relative">
+              <DoisTextos um="Pôr na esteira" outro={<Esperando />} trocado={ocupado} />
+              <span className="sr-only"> {lugar.nome}</span>
+            </Button>
+          )}
+        </div>
+      </ItemContent>
+    </Item>
   );
 }

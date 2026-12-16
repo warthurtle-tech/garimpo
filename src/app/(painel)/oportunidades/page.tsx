@@ -1,7 +1,5 @@
-import Link from "next/link";
-
+import { BotaoLink, Cabecalho, Vazio } from "@/components/blocos";
 import { PainelOportunidades } from "@/components/painel-oportunidades";
-import { Cabecalho, Vazio } from "@/components/blocos";
 import { configOferta } from "@/lib/config";
 import { pesoDoSite } from "@/lib/oferta";
 import { carregarOportunidades } from "@/lib/oportunidades";
@@ -18,11 +16,7 @@ export default async function Oportunidades() {
         <Vazio
           titulo="Nenhum lugar ainda"
           texto="Tudo o que o Rastro achar fica guardado aqui, na lista e no mapa, mesmo o que você não pôs na esteira."
-          acao={
-            <Link href="/rastro" className="btn btn-acao">
-              Fazer a primeira busca
-            </Link>
-          }
+          acao={<BotaoLink href="/rastro">Fazer a primeira busca</BotaoLink>}
         />
       </>
     );

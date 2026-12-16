@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Conta } from "@/components/blocos";
+import { Opcoes } from "@/components/escolhas";
+
 export type Clique = { x: number; y: number; largura: number | null };
 
 const VISTAS = {
@@ -103,15 +106,21 @@ export function MapaCalor({ html, cliques }: { html: string; cliques: Clique[] }
 
   const escala = Math.min(1, caixaW / v.largura);
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="segmento" role="group" aria-label="Tamanho da tela">
-          {(Object.keys(VISTAS) as Vista[]).map((k) => (
-            <button key={k} type="button" aria-pressed={vista === k} onClick={() => setVista(k)}>
-              {VISTAS[k].nome} <span className="tabular-nums text-muted-foreground">{porVista[k]}</span>
-            </button>
-          ))}
-        </div>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Opcoes
+          aria-label="Tamanho da tela"
+          valor={vista}
+          aoMudar={setVista}
+          opcoes={(Object.keys(VISTAS) as Vista[]).map((k) => ({
+            valor: k,
+            rotulo: (
+              <>
+                {VISTAS[k].nome} <Conta>{porVista[k]}</Conta>
+              </>
+            ),
+          }))}
+        />
         <span className="flex items-center gap-2 text-muted-foreground">
           Poucos cliques
           <span className="flex overflow-hidden rounded-sm" aria-hidden>
@@ -122,7 +131,7 @@ export function MapaCalor({ html, cliques }: { html: string; cliques: Clique[] }
           Muitos
         </span>
       </div>
-      <div ref={caixa} tabIndex={0} role="region" aria-label="Mapa dos cliques na página" className="relative max-h-[70dvh] overflow-y-auto overflow-x-hidden rounded-lg border border-border bg-muted">
+      <div ref={caixa} tabIndex={0} role="region" aria-label="Mapa dos cliques na página" className="relative max-h-[70dvh] overflow-x-hidden overflow-y-auto rounded-lg border bg-muted outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50">
         <div className="relative mx-auto" style={{ width: v.largura * escala, height: altura * escala }}>
           <div inert className="absolute left-0 top-0 origin-top-left" style={{ width: v.largura, height: altura, transform: `scale(${escala})` }}>
             <iframe ref={quadro} title="Prévia" srcDoc={doc} sandbox="allow-scripts" className="pointer-events-none block border-0 bg-white" style={{ width: v.largura, height: altura }} />

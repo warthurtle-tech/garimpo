@@ -1,11 +1,17 @@
 "use client";
 
-import { Check, ChevronLeft, LoaderCircle, X } from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { garimparAoRedor } from "@/acoes/operacao";
+import { Caixinha, Opcoes, Varias } from "@/components/escolhas";
+import { Button } from "@/components/ui/button";
+import { FieldDescription, FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
 import { tipoDoNegocio } from "@/lib/icones-negocio";
+import { cn } from "@/lib/utils";
 
 export type AlvoMira = { id: string; nome: string; categoria: string | null; lat: number; lng: number; cidade: string | null };
 
@@ -116,7 +122,6 @@ export function MiraGarimpo({
     }
   }
 
-  const alternar = (t: string) => setTipos((n) => (n.includes(t) ? n.filter((x) => x !== t) : [...n, t].slice(0, MAX_TIPOS)));
   const incluir = () => {
     const termos = novo
       .split(",")
@@ -168,112 +173,87 @@ export function MiraGarimpo({
 
   return (
     <section aria-label="Buscar ao redor" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-14 shrink-0 items-center border-b border-border px-2">
-        <button type="button" onClick={aoFechar} disabled={rodando} className="btn btn-fantasma btn-sm">
-          <ChevronLeft className="size-4" aria-hidden /> Voltar
-        </button>
+      <div className="flex h-14 shrink-0 items-center border-b px-2">
+        <Button variant="ghost" size="sm" onClick={aoFechar} disabled={rodando}>
+          <ChevronLeftIcon data-icon="inline-start" />
+          Voltar
+        </Button>
       </div>
 
-      <div className="rolagem min-h-0 flex-1 px-4 pb-6 pt-5 lg:px-5">
-        <h2 ref={titulo} tabIndex={-1} className="text-xl leading-7 outline-none">
-          Buscar ao redor
-        </h2>
-        <p className="text-muted-foreground wrap-anywhere">
-          O centro é {alvo.nome}.<span className="hidden lg:inline"> Clique em outro lugar no mapa para mudar.</span>
-        </p>
+      <div className="rolagem flex min-h-0 flex-1 flex-col gap-6 px-4 pt-5 pb-6 lg:px-5">
+        <div>
+          <h2 ref={titulo} tabIndex={-1} className="text-xl leading-7 outline-none">
+            Buscar ao redor
+          </h2>
+          <p className="wrap-anywhere text-muted-foreground">
+            O centro é {alvo.nome}.<span className="max-lg:hidden"> Clique em outro lugar no mapa para mudar.</span>
+          </p>
+        </div>
 
-        <fieldset disabled={rodando} className="mt-6 min-w-0">
-          <legend className="mb-2 font-medium">Distância</legend>
-          <div className="segmento">
-            {RAIOS.map((km) => (
-              <label key={km} className="tabular-nums">
-                <input type="radio" name="raio" checked={raioKm === km} onChange={() => aoMudarRaio(km)} className="sr-only" />
-                {km} km
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <FieldGroup>
+          <FieldSet disabled={rodando} className="min-w-0">
+            <FieldLegend variant="label">Distância</FieldLegend>
+            <Opcoes aria-label="Distância" opcoes={RAIOS.map((km) => ({ valor: String(km), rotulo: `${km} km` }))} valor={String(raioKm)} aoMudar={(v) => aoMudarRaio(Number(v))} desligada={rodando} className="tabular-nums" />
+          </FieldSet>
 
-        <fieldset disabled={rodando} className="mt-6 min-w-0">
-          <legend className="mb-2 font-medium">
-            O que procurar <span className="tabular-nums font-normal text-muted-foreground">{cheio ? `(no máximo ${MAX_TIPOS})` : ""}</span>
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {opcoes.map((t) => {
-              const marcado = tipos.includes(t);
-              return (
-                <label key={t} className="chip">
-                  <input type="checkbox" checked={marcado} disabled={!marcado && cheio} onChange={() => alternar(t)} className="sr-only" />
-                  {t}
-                </label>
-              );
-            })}
+          <FieldSet disabled={rodando} className="min-w-0 gap-3">
+            <FieldLegend variant="label">O que procurar</FieldLegend>
+            <Varias aria-label="O que procurar" opcoes={opcoes.map((t) => ({ valor: t, rotulo: t, desligada: cheio && !tipos.includes(t) }))} valor={tipos} aoMudar={(v) => setTipos(v.slice(0, MAX_TIPOS))} desligada={rodando} />
             {sugestoes.length > PRIMEIROS && (
-              <button type="button" onClick={() => setVerTodos((v) => !v)} className="btn btn-fantasma btn-sm">
+              <Button variant="ghost" size="sm" onClick={() => setVerTodos((v) => !v)} className="-ml-2.5 self-start text-muted-foreground">
                 {verTodos ? "Ver menos" : "Ver mais tipos"}
-              </button>
+              </Button>
             )}
-          </div>
-          <form
-            className="mt-3 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              incluir();
-            }}
-          >
-            <input value={novo} onChange={(e) => setNovo(e.target.value)} maxLength={100} placeholder="Outro tipo, ex.: vidraçaria" aria-label="Outro tipo de negócio" className="campo min-w-0 flex-1" />
-            <button type="submit" className="btn btn-linha h-10 pointer-coarse:h-11" disabled={normal(novo).length < 2 || cheio}>
-              Incluir
-            </button>
-          </form>
-        </fieldset>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                incluir();
+              }}
+            >
+              <InputGroup>
+                <InputGroupInput value={novo} onChange={(e) => setNovo(e.target.value)} maxLength={100} placeholder="Outro tipo, ex.: vidraçaria" aria-label="Outro tipo de negócio" />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton type="submit" size="sm" disabled={normal(novo).length < 2 || cheio}>
+                    Incluir
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </form>
+            {cheio && <FieldDescription>No máximo {MAX_TIPOS} tipos por vez.</FieldDescription>}
+          </FieldSet>
 
-        <fieldset disabled={rodando} className="mt-6 min-w-0 space-y-3">
-          <label className="flex items-center gap-2">
-            Trazer até
-            <select value={quantos} onChange={(e) => setQuantos(Number(e.target.value))} className="campo campo-sm w-auto">
-              {QUANTOS.map((q) => (
-                <option key={q} value={q}>
-                  {q} de cada tipo
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex min-h-8 w-fit cursor-pointer items-center gap-2">
-            <input type="checkbox" checked={semSite} onChange={(e) => setSemSite(e.target.checked)} className="caixinha" />
-            Só quem não tem site
-          </label>
-        </fieldset>
+          <FieldSet disabled={rodando} className="min-w-0">
+            <FieldLegend variant="label">Quantos de cada tipo</FieldLegend>
+            <Opcoes aria-label="Quantos de cada tipo" opcoes={QUANTOS.map((q) => ({ valor: String(q), rotulo: `Até ${q}` }))} valor={String(quantos)} aoMudar={(v) => setQuantos(Number(v))} desligada={rodando} className="tabular-nums" />
+            <Caixinha marcada={semSite} aoMudar={setSemSite} desligada={rodando}>
+              Só quem não tem site
+            </Caixinha>
+          </FieldSet>
+        </FieldGroup>
 
         {passos.length > 0 && (
-          <div className="mt-6 border-t border-border pt-4" aria-live="polite">
+          <div className="flex flex-col gap-2 border-t pt-4" aria-live="polite">
             {!rodando && feitos.length > 0 && (
-              <p className="mb-2 font-medium">
+              <p className="font-medium">
                 {achados === 1 ? "1 lugar achado" : `${achados} lugares achados`}, {novos === 1 ? "1 novo" : `${novos} novos`}
               </p>
             )}
-            <ol className="space-y-2">
+            <ol className="flex flex-col gap-2">
               {passos.map((p) => (
                 <li key={p.termo} className="flex items-start gap-2.5">
-                  <span className="grid h-5 w-4 shrink-0 place-items-center">
-                    {p.estado === "rodando" ? (
-                      <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-hidden />
-                    ) : p.estado === "ok" ? (
-                      <Check className="size-4 text-success" strokeWidth={2} aria-hidden />
-                    ) : p.estado === "erro" ? (
-                      <X className="size-4 text-destructive" strokeWidth={2} aria-hidden />
-                    ) : null}
+                  <span className="grid h-5 w-4 shrink-0 place-items-center [&_svg]:size-4" aria-hidden>
+                    {p.estado === "rodando" ? <Spinner role="presentation" className="text-muted-foreground" /> : p.estado === "ok" ? <CheckIcon className="text-success" /> : p.estado === "erro" ? <XIcon className="text-destructive" /> : null}
                   </span>
                   <span className="min-w-0 flex-1 wrap-anywhere">
-                    <span className={p.estado === "esperando" ? "text-muted-foreground" : ""}>{p.termo}</span>
+                    <span className={cn(p.estado === "esperando" && "text-muted-foreground")}>{p.termo}</span>
                     {p.estado === "ok" && (
-                      <span className="tabular-nums text-muted-foreground">
+                      <span className="text-muted-foreground tabular-nums">
                         {" "}
                         {p.encontrados === 1 ? "1 lugar" : `${p.encontrados} lugares`}
                         {!!p.novos && `, ${p.novos === 1 ? "1 novo" : `${p.novos} novos`}`}
                       </span>
                     )}
-                    {p.mensagem && <span className={`block ${p.estado === "erro" ? "text-destructive" : "text-muted-foreground"}`}>{p.mensagem}</span>}
+                    {p.mensagem && <span className={cn("block", p.estado === "erro" ? "text-destructive" : "text-muted-foreground")}>{p.mensagem}</span>}
                   </span>
                   {p.buscaId && !rodando && (
                     <button type="button" className="link shrink-0" onClick={() => aoVerBusca(p.buscaId!)}>
@@ -287,12 +267,11 @@ export function MiraGarimpo({
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border px-4 py-3 lg:px-5">
+      <div className="flex shrink-0 flex-col gap-2 border-t px-4 py-3 lg:px-5">
         {rodando ? (
           <>
-            <button
-              type="button"
-              className="btn btn-linha w-full"
+            <Button
+              variant="outline"
               disabled={parando}
               onClick={() => {
                 parar.current = true;
@@ -300,13 +279,13 @@ export function MiraGarimpo({
               }}
             >
               {parando ? "Parando depois deste" : "Parar depois deste tipo"}
-            </button>
-            <p className="mt-2 text-center text-muted-foreground">Cada tipo pode levar alguns minutos. Deixe esta tela aberta.</p>
+            </Button>
+            <p className="text-center text-muted-foreground">Cada tipo pode levar alguns minutos. Deixe esta tela aberta.</p>
           </>
         ) : (
-          <button type="button" className="btn btn-acao w-full" onClick={buscar} disabled={!tipos.length}>
+          <Button onClick={buscar} disabled={!tipos.length}>
             {tipos.length ? `Buscar ${tipos.length === 1 && tipos[0].length <= 22 ? tipos[0] : tipos.length === 1 ? "1 tipo" : `${tipos.length} tipos`} em ${raioKm} km` : "Escolha o que procurar"}
-          </button>
+          </Button>
         )}
       </div>
     </section>

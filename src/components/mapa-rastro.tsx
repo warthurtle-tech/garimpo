@@ -1,16 +1,20 @@
 "use client";
 
-import { Layers, Maximize, Minus, Plus } from "lucide-react";
+import { LayersIcon, MaximizeIcon, MinusIcon, PlusIcon } from "lucide-react";
 import type * as maplibregl from "maplibre-gl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
+import { BotaoIcone } from "@/components/botao-icone";
 import { ehCelular } from "@/components/lugar";
-import { MenuAcoes } from "@/components/menu-acoes";
 import { temaAtual, useTema } from "@/components/tema";
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { svgImagemDoIcone, tipoDoNegocio } from "@/lib/icones-negocio";
 import { criarEstiloMapa, type TemaMapa } from "@/lib/mapa-estilos";
 import type { Lugar } from "@/lib/rastro";
 import { classificarSite, temSiteProprio } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
 export type LugarBusca = Lugar & {
   /** Id estável (o da memória de Oportunidades), quando houver. */
@@ -383,6 +387,11 @@ export function MapaRastro({ lugares, selecionadoId, destacadoId, adicionados, s
   const temaAplicado = useRef<TemaMapa>("noturno");
 
   const [pronto, setPronto] = useState(false);
+  const toque = useSyncExternalStore(
+    () => () => {},
+    () => window.matchMedia("(pointer: coarse)").matches,
+    () => false,
+  );
   // O mapa acompanha o tema do painel.
   const tema: TemaMapa = useTema() === "escuro" ? "noturno" : "claro";
   const fotoRef = useRef<HTMLImageElement | null>(null);
@@ -664,59 +673,71 @@ export function MapaRastro({ lugares, selecionadoId, destacadoId, adicionados, s
       <span className="size-2.5 rounded-full" style={{ background: COR[id] }} aria-hidden /> {nome}
     </li>
   ));
-  const controle = "btn btn-linha btn-sm btn-icone shadow-[var(--sombra-alta)]";
+  // Por cima do mapa o fundo tem que ser inteiro: o dos botões deixa passar o que está atrás no tema escuro.
+  const placa = "rounded-md bg-card shadow-sm";
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-muted">
-      <div ref={containerRef} style={{ position: "absolute", inset: 0 }} />
+      {/* O mapa guarda as camadas dele para si: o que vem depois fica por cima. */}
+      <div ref={containerRef} style={{ position: "absolute", inset: 0, isolation: "isolate" }} />
       {/* Foto do mapa durante a troca de tema (ver efeito do tema) */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={fotoRef} alt="" aria-hidden className="pointer-events-none absolute inset-0 z-[5] size-full" style={{ display: "none", objectFit: "fill" }} />
+      <img ref={fotoRef} alt="" aria-hidden className="pointer-events-none absolute inset-0 size-full" style={{ display: "none", objectFit: "fill" }} />
       {!pronto && (
-        <p role="status" className="pointer-events-none absolute inset-0 z-10 grid place-items-center px-6 text-center text-muted-foreground">
+        <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center text-muted-foreground">
           {erroMapa ?? "Carregando o mapa"}
         </p>
       )}
       {pronto && !pontosMapa.length && (
-        <p className="pointer-events-none absolute inset-x-0 top-16 z-10 px-4 text-center">
-          <span className="inline-block rounded-lg bg-card px-3 py-1.5 shadow-[var(--sombra-alta)]">{lugares.length ? "Estes lugares vieram sem posição no mapa" : "Nenhum lugar com esses filtros"}</span>
+        <p className="pointer-events-none absolute inset-x-0 top-16 px-4 text-center">
+          <span className={cn("inline-block border px-3 py-1.5", placa)}>{lugares.length ? "Estes lugares vieram sem posição no mapa" : "Nenhum lugar com esses filtros"}</span>
         </p>
       )}
 
-      <div className="absolute right-3 top-3 z-20 flex flex-col items-end gap-2">
-        <MenuAcoes
-          nome="Camadas do mapa"
-          botao="btn btn-linha btn-sm shadow-[var(--sombra-alta)]"
-          rotulo={
+      <div className="absolute top-3 right-3 flex flex-col items-end gap-2">
+        <div className={placa}>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+              <LayersIcon data-icon="inline-start" />
+              Camadas
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Mostrar no mapa</DropdownMenuLabel>
+                {CAMADAS.map(([id, nome]) => (
+                  <DropdownMenuCheckboxItem key={id} checked={camadas[id]} onCheckedChange={(sim) => ligar(id, sim)}>
+                    {nome}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuGroup>
+              <div className="sm:hidden">
+                <DropdownMenuSeparator />
+                <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-2 py-1.5 text-sm text-muted-foreground" aria-label="Cores do mapa">
+                  {legenda}
+                </ul>
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <ButtonGroup orientation="vertical" aria-label="Aproximar e afastar" className={placa}>
+          <BotaoIcone nome="Ver todos os lugares" variant="outline" size="icon-sm" onClick={() => enquadrar(400)}>
+            <MaximizeIcon />
+          </BotaoIcone>
+          {/* No toque, quem aproxima são os dedos */}
+          {!toque && (
             <>
-              <Layers className="size-4" aria-hidden /> Camadas
+              <BotaoIcone nome="Aproximar" variant="outline" size="icon-sm" onClick={() => darZoom(1)}>
+                <PlusIcon />
+              </BotaoIcone>
+              <BotaoIcone nome="Afastar" variant="outline" size="icon-sm" onClick={() => darZoom(-1)}>
+                <MinusIcon />
+              </BotaoIcone>
             </>
-          }
-        >
-          <fieldset>
-            <legend className="sr-only">Mostrar no mapa</legend>
-            {CAMADAS.map(([id, nome]) => (
-              <label key={id} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 hover:bg-muted pointer-coarse:min-h-11">
-                <input type="checkbox" className="caixinha" checked={camadas[id]} onChange={(e) => ligar(id, e.target.checked)} />
-                {nome}
-              </label>
-            ))}
-          </fieldset>
-          <ul className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-border px-2.5 pb-2 pt-2.5 text-foreground/80 sm:hidden">{legenda}</ul>
-        </MenuAcoes>
-        <button type="button" onClick={() => enquadrar(400)} title="Ver todos os lugares" aria-label="Ver todos os lugares" className={controle}>
-          <Maximize className="size-4" />
-        </button>
-        {/* No toque, quem aproxima são os dedos */}
-        <button type="button" onClick={() => darZoom(1)} title="Aproximar" aria-label="Aproximar" className={`${controle} pointer-coarse:hidden`}>
-          <Plus className="size-4" />
-        </button>
-        <button type="button" onClick={() => darZoom(-1)} title="Afastar" aria-label="Afastar" className={`${controle} pointer-coarse:hidden`}>
-          <Minus className="size-4" />
-        </button>
+          )}
+        </ButtonGroup>
       </div>
 
-      <ul className="pointer-events-none absolute bottom-3 left-3 z-20 hidden items-center gap-3 rounded-lg bg-card px-3 py-1.5 text-xs text-foreground/80 shadow-[var(--sombra-alta)] sm:flex" aria-label="Cores do mapa">
+      <ul className={cn("pointer-events-none absolute bottom-3 left-3 hidden items-center gap-3 border px-3 py-1.5 text-xs sm:flex", placa)} aria-label="Cores do mapa">
         {legenda}
       </ul>
     </div>

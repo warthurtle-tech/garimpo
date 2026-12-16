@@ -1,27 +1,35 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
-import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
 
 import { adicionarLugar, buscarNoRastro, type ResultadoBusca } from "@/acoes/operacao";
+import { Aviso, BotaoLink, Caixa, Campo, Linhas } from "@/components/blocos";
 import { CampoCidade } from "@/components/campo-cidade";
+import { DoisTextos, Esperando } from "@/components/cliente";
+import { Caixinha, Escolha, Opcoes } from "@/components/escolhas";
 import { juntar, LinhaFontes, nomeFonte } from "@/components/fontes-rastro";
 import { ehCelular, Sinais } from "@/components/lugar";
-import { Aviso, Campo } from "@/components/blocos";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { Spinner } from "@/components/ui/spinner";
 import type { Lugar } from "@/lib/rastro";
 import { temSiteProprio } from "@/lib/site";
 
 const SUGESTOES = ["barbearia", "clínica de estética", "pet shop", "dentista", "advogado", "nutricionista", "academia", "restaurante"];
 
-const MODOS = [
-  { id: "tipo", nome: "Vários de um tipo" },
-  { id: "nome", nome: "Um pelo nome" },
-] as const;
+type Modo = "tipo" | "nome";
+const MODOS: { valor: Modo; rotulo: string }[] = [
+  { valor: "tipo", rotulo: "Vários de um tipo" },
+  { valor: "nome", rotulo: "Um pelo nome" },
+];
 
 export function BuscaRastro({ fontes }: { fontes: string[] }) {
   const [estado, buscar, buscando] = useActionState(buscarNoRastro, null);
-  const [modo, setModo] = useState<"tipo" | "nome">("tipo");
+  const [modo, setModo] = useState<Modo>("tipo");
   const [cidade, setCidade] = useState("");
   const [termo, setTermo] = useState("");
   const [limite, setLimite] = useState("5");
@@ -30,69 +38,57 @@ export function BuscaRastro({ fontes }: { fontes: string[] }) {
 
   return (
     <>
-      <form action={buscar} className="caixa p-4 sm:p-5">
+      <form action={buscar}>
         <input type="hidden" name="semSite" value={semSite && porTipo ? "1" : "0"} />
-        <div className="segmento" role="radiogroup" aria-label="Tipo de busca">
-          {MODOS.map((m) => (
-            <label key={m.id}>
-              <input type="radio" name="modo" value={m.id} checked={modo === m.id} onChange={() => setModo(m.id)} className="sr-only" />
-              {m.nome}
-            </label>
-          ))}
-        </div>
-
-        <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] md:items-end md:gap-3">
-          <Campo rotulo={porTipo ? "O que procurar" : "Nome do negócio"}>
-            <input
-              name="termo"
-              required
-              minLength={2}
-              value={termo}
-              onChange={(e) => setTermo(e.target.value)}
-              placeholder={porTipo ? "Ex.: barbearia" : "Ex.: Barbearia do Zé"}
-              enterKeyHint="search"
-              className="campo"
-            />
-          </Campo>
-          <Campo rotulo="Cidade">
-            <CampoCidade valor={cidade} aoMudar={setCidade} required placeholder="Ex.: Passo Fundo, RS" />
-          </Campo>
-          <button type="submit" disabled={buscando || !fontes.length} className="btn btn-acao h-10 px-6 pointer-coarse:h-11">
-            Buscar
-          </button>
-        </div>
-
-        {porTipo && !termo && !estado && (
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Sugestões">
-            {SUGESTOES.map((s) => (
-              <button key={s} type="button" onClick={() => setTermo(s)} className="chip">
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-4">
-          {porTipo && (
-            <>
-              <label className="flex items-center gap-2">
-                Trazer até
-                <select name="limite" value={limite} onChange={(e) => setLimite(e.target.value)} className="campo campo-sm w-auto">
-                  {["3", "5", "10", "20"].map((n) => (
-                    <option key={n} value={n}>
-                      {n} lugares
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex min-h-8 cursor-pointer items-center gap-2">
-                <input type="checkbox" checked={semSite} onChange={(e) => setSemSite(e.target.checked)} className="caixinha" />
-                Só quem não tem site
-              </label>
-            </>
-          )}
-          {fontes.length > 0 && <LinhaFontes ligadas={fontes} />}
-        </div>
+        <Card>
+          <CardContent>
+            <Opcoes name="modo" opcoes={MODOS} valor={modo} aoMudar={setModo} aria-label="Tipo de busca" />
+            <div className="grid gap-x-3 gap-y-4 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] md:items-end">
+              <Campo rotulo={porTipo ? "O que procurar" : "Nome do negócio"}>
+                <Input
+                  name="termo"
+                  required
+                  minLength={2}
+                  value={termo}
+                  onChange={(e) => setTermo(e.target.value)}
+                  placeholder={porTipo ? "Ex.: barbearia" : "Ex.: Barbearia do Zé"}
+                  enterKeyHint="search"
+                />
+              </Campo>
+              <Campo rotulo="Cidade">
+                <CampoCidade valor={cidade} aoMudar={setCidade} required placeholder="Ex.: Passo Fundo, RS" />
+              </Campo>
+              <Button type="submit" disabled={buscando || !fontes.length} className="px-6">
+                Buscar
+              </Button>
+            </div>
+            {porTipo && !termo && !estado && (
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sugestões">
+                {SUGESTOES.map((s) => (
+                  <Button key={s} variant="secondary" size="sm" onClick={() => setTermo(s)}>
+                    {s}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </CardContent>
+          <CardFooter className="flex-wrap gap-x-6 gap-y-3 border-t">
+            {porTipo && (
+              <>
+                <Field orientation="horizontal" className="w-auto">
+                  <FieldLabel htmlFor="limite" className="font-normal">
+                    Trazer até
+                  </FieldLabel>
+                  <Escolha id="limite" name="limite" valor={limite} aoMudar={setLimite} size="sm" className="w-auto" opcoes={["3", "5", "10", "20"].map((n) => ({ valor: n, rotulo: `${n} lugares` }))} />
+                </Field>
+                <Caixinha marcada={semSite} aoMudar={setSemSite} className="w-auto">
+                  Só quem não tem site
+                </Caixinha>
+              </>
+            )}
+            {fontes.length > 0 && <LinhaFontes ligadas={fontes} />}
+          </CardFooter>
+        </Card>
       </form>
 
       <div aria-live="polite">{buscando ? <Procurando termo={termo} cidade={cidade} demora={fontes.includes("rastro")} /> : estado && <Achados estado={estado} cidade={cidade} />}</div>
@@ -109,18 +105,22 @@ function Procurando({ termo, cidade, demora }: { termo: string; cidade: string; 
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="caixa mt-5 flex items-center gap-4 px-4 py-5 sm:px-5">
-      <LoaderCircle className="size-5 shrink-0 animate-spin text-muted-foreground" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <p className="font-medium wrap-anywhere">
-          Procurando {termo} em {cidade}
-        </p>
-        <p className="text-muted-foreground">{demora ? "O Google Maps pode levar até 3 minutos. Deixe esta tela aberta." : "Costuma levar poucos segundos."}</p>
-      </div>
-      <span className="tabular-nums shrink-0 text-muted-foreground" aria-hidden>
-        {s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`}
-      </span>
-    </div>
+    <Card className="mt-5 py-0">
+      <Item variant="row">
+        <ItemMedia variant="icon">
+          <Spinner aria-hidden role="presentation" />
+        </ItemMedia>
+        <ItemContent>
+          <ItemTitle>
+            Procurando {termo} em {cidade}
+          </ItemTitle>
+          <ItemDescription>{demora ? "O Google Maps pode levar até 3 minutos. Deixe esta tela aberta." : "Costuma levar poucos segundos."}</ItemDescription>
+        </ItemContent>
+        <ItemActions className="text-muted-foreground tabular-nums" aria-hidden>
+          {s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`}
+        </ItemActions>
+      </Item>
+    </Card>
   );
 }
 
@@ -130,7 +130,7 @@ function Achados({ estado, cidade }: { estado: NonNullable<ResultadoBusca>; cida
   const emOportunidades = estado.buscaId ? `/oportunidades?busca=${estado.buscaId}` : "/oportunidades";
   const jaTinha = (estado.total ?? 0) - (estado.novos ?? 0);
   return (
-    <div className="mt-5 space-y-3">
+    <div className="mt-5 flex flex-col gap-3">
       {estado.mensagem && <Aviso tipo={estado.ok ? "alerta" : "erro"}>{estado.mensagem}</Aviso>}
       {!!estado.avisos?.length && (
         <Aviso tipo="alerta">
@@ -142,86 +142,78 @@ function Achados({ estado, cidade }: { estado: NonNullable<ResultadoBusca>; cida
         </Aviso>
       )}
       {lugares.length > 0 && (
-        <section className="caixa">
-          <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border px-4 py-3 sm:px-5">
-            <div className="min-w-0">
-              <h2>
-                {lugares.length === 1 ? "1 lugar" : `${lugares.length} lugares`}, {semSite === lugares.length ? "nenhum com site próprio" : `${semSite} sem site próprio`}
-              </h2>
-              {!!estado.total && (
-                <p className="text-muted-foreground">
-                  {estado.novos ? `${estado.novos} ${estado.novos === 1 ? "novo" : "novos"} em Oportunidades` : "Nenhum novo em Oportunidades"}
-                  {jaTinha > 0 && `, ${jaTinha} já ${jaTinha === 1 ? "estava" : "estavam"} lá`}
-                  {!!estado.fontes?.length && `. Achados em ${juntar(estado.fontes.map(nomeFonte))}`}
-                </p>
-              )}
-            </div>
-            <Link href={emOportunidades} className="btn btn-linha btn-sm">
+        <Caixa
+          rente
+          titulo={`${lugares.length === 1 ? "1 lugar" : `${lugares.length} lugares`}, ${semSite === lugares.length ? "nenhum com site próprio" : `${semSite} sem site próprio`}`}
+          sub={
+            !!estado.total && (
+              <>
+                {estado.novos ? `${estado.novos} ${estado.novos === 1 ? "novo" : "novos"} em Oportunidades` : "Nenhum novo em Oportunidades"}
+                {jaTinha > 0 && `, ${jaTinha} já ${jaTinha === 1 ? "estava" : "estavam"} lá`}
+                {!!estado.fontes?.length && `. Achados em ${juntar(estado.fontes.map(nomeFonte))}`}
+              </>
+            )
+          }
+          acoes={
+            <BotaoLink href={emOportunidades} variant="outline" size="sm">
               Ver no mapa
-            </Link>
-          </header>
-          <ul className="lista">
+            </BotaoLink>
+          }
+        >
+          <Linhas>
             {lugares.map((l) => (
-              <Linha key={l.placeId ?? l.nome} lugar={l} cidade={cidade} />
+              <LinhaLugar key={l.placeId ?? l.nome} lugar={l} cidade={cidade} />
             ))}
-          </ul>
-        </section>
+          </Linhas>
+        </Caixa>
       )}
     </div>
   );
 }
 
-function Linha({ lugar, cidade }: { lugar: Lugar & { jaTem: boolean; negocioId?: string }; cidade: string }) {
+function LinhaLugar({ lugar, cidade }: { lugar: Lugar & { jaTem: boolean; negocioId?: string }; cidade: string }) {
   const [rodando, iniciar] = useTransition();
   const [id, setId] = useState(lugar.negocioId ?? null);
   const [erro, setErro] = useState("");
   const boa = !temSiteProprio(lugar.site) && (lugar.nota ?? 0) >= 4.5 && ehCelular(lugar.telefone);
+
+  const por = () =>
+    iniciar(async () => {
+      setErro("");
+      try {
+        const r = await adicionarLugar(lugar, cidade);
+        if (r?.ok) setId(String(r.dados?.id));
+        else setErro(r?.mensagem || "Não entrou na esteira. Tente de novo.");
+      } catch {
+        setErro("Não entrou na esteira. Confira a internet e tente de novo.");
+      }
+    });
+
   return (
-    <li className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3.5 sm:px-5">
-      <div className="min-w-0 flex-1 basis-[260px]">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium wrap-anywhere">
+    <Item variant="row" role="listitem" className="flex-wrap">
+      <ItemContent className="basis-65 gap-1">
+        <ItemTitle>
           {lugar.nome}
-          {boa && <span className="selo selo-ok">Boa chance</span>}
-        </p>
-        <p className="text-muted-foreground wrap-anywhere">{[lugar.categoria, lugar.endereco].filter(Boolean).join(" · ")}</p>
-        <div className="mt-1">
-          <Sinais lugar={lugar} comLink />
-        </div>
-        {erro && (
-          <p role="alert" className="mt-1.5 text-destructive">
-            {erro}
-          </p>
+          {boa && <Badge variant="success">Boa chance</Badge>}
+        </ItemTitle>
+        <ItemDescription>{[lugar.categoria, lugar.endereco].filter(Boolean).join(" · ")}</ItemDescription>
+        <Sinais lugar={lugar} comLink />
+        {erro && <FieldError>{erro}</FieldError>}
+      </ItemContent>
+      <ItemActions>
+        {id ? (
+          <BotaoLink href={`/negocios/${id}`} variant="ghost" size="sm">
+            Na esteira, abrir ficha
+          </BotaoLink>
+        ) : lugar.jaTem ? (
+          <span className="text-muted-foreground">Já está na esteira</span>
+        ) : (
+          <Button variant="outline" size="sm" disabled={rodando} aria-busy={rodando} onClick={por}>
+            <DoisTextos um="Pôr na esteira" outro={<Esperando />} trocado={rodando} />
+            <span className="sr-only"> {lugar.nome}</span>
+          </Button>
         )}
-      </div>
-      {id ? (
-        <Link href={`/negocios/${id}`} className="btn btn-fantasma btn-sm">
-          Na esteira, abrir ficha
-        </Link>
-      ) : lugar.jaTem ? (
-        <span className="text-muted-foreground">Já está na esteira</span>
-      ) : (
-        <button
-          type="button"
-          className="btn btn-linha btn-sm"
-          disabled={rodando}
-          aria-busy={rodando}
-          onClick={() =>
-            iniciar(async () => {
-              setErro("");
-              try {
-                const r = await adicionarLugar(lugar, cidade);
-                if (r?.ok) setId(String(r.dados?.id));
-                else setErro(r?.mensagem || "Não entrou na esteira. Tente de novo.");
-              } catch {
-                setErro("Não entrou na esteira. Confira a internet e tente de novo.");
-              }
-            })
-          }
-        >
-          Pôr na esteira
-          <span className="sr-only"> {lugar.nome}</span>
-        </button>
-      )}
-    </li>
+      </ItemActions>
+    </Item>
   );
 }

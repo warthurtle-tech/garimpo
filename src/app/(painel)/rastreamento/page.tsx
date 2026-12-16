@@ -1,12 +1,16 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeftIcon } from "lucide-react";
 import Link from "next/link";
 
+import { Barras, BotaoLink, Cabecalho, Caixa, Conta, Linhas, Numeros, quando, Vazio } from "@/components/blocos";
 import { MapaCalor } from "@/components/mapa-calor";
-import { Barras, Cabecalho, Caixa, Numeros, quando, Vazio } from "@/components/blocos";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { renderizarPrevia } from "@/lib/previas";
 import { resumoPorPrevia, tipoDoLink, type ResumoRastreio } from "@/lib/rastreamento";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Visitas" };
 
@@ -38,11 +42,7 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
         <Vazio
           titulo="Nenhuma prévia ainda"
           texto="Quando você mandar uma prévia e a pessoa abrir, a visita aparece aqui."
-          acao={
-            <Link href="/previas" className="btn btn-acao">
-              Abrir Prévias e modelos
-            </Link>
-          }
+          acao={<BotaoLink href="/previas">Abrir Prévias e modelos</BotaoLink>}
         />
       </>
     );
@@ -113,20 +113,23 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
-        <nav aria-label="Prévias" className={`caixa flex-col lg:sticky lg:top-5 lg:flex lg:max-h-[calc(100dvh-40px)] ${achada ? soNoMonitor : "flex"}`}>
-          <div className="min-h-0 overflow-y-auto">
-            {abertas.length > 0 && <Grupo titulo="Abertas" previas={abertas} resumo={resumo} atual={sel.id} marcar={!!achada} />}
-            {fechadas.length > 0 && <Grupo titulo="Ainda não abertas" previas={fechadas} resumo={resumo} atual={sel.id} marcar={!!achada} />}
-          </div>
+        <nav aria-label="Prévias" className={cn("lg:sticky lg:top-5", achada && soNoMonitor)}>
+          <Card className="gap-0 py-0 lg:max-h-[calc(100dvh-40px)]">
+            <div className="rolagem min-h-0">
+              {abertas.length > 0 && <Grupo titulo="Abertas" previas={abertas} resumo={resumo} atual={sel.id} marcar={!!achada} />}
+              {fechadas.length > 0 && <Grupo titulo="Ainda não abertas" previas={fechadas} resumo={resumo} atual={sel.id} marcar={!!achada} />}
+            </div>
+          </Card>
         </nav>
 
-        <div className={`min-w-0 space-y-5 ${achada ? "" : soNoMonitor}`}>
+        <div className={cn("flex min-w-0 flex-col gap-5", !achada && soNoMonitor)}>
           <header>
-            <Link href="/rastreamento" className="-ml-1 mb-1 inline-flex h-9 items-center gap-1 text-muted-foreground hover:text-foreground lg:hidden">
-              <ChevronLeft className="size-4" aria-hidden /> Todas as prévias
-            </Link>
+            <BotaoLink href="/rastreamento" variant="ghost" size="sm" className="mb-1 -ml-2.5 text-muted-foreground lg:hidden">
+              <ChevronLeftIcon data-icon="inline-start" />
+              Todas as prévias
+            </BotaoLink>
             <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-              <div className="min-w-0 flex-1 basis-[240px]">
+              <div className="min-w-0 flex-1 basis-60">
                 <h2 className="text-xl leading-8 wrap-anywhere">{sel.negocio.nome}</h2>
                 <p className="text-muted-foreground">
                   {r?.visitas
@@ -135,12 +138,12 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <a href={sel.linkPublico || `${base}/p/${sel.slug}`} target="_blank" rel="noopener noreferrer" className="btn btn-linha">
+                <BotaoLink href={sel.linkPublico || `${base}/p/${sel.slug}`} novaAba variant="outline">
                   Abrir página
-                </a>
-                <Link href={`/negocios/${sel.negocio.id}`} className="btn btn-linha">
+                </BotaoLink>
+                <BotaoLink href={`/negocios/${sel.negocio.id}`} variant="outline">
                   Abrir ficha
-                </Link>
+                </BotaoLink>
               </div>
             </div>
           </header>
@@ -149,18 +152,22 @@ export default async function Visitas({ searchParams }: { searchParams: Promise<
             <Vazio titulo="Nenhuma visita" texto="Mande o link para o cliente. Quando ele abrir, a visita aparece aqui na hora." />
           ) : (
             <>
-              <Caixa titulo="Últimas visitas" corpo="">
-                <ol className="lista">
+              <Caixa titulo="Últimas visitas" rente>
+                <Linhas>
                   {listaVisitas.map((v, i) => (
-                    <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-0.5 px-4 py-3 sm:px-5">
-                      <span className="min-w-0 flex-1 first-letter:uppercase sm:max-w-[200px]">{[quando(v.inicio), APARELHO[v.aparelho ?? ""]].filter(Boolean).join(", ")}</span>
-                      {v.contato && <span className="selo selo-ok sm:order-last">Contato</span>}
-                      <span className="tabular-nums w-full text-muted-foreground sm:w-auto sm:flex-1">
+                    <Item key={i} variant="row" role="listitem" className="min-h-11 flex-wrap gap-x-4 gap-y-0.5 py-3">
+                      <span className="min-w-0 flex-1 first-letter:uppercase sm:max-w-50">{[quando(v.inicio), APARELHO[v.aparelho ?? ""]].filter(Boolean).join(", ")}</span>
+                      {v.contato && (
+                        <Badge variant="success" className="sm:order-last">
+                          Contato
+                        </Badge>
+                      )}
+                      <span className="w-full text-muted-foreground tabular-nums sm:w-auto sm:flex-1">
                         {[tempo(v.tempo), `viu ${v.rolagem ?? 0}% da página`, v.cliques > 0 && contar(v.cliques, "clique", "cliques")].filter(Boolean).join(", ")}
                       </span>
-                    </li>
+                    </Item>
                   ))}
-                </ol>
+                </Linhas>
               </Caixa>
 
               <Caixa titulo="Onde clicaram">
@@ -208,33 +215,38 @@ type PreviaDaLista = { id: string; negocio: { nome: string } };
 
 function Grupo({ titulo, previas, resumo, atual, marcar }: { titulo: string; previas: PreviaDaLista[]; resumo: Map<string, ResumoRastreio>; atual: string; marcar: boolean }) {
   return (
-    <section>
-      <h2 className="rotulo px-4 pb-1 pt-4">
-        {titulo} <span className="tabular-nums font-normal">{previas.length}</span>
+    <section className="p-1.5 not-first:border-t">
+      <h2 className="px-2.5 pt-2 pb-1 text-sm text-muted-foreground">
+        {titulo} <Conta>{previas.length}</Conta>
       </h2>
-      <ul className="pb-2">
+      <ul>
         {previas.map((p) => {
           const r = resumo.get(p.id);
           const aqui = p.id === atual;
           return (
             <li key={p.id}>
               {/* No celular a primeira da lista só fica marcada depois de escolhida. */}
-              <Link
-                href={`/rastreamento?p=${p.id}`}
-                scroll={false}
-                aria-current={aqui ? "true" : undefined}
-                className={`flex min-h-11 items-center justify-between gap-3 px-4 py-2 focus-visible:outline-offset-[-2px] ${aqui ? (marcar ? "bg-accent" : "linha-clicavel lg:bg-accent") : "linha-clicavel"}`}
+              <Item
+                size="sm"
+                render={<Link href={`/rastreamento?p=${p.id}`} scroll={false} aria-current={aqui ? "true" : undefined} />}
+                className={cn("min-h-11 flex-nowrap py-2", aqui && (marcar ? "bg-accent [a]:hover:bg-accent" : "lg:bg-accent lg:[a]:hover:bg-accent"))}
               >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{p.negocio.nome}</span>
-                  {r?.visitas ? (
-                    <span className="block truncate text-muted-foreground">
+                <ItemContent>
+                  <ItemTitle className="flex-nowrap">
+                    <span className="truncate">{p.negocio.nome}</span>
+                  </ItemTitle>
+                  {!!r?.visitas && (
+                    <ItemDescription className="truncate">
                       {contar(r.visitas, "visita", "visitas")}, {quando(r.ultimo)}
-                    </span>
-                  ) : null}
-                </span>
-                {r?.contatos ? <span className="selo selo-ok">Contato</span> : null}
-              </Link>
+                    </ItemDescription>
+                  )}
+                </ItemContent>
+                {!!r?.contatos && (
+                  <ItemActions>
+                    <Badge variant="success">Contato</Badge>
+                  </ItemActions>
+                )}
+              </Item>
             </li>
           );
         })}

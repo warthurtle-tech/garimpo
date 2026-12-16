@@ -1,11 +1,12 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { useContext } from "react";
 
+import { dataHora, Lista, Vazio } from "@/components/blocos";
 import { Confirmar, Fechavel } from "@/components/cliente";
 import { juntar, nomeFonte } from "@/components/fontes-rastro";
-import { dataHora, Vazio } from "@/components/blocos";
+import { Item, ItemActions, ItemContent, ItemDescription } from "@/components/ui/item";
 import type { BuscaResumo } from "@/lib/oportunidades";
 
 /** "barbearia em Passo Fundo" ou, na busca ao redor, "barbearia a até 10 km de Navalha de Ouro". */
@@ -16,12 +17,12 @@ export function BuscasFeitas({ buscas, atual, aoVer, aoApagar }: { buscas: Busca
   const fechar = useContext(Fechavel);
   if (!buscas.length) return <Vazio dentro titulo="Nenhuma busca guardada" texto="As próximas buscas do Rastro aparecem aqui." />;
   return (
-    <ul className="caixa lista">
+    <Lista>
       {buscas.map((b) => {
         const falhas = Object.keys(b.erros);
         return (
-          <li key={b.id} className="linha-clicavel relative flex items-center gap-3 py-3 pl-4 pr-2">
-            <div className="min-w-0 flex-1">
+          <Item key={b.id} variant="row" role="listitem" className="relative hover:bg-muted">
+            <ItemContent>
               <button
                 type="button"
                 aria-current={atual === b.id || undefined}
@@ -29,35 +30,39 @@ export function BuscasFeitas({ buscas, atual, aoVer, aoApagar }: { buscas: Busca
                   aoVer(b.id);
                   fechar?.();
                 }}
-                className="block w-full text-left font-medium wrap-anywhere after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+                className="text-left font-medium wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
               >
                 {nomeBusca(b)}
                 {atual === b.id && <span className="font-normal text-muted-foreground"> (na tela)</span>}
               </button>
-              <p className="tabular-nums text-muted-foreground">
+              <ItemDescription className="tabular-nums">
                 {dataHora(b.criadaEm)}. {b.encontrados} {b.encontrados === 1 ? "lugar" : "lugares"}
                 {b.novos > 0 && `, ${b.novos} ${b.novos === 1 ? "novo" : "novos"}`}
-              </p>
+              </ItemDescription>
               {(falhas.length > 0 || b.parcial) && (
-                <p className="text-warning wrap-anywhere" title={falhas.map((f) => `${nomeFonte(f)}: ${b.erros[f]}`).join("\n") || undefined}>
+                <ItemDescription className="text-warning" title={falhas.map((f) => `${nomeFonte(f)}: ${b.erros[f]}`).join("\n") || undefined}>
                   {falhas.length > 0 ? `${juntar(falhas.map(nomeFonte))} não ${falhas.length === 1 ? "respondeu" : "responderam"}` : "Parou antes do fim"}
-                </p>
+                </ItemDescription>
               )}
-            </div>
-            <form action={() => aoApagar(b.id)} className="relative z-10">
+            </ItemContent>
+            {/* Por cima do nome, que cobre a linha inteira. */}
+            <ItemActions className="relative -mr-2">
               <Confirmar
+                acao={() => aoApagar(b.id)}
                 titulo={`Apagar a busca ${nomeBusca(b)}?`}
                 aviso="Os lugares que só ela achou saem de Oportunidades. Quem já está na esteira continua."
                 sim="Apagar busca"
-                className="btn btn-fantasma btn-sm btn-icone text-muted-foreground"
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground"
+                aria-label={`Apagar a busca ${nomeBusca(b)}`}
               >
-                <Trash2 className="size-4" aria-hidden />
-                <span className="sr-only">Apagar a busca {nomeBusca(b)}</span>
+                <Trash2Icon />
               </Confirmar>
-            </form>
-          </li>
+            </ItemActions>
+          </Item>
         );
       })}
-    </ul>
+    </Lista>
   );
 }

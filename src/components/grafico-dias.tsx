@@ -2,6 +2,8 @@
 
 import { useId, useState, type KeyboardEvent, type PointerEvent } from "react";
 
+import { cn } from "@/lib/utils";
+
 export type DiaGasto = { /** 2026-12-14 */ dia: string; total: number; partes: { nome: string; valor: number }[] };
 
 const reais = (n: number) => (n > 0 && n < 0.01 ? "menos de R$ 0,01" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
@@ -47,7 +49,7 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
 
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
-      <div className="tabular-nums relative w-max min-w-8 text-right text-xs text-muted-foreground" aria-hidden>
+      <div className="relative w-max min-w-8 text-right text-xs text-muted-foreground tabular-nums" aria-hidden>
         <span className="invisible">{marcas[0]!.toLocaleString("pt-BR", { minimumFractionDigits: casas })}</span>
         {marcas.map((m) => (
           <span key={m} className="absolute right-0 -translate-y-1/2" style={{ top: `${(1 - m / topo) * 100}%` }}>
@@ -61,7 +63,7 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
         role="group"
         aria-label="Gasto por dia em reais. Use as setas para ver cada dia."
         aria-describedby={d ? id : undefined}
-        className="relative h-40 cursor-default rounded-sm border-b border-input outline-offset-4"
+        className="relative h-40 cursor-default border-b border-input outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         onPointerMove={apontar}
         onPointerDown={apontar}
         onPointerLeave={(e) => e.pointerType === "mouse" && setEm(null)}
@@ -69,20 +71,20 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
         onBlur={() => setEm(null)}
       >
         {marcas.map((m) => (
-          <span key={m} className="absolute inset-x-0 border-t border-border" style={{ top: `${(1 - m / topo) * 100}%` }} />
+          <span key={m} className="absolute inset-x-0 border-t" style={{ top: `${(1 - m / topo) * 100}%` }} />
         ))}
-        <div className="absolute inset-0 flex items-end gap-[2px]">
+        <div className="absolute inset-0 flex items-end gap-0.5">
           {dias.map((x, i) => (
-            <span key={x.dia} className={`mx-auto min-h-px w-full max-w-6 rounded-t-[4px] ${x.total ? "bg-info" : ""} ${em !== null && em !== i ? "opacity-45" : ""}`} style={{ height: `${(x.total / topo) * 100}%` }} />
+            <span key={x.dia} className={cn("mx-auto min-h-px w-full max-w-6 rounded-t-sm", x.total > 0 && "bg-chart-1", em !== null && em !== i && "opacity-45")} style={{ height: `${(x.total / topo) * 100}%` }} />
           ))}
         </div>
         {d && (
-          <div id={id} role="status" className="pointer-events-none absolute bottom-full z-10 mb-2 w-max max-w-full rounded-lg border border-border bg-card px-3 py-2 shadow-[var(--sombra-alta)]" style={{ left: `${centro}%`, transform: `translateX(-${centro}%)` }}>
+          <div id={id} role="status" className="pointer-events-none absolute bottom-full mb-2 w-max max-w-full rounded-lg border bg-popover px-3 py-2 text-popover-foreground shadow-md" style={{ left: `${centro}%`, transform: `translateX(-${centro}%)` }}>
             <p className="text-muted-foreground first-letter:uppercase">{longa(d.dia)}</p>
-            <p className="tabular-nums font-medium">{reais(d.total)}</p>
+            <p className="font-medium tabular-nums">{reais(d.total)}</p>
             {d.partes.length > 1 &&
               d.partes.map((x) => (
-                <p key={x.nome} className="tabular-nums flex justify-between gap-4 text-foreground/80">
+                <p key={x.nome} className="flex justify-between gap-4 tabular-nums">
                   <span>{x.nome}</span>
                   <span>{reais(x.valor)}</span>
                 </p>
@@ -90,9 +92,9 @@ export function GraficoDias({ dias }: { dias: DiaGasto[] }) {
           </div>
         )}
       </div>
-      <div className="tabular-nums relative col-start-2 mt-1.5 h-4 text-xs text-muted-foreground" aria-hidden>
+      <div className="relative col-start-2 mt-1.5 h-4 text-xs text-muted-foreground tabular-nums" aria-hidden>
         {rotulos.map((i, k) => (
-          <span key={i} className={`absolute ${k === 0 ? "" : k === rotulos.length - 1 ? "-translate-x-full" : "-translate-x-1/2"}`} style={{ left: `${k === 0 ? 0 : k === rotulos.length - 1 ? 100 : ((i + 0.5) / n) * 100}%` }}>
+          <span key={i} className={cn("absolute", k === rotulos.length - 1 ? "-translate-x-full" : k > 0 && "-translate-x-1/2")} style={{ left: `${k === 0 ? 0 : k === rotulos.length - 1 ? 100 : ((i + 0.5) / n) * 100}%` }}>
             {i === n - 1 ? "hoje" : curta(dias[i]!.dia)}
           </span>
         ))}
