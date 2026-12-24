@@ -5,7 +5,7 @@
   "description": "Rastro — serviço de busca do Google Maps",
   "type": "module",
   "scripts": {
-    "start": "tsx src/index.ts",
+    "start": "node --import tsx src/index.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
