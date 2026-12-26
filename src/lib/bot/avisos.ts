@@ -28,7 +28,9 @@ export async function avisarDono(texto: string) {
   const cliente = await whatsapp();
   if (!cliente) return false;
   try {
-    const r = await cliente.enviar(numero, texto, { primeira: false, digitandoMs: 500 });
+    // O Baileys só envia para o endereço completo (JID); sem ele o aviso é recusado
+    const destino = (await cliente.verificar(numero)) ?? numero;
+    const r = await cliente.enviar(destino, texto, { primeira: false, digitandoMs: 500 });
     marcarComoDoBot(r.id);
     return true;
   } catch (e) {

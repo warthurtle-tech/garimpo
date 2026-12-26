@@ -237,7 +237,7 @@ export type Marcadores = {
 };
 
 /** Lê [[CHAMAR_DONO]], [[LEAD]], [[COBRAR]], [[ENCERRAR]], [[IGNORAR]] e [[ROTEIRO]] da resposta. */
-/** Valores em reais (centavos) que aparecem num texto ("R$ 497", "R$ 2.997", "R$ 1.234,50"). */
+/** Extrai preços como R$ 997, R$ 2.997 e R$ 1.234,50 e devolve os valores em centavos. */
 export function precosDoTexto(texto: string): Set<number> {
   const s = new Set<number>();
   for (const m of texto.matchAll(/R\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?/g)) s.add(Number(m[1].replace(/\./g, "")) * 100 + Number(m[2] ?? 0));
@@ -281,7 +281,7 @@ export function lerMarcadores(output: string, cobranca: Cobranca = null): Marcad
 
 // ------------------------------------------------------------------ balões
 
-const LINK = /https?:\/\/[^\s)]+/g;
+const LINK = /https?:\/\/[^\s)\]]+/g;
 const chaveLink = (u: string) => u.replace(/[/.,;:!?]+$/, "").replace(/^https?:\/\/(www\.)?/i, "").toLowerCase();
 function distancia(a: string, b: string) {
   const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i]);
@@ -290,19 +290,29 @@ function distancia(a: string, b: string) {
   return d[a.length][b.length];
 }
 
+/** Links, domínios, e-mails e @perfis: o estilo não mexe neles. */
+const INTOCAVEL = /(?:https?:\/\/|www\.|@|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:com|br|dev|app|net|org|site|io)\b)(?:[^\s)\]]*[^\s)\].,;:!?])?/giu;
+
+// \b não serve: para ele "ç" e "í" são fim de palavra, e "praça" virava "paraça"
+const palavra = (p: string, flags = "giu") => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${p})(?![\\p{L}\\p{N}_])`, flags);
+
 /** Estilo combinado: "você" (nunca "tu"), português correto, sem emoji, sem exclamação e sem ponto final. */
-export const estilo = (b: string) =>
-  b
-    .replace(/\btu\b/gi, "você")
-    .replace(/\bteu\b/gi, "seu")
-    .replace(/\bteus\b/gi, "seus")
-    .replace(/\btua\b/gi, "sua")
-    .replace(/\btuas\b/gi, "suas")
-    .replace(/\bcontigo\b/gi, "com você")
-    .replace(/\b([Pp])ra\b/g, "$1ara")
-    .replace(/\b([Pp])ras\b/g, "$1ara as")
-    .replace(/\b([Pp])ros\b/g, "$1ara os")
-    .replace(/\b([Pp])ro\b/g, "$1ara o")
+export const estilo = (b: string) => {
+  const guardados: string[] = [];
+  return b
+    .replace(INTOCAVEL, (m) => `\u0000${guardados.push(m) - 1}\u0000`)
+    .replace(palavra("tu"), "você")
+    .replace(palavra("teu"), "seu")
+    .replace(palavra("teus"), "seus")
+    .replace(palavra("tua"), "sua")
+    .replace(palavra("tuas"), "suas")
+    .replace(palavra("contigo"), "com você")
+    .replace(palavra("([Pp])ra", "gu"), "$1ara")
+    .replace(palavra("([Pp])ras", "gu"), "$1ara as")
+    .replace(palavra("([Pp])ros", "gu"), "$1ara os")
+    .replace(palavra("pro", "gu"), "para o")
+    // "Pro" com maiúscula no meio da frase é nome de plano: só abre no começo
+    .replace(/(?<=(?:^|[.!?])[ \t]*)Pro(?![\p{L}\p{N}_])/gmu, "Para o")
     .replace(/(?<!\p{L})tô(?!\p{L})/gu, "estou")
     .replace(/(?<!\p{L})Tô(?!\p{L})/gu, "Estou")
     .replace(/\ba gente é especializad[oa]s?\b/gi, "somos uma empresa especializada")
@@ -319,7 +329,9 @@ export const estilo = (b: string) =>
     )
     .join("\n")
     .replace(/\n{2,}/g, "\n")
-    .trim();
+    .trim()
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => guardados[Number(i)]);
+};
 
 export type EntradaBaloes = {
   output: string;

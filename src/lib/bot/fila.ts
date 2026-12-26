@@ -40,6 +40,13 @@ export async function agendarBot(negocioId: string, recebidaEm: Date) {
   });
 }
 
+/** Pausar nunca encurta uma pausa que já vale (painel, conversa pessoal). */
+async function fimDaPausa(negocioId: string, horas: number) {
+  const nova = new Date(Date.now() + horas * 3_600_000);
+  const atual = (await db.conversaBot.findUnique({ where: { negocioId }, select: { pausadaAte: true } }))?.pausadaAte;
+  return atual && atual > nova ? { ate: atual, mantida: true } : { ate: nova, mantida: false };
+}
+
 /** O dono escreveu pelo celular. Abordagem nova (o lead nunca respondeu) não pausa; no meio da conversa, o bot sai. */
 export async function donoEscreveu(negocioId: string, abordagem: boolean) {
   const cfg = await configBot();
@@ -51,7 +58,11 @@ export async function donoEscreveu(negocioId: string, abordagem: boolean) {
     });
     return;
   }
-  const ate = new Date(Date.now() + cfg.pausaHoras * 3_600_000);
+  const { ate, mantida } = await fimDaPausa(negocioId, cfg.pausaHoras);
+  if (mantida) {
+    await db.conversaBot.update({ where: { negocioId }, data: { responderEm: null, respondidoAte: new Date() } });
+    return;
+  }
   await db.conversaBot.upsert({
     where: { negocioId },
     create: { negocioId, status: "dono", pausadaAte: ate, pausaMotivo: "Você respondeu pelo celular", respondidoAte: new Date() },
@@ -60,7 +71,7 @@ export async function donoEscreveu(negocioId: string, abordagem: boolean) {
 }
 
 export async function pausarBot(negocioId: string, horas: number, motivo: string, status = "dono") {
-  const ate = new Date(Date.now() + horas * 3_600_000);
+  const { ate } = await fimDaPausa(negocioId, horas);
   await db.conversaBot.upsert({
     where: { negocioId },
     create: { negocioId, status, pausadaAte: ate, pausaMotivo: motivo },

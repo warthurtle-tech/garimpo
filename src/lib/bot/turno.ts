@@ -159,7 +159,7 @@ async function criarLink(negocioId: string, cfg: ConfigBot, cobrar: NonNullable<
 type Enviado = { externoId: string; eventoId: string; em: Date; texto: string; digitando: number };
 
 /** Manda os balões um por vez, com "digitando" e pausa de gente. Confere a ordem e reenvia uma vez se sair trocado. */
-async function enviarBaloes(negocioId: string, destino: string, baloes: string[], cfg: ConfigBot): Promise<{ ok: boolean; motivo?: string; enviados: Enviado[] }> {
+async function enviarBaloes(negocioId: string, destino: string, baloes: string[], cfg: ConfigBot, donoAssumiu: () => Promise<boolean>): Promise<{ ok: boolean; motivo?: string; enviados: Enviado[] }> {
   const autor = BOT(cfg);
   const enviados: Enviado[] = [];
   const um = async (texto: string) => {
@@ -177,6 +177,7 @@ async function enviarBaloes(negocioId: string, destino: string, baloes: string[]
   };
   try {
     for (const b of baloes) {
+      if (await donoAssumiu()) return { ok: true, enviados };
       const e = await um(b);
       enviados.push(e);
       // O "digitando" do próximo balão já acontece na Evolution (delay); aqui só um respiro entre um e outro
@@ -244,6 +245,12 @@ export async function processarConversa(conversaId: string): Promise<string> {
     const anteriores = todos.filter((e) => !novas.has(e.id));
     const destino = n.whatsappJid ?? `${n.whatsapp}@s.whatsapp.net`;
 
+    // Você respondeu (celular ou painel) ou pausou o bot enquanto este turno rodava
+    const donoAssumiu = async () => {
+      const c = await db.conversaBot.findUnique({ where: { id: conv.id }, select: { pausadaAte: true, negocio: { select: { conversaPausada: true } } } });
+      return !c || c.negocio.conversaPausada || (!!c.pausadaAte && c.pausadaAte > new Date());
+    };
+
     // Lê e mostra "digitando" enquanto pensa (como no n8n)
     const cliente = await whatsapp();
     if (ultima.externoId) void cliente?.marcarLida?.(destino, ultima.externoId);
@@ -284,6 +291,7 @@ export async function processarConversa(conversaId: string): Promise<string> {
     // Chegou mensagem nova enquanto pensava: não manda; o próximo turno responde tudo junto
     const nova = await db.evento.findFirst({ where: { negocioId: n.id, tipo: "RESPOSTA_RECEBIDA", criadoEm: { gt: ultima.criadoEm } }, select: { id: true } });
     if (nova) return fim("chegou mensagem nova");
+    if (await donoAssumiu()) return fim("você assumiu a conversa");
 
     // Ações que precisam acontecer antes do texto (link de pagamento)
     let marcas = lerMarcadores(p.output);
@@ -306,16 +314,18 @@ export async function processarConversa(conversaId: string): Promise<string> {
       await espera((1.5 + Math.random() * 2.5) * 1000);
       const outra = await db.evento.findFirst({ where: { negocioId: n.id, tipo: "RESPOSTA_RECEBIDA", criadoEm: { gt: ultima.criadoEm } }, select: { id: true } });
       if (outra) return fim("chegou mensagem nova");
-      envio = await enviarBaloes(n.id, destino, baloes, cfg);
+      if (await donoAssumiu()) return fim("você assumiu a conversa");
+      envio = await enviarBaloes(n.id, destino, baloes, cfg, donoAssumiu);
     }
+    // Assumiu no meio do envio: o status e a pausa que você deixou ficam como estão
+    const assumiu = await donoAssumiu();
     await db.conversaBot.update({
       where: { id: conv.id },
       data: {
         respondidoAte: ultima.criadoEm,
         ...(envio.enviados.length ? { ultimaBotEm: new Date() } : {}),
-        followups: 0,
         // Respondeu de novo: a pausa (dono/pessoal) já venceu e a conversa encerrada foi reaberta pelo cliente
-        status: conv.status === "encerrado" && marcas.encerrar ? "encerrado" : "ativo",
+        ...(assumiu ? {} : { followups: 0, status: conv.status === "encerrado" && marcas.encerrar ? "encerrado" : "ativo" }),
         aviso: envio.ok ? (p.notas.length ? p.notas.join(" ") : null) : envio.motivo,
       },
     });
