@@ -4,10 +4,12 @@ import { Aviso, BotaoLink, Cabecalho } from "@/components/blocos";
 import { BuscaRastro } from "@/components/busca-rastro";
 import { db } from "@/lib/db";
 import { fontesLigadas } from "@/lib/rastro";
+import { exigirUsuario } from "@/lib/sessao";
 
 export const metadata = { title: "Rastro" };
 
 export default async function Rastro() {
+  await exigirUsuario();
   const [fontes, achados] = await Promise.all([fontesLigadas(), db.achado.count()]);
   return (
     <div className="max-w-225">

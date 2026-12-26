@@ -10,6 +10,7 @@ import { NovoTermo } from "@/components/novo-termo";
 import { Testador } from "@/components/testador";
 import { Badge } from "@/components/ui/badge";
 import { db } from "@/lib/db";
+import { exigirUsuario } from "@/lib/sessao";
 import { semAcento } from "@/lib/texto";
 
 export const metadata = { title: "Lista negra" };
@@ -17,6 +18,7 @@ export const metadata = { title: "Lista negra" };
 type Item = { id: string; termo: string; tipo: string; substituicao: string | null; motivo: string | null; ativo: boolean };
 
 export default async function ListaNegra({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  await exigirUsuario();
   const { q = "" } = await searchParams;
   const itens: Item[] = await db.itemListaNegra.findMany({ orderBy: [{ ativo: "desc" }, { criadoEm: "asc" }] });
   const busca = semAcento(q.trim());

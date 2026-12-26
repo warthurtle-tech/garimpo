@@ -10,6 +10,7 @@ import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { renderizarPrevia } from "@/lib/previas";
 import { resumoPorPrevia, tipoDoLink, type ResumoRastreio } from "@/lib/rastreamento";
+import { exigirUsuario } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Visitas" };
@@ -27,6 +28,7 @@ function tempo(s: number | null | undefined) {
 }
 
 export default async function Visitas({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
+  await exigirUsuario();
   const { p: escolhida } = await searchParams;
   const previas = await db.previa.findMany({
     where: { status: { not: "DESCARTADA" } },

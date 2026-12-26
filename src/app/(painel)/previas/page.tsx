@@ -11,6 +11,7 @@ import { configPages } from "@/lib/cloudflare-pages";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { garantirModelosProntos } from "@/lib/semente";
+import { exigirUsuario } from "@/lib/sessao";
 import { SLUG_MODELO_IA } from "@/lib/sites/gerar";
 import { situacaoPrevia } from "@/lib/situacao";
 import { semAcento } from "@/lib/texto";
@@ -39,6 +40,7 @@ function grupo(p: PreviaCurta, agora: Date) {
 type Busca = { ver?: string; f?: string; q?: string; n?: string };
 
 export default async function Previas({ searchParams }: { searchParams: Promise<Busca> }) {
+  await exigirUsuario();
   await garantirModelosProntos();
   const p = await searchParams;
   const modelos = p.ver === "modelos";

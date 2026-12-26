@@ -9,6 +9,7 @@ import { ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { AREAS, ROTAS } from "@/lib/catalogo-api";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
+import { exigirUsuario } from "@/lib/sessao";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "API e chaves" };
@@ -16,6 +17,7 @@ export const metadata = { title: "API e chaves" };
 const NOME_AREA: Record<string, string> = { negocios: "Negócios", previas: "Prévias", "lista-negra": "Lista negra", cobrancas: "Cobranças", ia: "IA e voz", conexoes: "Conexões" };
 
 export default async function Chaves() {
+  await exigirUsuario();
   const [chaves, base] = await Promise.all([db.chaveApi.findMany({ orderBy: [{ ativa: "desc" }, { criadoEm: "desc" }] }), enderecoPublico()]);
   const pedido = `Você opera a prospecção pelo sistema em ${base}.\n1. Leia GET ${base}/api/v1 (o mapa da API) e GET ${base}/api/v1/skills?conteudo=1.\n2. Siga a skill 00-operador-garimpo e as de prospecção.\n3. Use sempre o header Authorization: Bearer <CHAVE>.`;
   const teste = `curl ${base}/api/v1 -H "Authorization: Bearer gar_..."`;

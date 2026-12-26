@@ -27,6 +27,7 @@ import { db } from "@/lib/db";
 import { AGENTES, brl, ETAPAS, NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
 import { iaLigada } from "@/lib/ia/modelo";
 import { marcacoes, VARIAVEIS } from "@/lib/modelos";
+import { exigirUsuario } from "@/lib/sessao";
 import { retomarFila } from "@/lib/sites/fila";
 import { situacaoSites } from "@/lib/sites/montador";
 import { cobrancaAberta, situacaoCobranca, situacaoPrevia } from "@/lib/situacao";
@@ -35,6 +36,7 @@ import { enderecoCurto } from "@/lib/texto";
 import { cn } from "@/lib/utils";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  await exigirUsuario();
   const n = await db.negocio.findUnique({ where: { id: (await params).id }, select: { nome: true } });
   return { title: n?.nome ?? "Negócio" };
 }
@@ -52,6 +54,7 @@ const DE_ONDE: Record<string, string> = {
 };
 
 export default async function Negocio({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ja?: string }> }) {
+  await exigirUsuario();
   const { id } = await params;
   const { ja } = await searchParams;
   const n = await db.negocio.findUnique({

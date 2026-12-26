@@ -19,6 +19,7 @@ import { ativo, configConversa } from "@/lib/config";
 import { db } from "@/lib/db";
 import { diasPorExtenso } from "@/lib/dias";
 import { NOME_ETAPA, type Etapa } from "@/lib/etapas";
+import { exigirUsuario } from "@/lib/sessao";
 import { numeroLegivel } from "@/lib/telefone";
 import { situacaoWhatsapp } from "@/lib/whatsapp";
 
@@ -34,6 +35,7 @@ const ABAS = [
 const POR_VEZ = 20;
 
 export default async function PaginaBot({ searchParams }: { searchParams: Promise<{ ver?: string; n?: string }> }) {
+  await exigirUsuario();
   const { ver, n } = await searchParams;
   const aba = ABAS.find((a) => a.id === ver)?.id ?? "ajustes";
   const cfg = await configBot();

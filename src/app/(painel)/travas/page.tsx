@@ -15,6 +15,7 @@ import { gastoDeHojeUsd, lerPrecos } from "@/lib/custos";
 import { db } from "@/lib/db";
 import { diasPorExtenso } from "@/lib/dias";
 import { inicioDoDia } from "@/lib/regras";
+import { exigirUsuario } from "@/lib/sessao";
 import { numeroLegivel } from "@/lib/telefone";
 import { dentroDoHorario, lerTravas, type IdTrava } from "@/lib/travas";
 
@@ -65,6 +66,7 @@ function DeAte({ min, max, nomes, unidade, minimo }: { min: number; max: number;
 }
 
 export default async function PaginaTravas() {
+  await exigirUsuario();
   const [t, hoje, iaHoje, usd, precos, bot] = await Promise.all([
     lerTravas(),
     enviosDeHoje(),

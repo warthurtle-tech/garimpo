@@ -3,6 +3,7 @@ import { Cabecalho, Caixa, Campo } from "@/components/blocos";
 import { Enviar, Form } from "@/components/cliente";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { exigirUsuario } from "@/lib/sessao";
 
 export const metadata = { title: "Criar skill" };
 
@@ -20,7 +21,8 @@ description: Quando a IA deve usar esta skill, numa frase.
 - ...
 `;
 
-export default function NovaSkill() {
+export default async function NovaSkill() {
+  await exigirUsuario();
   return (
     <div className="max-w-215">
       <Cabecalho titulo="Criar skill" voltar={{ href: "/skills", texto: "Skills" }} />

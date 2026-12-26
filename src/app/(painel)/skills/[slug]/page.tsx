@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/lib/db";
 import { nomeSkill } from "@/lib/nome-skill";
+import { exigirUsuario } from "@/lib/sessao";
 import type { Referencia } from "@/lib/skills";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -17,6 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function Skill({ params }: { params: Promise<{ slug: string }> }) {
+  await exigirUsuario();
   const { slug } = await params;
   const s = await db.skill.findUnique({ where: { slug } });
   if (!s) notFound();

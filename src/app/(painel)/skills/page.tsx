@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { db } from "@/lib/db";
 import { nomeSkill } from "@/lib/nome-skill";
+import { exigirUsuario } from "@/lib/sessao";
 import { REPO_PADRAO } from "@/lib/skills";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,7 @@ export const metadata = { title: "Skills" };
 const ORIGEM: Record<string, string> = { pasta: "Da pasta do projeto", github: "Do GitHub", api: "Criada por um agente", painel: "Escrita aqui" };
 
 export default async function Skills() {
+  await exigirUsuario();
   const skills = await db.skill.findMany({ orderBy: { slug: "asc" }, select: { id: true, slug: true, nome: true, descricao: true, ativa: true, origem: true } });
   const ligadas = skills.filter((s) => s.ativa).length;
   return (

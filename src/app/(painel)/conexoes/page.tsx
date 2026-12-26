@@ -11,6 +11,7 @@ import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/i
 import { GRUPOS, type GrupoId } from "@/lib/catalogo";
 import { enderecoPublico, resumoIntegracoes } from "@/lib/config";
 import { db } from "@/lib/db";
+import { exigirUsuario } from "@/lib/sessao";
 import { configSites, lerMontador, soltarParados } from "@/lib/sites/montador";
 import { numeroLegivel } from "@/lib/telefone";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ const ORDEM: GrupoId[] = ["whatsapp", "ia", "checkout", "rastro", "publicacao", 
 const LISTA = ORDEM.map((id) => GRUPOS.find((x) => x.id === id)!);
 
 export default async function Conexoes({ searchParams }: { searchParams: Promise<{ g?: string; p?: string }> }) {
+  await exigirUsuario();
   const { g, p } = await searchParams;
   const aberto = LISTA.find((x) => x.id === g);
   // No monitor a lista fica ao lado e sempre há um grupo aberto; no celular, sem escolha, só a lista.

@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import type { StatusSite } from "@/lib/briefing";
 import { brl, NOME_MOTIVO, type Motivo } from "@/lib/etapas";
 import { iaLigada } from "@/lib/ia/modelo";
+import { exigirUsuario } from "@/lib/sessao";
 import { retomarFila } from "@/lib/sites/fila";
 import { situacaoSites } from "@/lib/sites/montador";
 
@@ -18,6 +19,7 @@ export const metadata = { title: "Esteira" };
 export const maxDuration = 300;
 
 export default async function Esteira({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  await exigirUsuario();
   const { q } = await searchParams;
   await retomarFila();
   const sites = await situacaoSites(!!(await iaLigada()));

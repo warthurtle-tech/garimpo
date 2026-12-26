@@ -1,5 +1,6 @@
 import { ListaPedagio, type ItemPedagio } from "@/components/pedagio";
 import { Cabecalho } from "@/components/blocos";
+import { exigirUsuario } from "@/lib/sessao";
 
 export const metadata = { title: "Pedágio" };
 
@@ -18,7 +19,8 @@ const ITENS: ItemPedagio[] = [
   { id: "grupo", marca: "whatsapp", titulo: "Entrar na comunidade do X", texto: "O grupo no WhatsApp de quem constrói em público.", acao: "Entrar", link: "https://chat.whatsapp.com/GBKvnYBUEaaBqsJtzibh4r?s=cl&p=i&iam=2" },
 ];
 
-export default function Pedagio() {
+export default async function Pedagio() {
+  await exigirUsuario();
   return (
     <div className="max-w-180">
       <Cabecalho titulo="Pedágio" sub="O Garimpo é aberto e grátis para sempre. O pedágio é outro: não custa nada e ajuda quem faz e quem está começando." />

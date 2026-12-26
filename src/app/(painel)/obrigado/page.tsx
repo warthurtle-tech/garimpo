@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { lerAtualizacao, lerEstrelas, REPO } from "@/lib/comunidade";
 import { NOVIDADES } from "@/lib/novidades";
+import { exigirUsuario } from "@/lib/sessao";
 
 export const metadata = { title: "Obrigado e novidades" };
 export const dynamic = "force-dynamic";
@@ -14,7 +15,8 @@ export const dynamic = "force-dynamic";
 const POR_QUE = "Cada uma faz mais gente achar o projeto.";
 const TOPICOS = "flex list-disc flex-col gap-1.5 pl-4 marker:text-muted-foreground";
 
-export default function Obrigado() {
+export default async function Obrigado() {
+  await exigirUsuario();
   return (
     <div className="max-w-180">
       <Cabecalho titulo="Obrigado e novidades" sub="O Garimpo é aberto e grátis. Obrigado a cada pessoa que ajuda a manter ele andando." />
