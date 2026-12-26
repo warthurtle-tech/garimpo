@@ -8,7 +8,7 @@ description: Sistema completo de prospecção fria multi-canal (WhatsApp, Linked
 A prospecção fria tem um único objetivo na primeira mensagem: **conseguir uma resposta humana honesta**. Ela não existe para explicar seu produto inteiro, mandar portfólio ou fechar venda no primeiro contato.
 
 ## Ordens Diretas ao Agente (Execução Obrigatória)
-1. **Leia a configuração da operação primeiro:** identifique oferta principal, opção menor (Plano B), frase de valor verdadeira, público-alvo e canal ativo na skill `06-lista-negra-e-governanca`. Se algum dado essencial faltar, pergunte ao usuário em vez de inventar.
+1. **Leia a configuração da operação primeiro:** identifique a oferta principal e o público-alvo em `GET /api/v1/oferta`; a opção menor (Plano B), a frase de valor verdadeira e o canal ativo estão na skill `06-lista-negra-e-governanca`. Se algum dado essencial faltar, pergunte ao usuário em vez de inventar.
 2. **Proibido vender na primeira mensagem:** não envie link de site, catálogo, PDF, preço, cupom ou pedido de reunião de 30 minutos no primeiro toque.
 3. **Passe pela Lista Negra de Jargões (Skill 06):** antes de mostrar ou enviar qualquer mensagem, liste mentalmente cada expressão banida e bloqueie se houver correspondência. Reescreva como uma pessoa real digitando no celular ou escrevendo um e-mail curto.
 4. **Passe pela Lista Negra de Contatos (Skill 06):** nunca gere rascunho para contato, domínio, cidade ou nicho bloqueado.

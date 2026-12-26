@@ -55,7 +55,7 @@ Abra **http://localhost:3000**. A primeira tela cria a sua conta (nome, e-mail, 
 
 > Sem paciência? `npm install && npm run dev` já funciona com banco local, sem setup nenhum. Rastro e WhatsApp você liga depois.
 
-**Já tem o Garimpo instalado?** Pare o sistema, faça uma cópia da pasta `dados` e rode `git pull && npm install && npm run setup && npm run tudo`. O banco não é mexido, só ganha colunas e tabelas novas. A página **Obrigado e novidades** avisa quando sai versão nova.
+**Já tem o Garimpo instalado?** Pare o sistema, faça uma cópia da pasta `dados` e rode `git pull && npm install && npm run setup && npm run tudo`. Em produção, troque o `npm run tudo` por `npm run build` e reinicie o sistema. O banco não é mexido, só ganha colunas e tabelas novas. A página **Obrigado e novidades** avisa quando sai versão nova.
 
 ## Atualizações
 
@@ -112,7 +112,7 @@ O link que vai para o cliente passa a ser o do Cloudflare, e descartar a prévia
 | Seu computador, VPS | SQLite (arquivo em `dados/`) | `file:./dados/garimpo.db` |
 | Vercel, ou quer na nuvem | Postgres (Supabase, Neon…) | `postgresql://usuario:senha@host:5432/postgres` |
 
-Trocou a URL? Rode `npm run db` (gera o cliente e cria as tabelas).
+Trocou a URL? Rode `npm run db` (gera o cliente e cria as tabelas). Em produção, rode também `npm run build` e reinicie: o que está no ar foi feito para o banco antigo.
 
 **Supabase:** Project Settings → Database → Connection string → URI.
 
@@ -142,6 +142,8 @@ docker compose up -d
 3. Deploy. Abra o site e crie a conta.
 
 O Rastro (navegador) e o WhatsApp por QR precisam de uma máquina ligada: rode-os no seu computador ou numa VPS e informe o endereço em **Conexões**. Ou use Evolution, Meta ou Z-API no WhatsApp, que não precisam de nada rodando.
+
+> **O que não funciona só com a Vercel:** o **bot** (respostas, retomadas e prospecção), porque o relógio dele precisa de uma máquina sempre ligada; e guardar **áudios e fotos dos leads**, porque o disco é apagado sozinho (a transcrição fica). Para usar tudo, prefira o Docker ou uma VPS.
 
 ## Modelos de prévia
 
@@ -198,7 +200,7 @@ Em **Conexões**, cada provedor mostra o endereço para colar no painel dele. Se
 | `npm run tudo` | sistema + Rastro + WhatsApp juntos (`-- --prod` em produção) |
 | `npm run dev` | só o sistema, em desenvolvimento |
 | `npm run build && npm start` | produção |
-| `npm run db` | aplica o banco depois de trocar a `DATABASE_URL` |
+| `npm run db` | aplica o banco depois de trocar a `DATABASE_URL` (em produção, `npm run build` em seguida) |
 | `npm run senha` | troca a senha de alguém direto no banco |
 
 ## Problemas comuns

@@ -1,5 +1,5 @@
 # docker compose up -d  → sistema em http://localhost:3000
-# Antes: rode `npm run setup` uma vez (gera o .env com os tokens) ou copie .env.example para .env.
+# Antes: rode `npm run setup` uma vez (gera o .env com os tokens) ou copie .env.example para .env e preencha APP_SECRET e os três tokens.
 services:
   sistema:
     build:

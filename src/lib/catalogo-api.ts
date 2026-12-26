@@ -78,6 +78,8 @@ export const ROTAS: RotaApi[] = [
   { area: "conexoes", metodo: "POST", caminho: "/api/v1/conexoes/{grupo}/{provedor}/testar", faz: "Testa as chaves salvas." },
   { area: "sistema", metodo: "GET", caminho: "/api/v1/sistema", faz: "Nome, endereço público e números da semana." },
   { area: "sistema", metodo: "PUT", caminho: "/api/v1/sistema", faz: "Muda nome do sistema, endereço público e validade das prévias.", corpo: { nomeSistema: "Garimpo", appUrl: "https://…", validadePreviaDias: 30 } },
+  { area: "sistema", metodo: "GET", caminho: "/api/v1/oferta", faz: "O que o dono vende: ramo, descrição e para quem. Leia antes de escrever qualquer mensagem." },
+  { area: "sistema", metodo: "PUT", caminho: "/api/v1/oferta", faz: "Muda o que o dono vende.", corpo: { tipo: "site|marketing|social|sistema|produto|servico|outro", descricao: "Site de 1 página com WhatsApp, entregue em 3 dias", publico: "clínicas da minha cidade" } },
   { area: "sistema", metodo: "POST", caminho: "/api/v1/sistema/senha", faz: "Troca a senha de um usuário do painel (exige a senha atual).", corpo: { email: "voce@email.com", senhaAtual: "…", novaSenha: "…" } },
 ];
 
@@ -93,5 +95,5 @@ export const AREAS: Record<string, string> = {
   conexoes: "Chaves de checkout, WhatsApp, Rastro, e-mail, IA, transcrição e voz.",
   travas: "Cada trava liga e desliga sozinha: pausa, modo teste, limites, horário, IA e teto de gasto.",
   custos: "Gasto com IA, transcrição e voz, e o que os agentes externos reportam.",
-  sistema: "Ajustes gerais e senha.",
+  sistema: "Ajustes gerais, o que o dono vende e senha.",
 };
