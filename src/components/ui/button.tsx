@@ -25,11 +25,8 @@ const buttonVariants = cva(
         sm: "h-8 gap-1.5 rounded-md px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 pointer-coarse:h-9.5",
         lg: "h-10 gap-1.5 px-5 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4 pointer-coarse:h-11",
         icon: "size-9 pointer-coarse:size-11",
-        "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),8px)] in-data-[slot=button-group]:rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm":
           "size-8 rounded-md pointer-coarse:size-9.5",
-        "icon-lg": "size-10 pointer-coarse:size-11",
       },
     },
     defaultVariants: {

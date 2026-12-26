@@ -40,7 +40,7 @@ export function Menu({ nomeSistema, usuario, grupos, sair }: { nomeSistema: stri
   const daqui = (href: string) => (href === "/" ? caminho === "/" : caminho === href || caminho.startsWith(`${href}/`));
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar>
       <SidebarHeader className="h-14 flex-row items-center">
         <Link href="/" onClick={() => setOpenMobile(false)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1 font-semibold group-data-[collapsible=icon]:hidden">
           <Marca tamanho={24} />

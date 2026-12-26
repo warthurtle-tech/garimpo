@@ -5,7 +5,7 @@ import { Toast as ToastPrimitive } from "@base-ui/react/toast"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { XIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import { XIcon, CircleCheckIcon, OctagonXIcon } from "lucide-react"
 
 const toast = ToastPrimitive.createToastManager()
 
@@ -80,19 +80,6 @@ function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
   )
 }
 
-function ToastDescription({
-  className,
-  ...props
-}: ToastPrimitive.Description.Props) {
-  return (
-    <ToastPrimitive.Description
-      data-slot="toast-description"
-      className={cn("text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
 function ToastAction({
   className,
   render = <Button variant="outline" size="sm" />,
@@ -141,27 +128,9 @@ function ToastIcon({ type }: { type: string | undefined }) {
     )
   }
 
-  if (type === "info") {
-    icon = (
-      <InfoIcon className="text-info" aria-hidden="true" />
-    )
-  }
-
-  if (type === "warning") {
-    icon = (
-      <TriangleAlertIcon className="text-warning" aria-hidden="true" />
-    )
-  }
-
   if (type === "error") {
     icon = (
       <OctagonXIcon className="text-destructive" aria-hidden="true" />
-    )
-  }
-
-  if (type === "loading") {
-    icon = (
-      <Loader2Icon className="animate-spin" aria-hidden="true" />
     )
   }
 
@@ -188,7 +157,6 @@ function ToastList() {
         <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <ToastTitle />
-          <ToastDescription />
         </div>
         <ToastAction />
         <ToastClose />
@@ -214,21 +182,15 @@ function Toaster({
   )
 }
 
-const createToastManager = ToastPrimitive.createToastManager
-const useToastManager = ToastPrimitive.useToastManager
-
 export {
   Toaster,
   Toast,
   ToastAction,
   ToastClose,
   ToastContent,
-  ToastDescription,
   ToastPortal,
   ToastProvider,
   ToastTitle,
   ToastViewport,
-  createToastManager,
   toast,
-  useToastManager,
 }
