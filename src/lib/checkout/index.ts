@@ -214,10 +214,38 @@ export async function criarCobranca(c: NovaCobranca, req?: Request) {
   return { ...cobranca, link: `${base}/pagar/${token}` };
 }
 
+/** Fecha o link no provedor. Pix direto não tem como ser cancelado. */
+async function fecharNoProvedor(c: { provedor: string; externoId: string | null }) {
+  const v = await integracao("checkout", c.provedor);
+  if (!v || !c.externoId) return;
+  const id = encodeURIComponent(c.externoId);
+  let r: Response;
+  if (c.provedor === "stripe") r = await fetch(`https://api.stripe.com/v1/checkout/sessions/${id}/expire`, { method: "POST", headers: { authorization: `Bearer ${v.secretKey}` }, signal: AbortSignal.timeout(20_000) });
+  else if (c.provedor === "asaas") r = await fetch(`${baseAsaas(v)}/paymentLinks/${id}`, { method: "DELETE", headers: { access_token: String(v.apiKey), "user-agent": "garimpo" }, signal: AbortSignal.timeout(20_000) });
+  else if (c.provedor === "mercadopago")
+    r = await fetch(`https://api.mercadopago.com/checkout/preferences/${id}`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${v.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ expires: true, expiration_date_to: new Date().toISOString() }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  else return;
+  if (!r.ok) throw new Error(`${c.provedor} respondeu ${r.status}: ${(await r.text()).slice(0, 300)}`);
+}
+
+/** Cancela aqui e fecha o link no provedor. Se mesmo assim o dinheiro cair, o webhook registra. */
+export async function cancelar(cobrancaId: string) {
+  const r = await db.cobranca.updateMany({ where: { id: cobrancaId, status: { notIn: ["PAGA", "CANCELADA"] } }, data: { status: "CANCELADA" } });
+  if (!r.count) return;
+  const c = await db.cobranca.findUniqueOrThrow({ where: { id: cobrancaId }, select: { provedor: true, externoId: true } });
+  await fecharNoProvedor(c).catch((e) => console.error("[checkout] cancelada aqui, mas o link não fechou no provedor:", e instanceof Error ? e.message : e));
+}
+
 /** Pergunta ao provedor se já foi pago; se sim, confirma. */
 export async function conferirPagamento(cobrancaId: string, pista?: { pagamentoId?: string }) {
   const c = await db.cobranca.findUnique({ where: { id: cobrancaId } });
-  if (!c || c.status === "PAGA" || c.status === "CANCELADA") return c?.status === "PAGA";
+  // Cancelada também é conferida: o cliente pode ter pago um Pix ou um link que já estava aberto
+  if (!c || c.status === "PAGA") return !!c;
   const v = await integracao("checkout", c.provedor);
   if (!v) return false;
   let pago = false;
@@ -233,17 +261,19 @@ export async function conferirPagamento(cobrancaId: string, pista?: { pagamentoI
 }
 
 export async function confirmarPagamento(cobrancaId: string, como: "provedor" | "manual") {
-  const r = await db.cobranca.updateMany({ where: { id: cobrancaId, status: { notIn: ["PAGA", "CANCELADA"] } }, data: { status: "PAGA", pagaEm: new Date() } });
+  // Dinheiro confirmado pelo provedor entra mesmo em cobrança cancelada; à mão, não
+  const cancelada = como === "provedor" && (await db.cobranca.findUnique({ where: { id: cobrancaId }, select: { status: true } }))?.status === "CANCELADA";
+  const r = await db.cobranca.updateMany({ where: { id: cobrancaId, status: { notIn: cancelada ? ["PAGA"] : ["PAGA", "CANCELADA"] } }, data: { status: "PAGA", pagaEm: new Date() } });
   if (!r.count) return false;
   const c = await db.cobranca.findUniqueOrThrow({ where: { id: cobrancaId } });
   if (c.negocioId) {
     const n = await db.negocio.findUnique({ where: { id: c.negocioId }, select: { valorFechado: true, etapa: true } });
-    await registrarEvento({ negocioId: c.negocioId, agente: "CHECKOUT", tipo: "PAGAMENTO", texto: `Pagou ${brl(c.valor)} (${c.titulo})${como === "manual" ? " · confirmado à mão" : ""}` });
+    await registrarEvento({ negocioId: c.negocioId, agente: "CHECKOUT", tipo: "PAGAMENTO", texto: `Pagou ${brl(c.valor)} (${c.titulo})${como === "manual" ? " · confirmado à mão" : ""}${cancelada ? " · a cobrança estava cancelada" : ""}` });
     // Já em produção ou entregue: só soma o valor, não volta a etapa.
     if (n?.etapa === "PRODUCAO" || n?.etapa === "ENTREGUE") await db.negocio.update({ where: { id: c.negocioId }, data: { valorFechado: (n.valorFechado ?? 0) + c.valor } });
     else await moverEtapa(c.negocioId, "FECHADO", { agente: "CHECKOUT" }, { valorFechado: (n?.valorFechado ?? 0) + c.valor });
     await import("@/lib/bot/avisos").then((m) => m.avisarPagamento(c.negocioId!, `${c.titulo} · ${brl(c.valor)}`)).catch(() => null);
   }
-  await enviarEmailAdmin(`Pagamento recebido: ${brl(c.valor)}`, `<p><b>${c.titulo}</b> foi pago${c.nomeCliente ? ` por ${c.nomeCliente}` : ""}${c.email ? ` (${c.email})` : ""}.</p>`).catch(() => null);
+  await enviarEmailAdmin(`Pagamento recebido: ${brl(c.valor)}`, `<p><b>${c.titulo}</b> foi pago${c.nomeCliente ? ` por ${c.nomeCliente}` : ""}${c.email ? ` (${c.email})` : ""}.</p>${cancelada ? "<p>Atenção: essa cobrança estava cancelada.</p>" : ""}`).catch(() => null);
   return true;
 }

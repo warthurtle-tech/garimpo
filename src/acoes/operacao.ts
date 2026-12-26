@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import type { Resultado } from "@/components/cliente";
-import { confirmarPagamento, criarCobranca } from "@/lib/checkout";
+import { cancelar, confirmarPagamento, criarCobranca } from "@/lib/checkout";
 import { salvarConversa } from "@/lib/config";
 import { EnvioBloqueado, enviarMensagem } from "@/lib/conversa";
 import { db } from "@/lib/db";
@@ -504,6 +504,6 @@ export async function marcarPaga(id: string) {
 
 export async function cancelarCobranca(id: string) {
   await exigirUsuario();
-  await db.cobranca.updateMany({ where: { id, status: { not: "PAGA" } }, data: { status: "CANCELADA" } });
+  await cancelar(id);
   revalidatePath("/cobrancas");
 }

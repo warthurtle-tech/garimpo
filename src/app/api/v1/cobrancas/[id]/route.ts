@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { corpo, ErroApi, ok, rota } from "@/lib/api";
-import { confirmarPagamento, conferirPagamento } from "@/lib/checkout";
+import { cancelar, confirmarPagamento, conferirPagamento } from "@/lib/checkout";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 
@@ -17,6 +17,6 @@ export const GET = rota<{ id: string }>(async (req, _, { id }) => {
 export const PATCH = rota<{ id: string }>(async (req, _, { id }) => {
   const { status } = await corpo(req, z.object({ status: z.enum(["PAGA", "CANCELADA"]) }));
   if (status === "PAGA") await confirmarPagamento(id, "manual");
-  else await db.cobranca.updateMany({ where: { id, status: { not: "PAGA" } }, data: { status: "CANCELADA" } });
+  else await cancelar(id);
   return ok({ cobranca: await db.cobranca.findUnique({ where: { id } }) });
 });

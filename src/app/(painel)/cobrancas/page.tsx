@@ -13,6 +13,7 @@ import { provedor } from "@/lib/catalogo";
 import { ativo, enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { brl } from "@/lib/etapas";
+import { exigirUsuario } from "@/lib/sessao";
 import { cobrancaAberta, situacaoCobranca } from "@/lib/situacao";
 
 export const metadata = { title: "Cobranças" };
@@ -23,6 +24,7 @@ const buscar = () => db.cobranca.findMany({ orderBy: { criadoEm: "desc" }, take:
 type Cobranca = Awaited<ReturnType<typeof buscar>>[number];
 
 export default async function Cobrancas() {
+  await exigirUsuario();
   const agora = new Date();
   const [lista, checkout, base, pagas, abertas, total] = await Promise.all([
     buscar(),
@@ -142,7 +144,7 @@ function Grupo({ titulo, lista, base, agora }: { titulo: string; lista: Cobranca
                     !encerrada && {
                       rotulo: "Cancelar cobrança",
                       acao: cancelarCobranca.bind(null, c.id),
-                      confirmar: { titulo: `Cancelar a cobrança de ${brl(c.valor)}?`, aviso: `O link de ${quem} para de receber. Para cobrar de novo, gere outro.`, sim: "Cancelar cobrança" },
+                      confirmar: { titulo: `Cancelar a cobrança de ${brl(c.valor)}?`, aviso: c.provedor === "pix_manual" ? `A página do link de ${quem} fecha, mas um Pix já copiado ainda pode ser pago: confira o extrato. Para cobrar de novo, gere outro.` : `O link de ${quem} é fechado. Para cobrar de novo, gere outro.`, sim: "Cancelar cobrança" },
                     },
                   ]}
                 />
