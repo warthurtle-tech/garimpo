@@ -27,7 +27,7 @@ Você não precisa de CRM caro para começar. Um banco relacional simples (Postg
 | **`execucoes_log`** | `ts`, `lead_id`, `acao`, `status_http`, `erro` | Auditoria em JSONL para medir taxa de resposta por nicho/abertura |
 
 ### Máquina de Estados (Etapas do Funil)
-`ENCONTRADO` -> `CONTATO_FEITO` -> `RESPONDEU` -> `DIAGNOSTICO` -> `PROPOSTA` -> `FECHADO_GANHO` | `PERDIDO` | `LISTA_NEGRA`
+`ENCONTRADO` -> `PREVIA_PRONTA` -> `CONTATADO` -> `RESPONDEU` -> `BRIEFING` -> `PREVIA_ENVIADA` -> `NEGOCIANDO` -> `FECHADO` -> `PRODUCAO` -> `ENTREGUE` | `DESCARTADO`
 
 ---
 

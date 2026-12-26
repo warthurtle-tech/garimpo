@@ -4,7 +4,6 @@
  * Para quando você esqueceu a senha e o e-mail ainda não está configurado.
  */
 import { randomBytes, scryptSync } from "node:crypto";
-import { mkdirSync } from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
 
@@ -26,7 +25,6 @@ const hash = `scrypt.${salt.toString("base64url")}.${scryptSync(senha.normalize(
 
 let mudou = 0;
 if (url.startsWith("file:")) {
-  mkdirSync("dados", { recursive: true });
   const { default: Database } = await import("better-sqlite3");
   const db = new Database(url.replace(/^file:/, ""));
   mudou = db.prepare('UPDATE "Usuario" SET "senhaHash" = ?, "versaoSessao" = "versaoSessao" + 1 WHERE "email" = ?').run(hash, email).changes;

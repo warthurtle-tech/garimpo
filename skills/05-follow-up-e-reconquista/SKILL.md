@@ -45,16 +45,20 @@ Pessoas ocupadas respondem mais rápido quando você dá a elas o direito de diz
 
 ---
 
-## 3. Registro de Funil (8 Etapas Padrão)
-Mantenha cada contato em apenas 1 etapa clara para nunca perder o controle da fila:
+## 3. Registro de Funil (as etapas do Garimpo)
+Mantenha cada contato em apenas 1 etapa para nunca perder o controle da fila. São os nomes que `POST /api/v1/negocios/{id}/etapa` aceita:
 1. `ENCONTRADO` (pesquisado e aprovado na governança)
-2. `CONTATO_FEITO` (1ª mensagem enviada)
-3. `RESPONDEU` (resposta humana real confirmada)
-4. `DIAGNOSTICO / PREVIA` (dor confirmada ou exemplo enviado)
-5. `PROPOSTA / NEGOCIACAO` (valor e condições apresentados)
-6. `FECHADO_GANHO` (pagamento confirmado)
-7. `PERDIDO` (com motivo real registrado)
-8. `LISTA_NEGRA` (opt-out definitivo)
+2. `PREVIA_PRONTA` (tem prévia esperando envio)
+3. `CONTATADO` (1ª mensagem enviada)
+4. `RESPONDEU` (resposta humana real confirmada)
+5. `BRIEFING` (dor confirmada, briefing da prévia coletado)
+6. `PREVIA_ENVIADA` (recebeu o exemplo)
+7. `NEGOCIANDO` (valor e condições apresentados)
+8. `FECHADO` (pagamento confirmado)
+9. `PRODUCAO` e `ENTREGUE` (trabalho em andamento e entregue)
+10. `DESCARTADO` (com motivo real registrado)
+
+Opt-out definitivo não é etapa: é a lista negra.
 
 ---
 

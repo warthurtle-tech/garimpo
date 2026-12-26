@@ -8,6 +8,7 @@
  *   node scripts/db.mjs --se-preciso gera/aplica só se o banco mudou (npm run dev)
  */
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -36,7 +37,8 @@ const schema = base.replace(`provider = "__PROVEDOR__"`, `provider = "${provedor
 const anterior = existsSync("prisma/schema.prisma") ? readFileSync("prisma/schema.prisma", "utf8") : "";
 const marca = "dados/.banco";
 const ultimo = existsSync(marca) ? readFileSync(marca, "utf8") : "";
-const assinatura = `${provedor}|${url}|${schema.length}|${hash(schema)}`;
+// Só o hash: a DATABASE_URL tem a senha do banco, e dados/ é a pasta do backup.
+const assinatura = createHash("sha256").update(`${url}\n${schema}`).digest("hex");
 const clienteExiste = existsSync("src/generated/prisma/client.ts");
 
 if (schema !== anterior) writeFileSync("prisma/schema.prisma", schema);
@@ -54,9 +56,3 @@ rodar("npx prisma generate");
 rodar("npx prisma db push");
 mkdirSync("dados", { recursive: true });
 writeFileSync(marca, assinatura);
-
-function hash(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
-}

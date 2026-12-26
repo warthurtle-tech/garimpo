@@ -13,6 +13,5 @@ servicos/*/.local
 servicos/whatsapp/.sessao
 servicos/*/.env
 .DS_Store
-public/uploads/
 .next-*
 servicos/voz/.vozes
