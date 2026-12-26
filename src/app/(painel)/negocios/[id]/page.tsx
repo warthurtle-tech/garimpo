@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   await exigirUsuario();
   const n = await db.negocio.findUnique({ where: { id: (await params).id }, select: { nome: true } });
-  return { title: n?.nome ?? "Negócio" };
+  return { title: n?.nome ?? "Página não encontrada" };
 }
 // Montar um site com a IA passa de um minuto (só conta em hospedagem com limite de tempo).
 export const maxDuration = 300;
