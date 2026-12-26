@@ -5,7 +5,7 @@
   "description": "Voz grátis do Garimpo: fala em português no seu computador (Piper), sem chave e sem token",
   "type": "module",
   "scripts": {
-    "start": "tsx src/index.ts",
+    "start": "node --import tsx src/index.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

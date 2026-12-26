@@ -9,4 +9,5 @@ RUN npx playwright install --with-deps --only-shell chromium && rm -rf /var/lib/
 COPY . .
 ENV RASTRO_HOST=0.0.0.0 GOOGLE_MAPS_HEADLESS=1
 EXPOSE 4310
-CMD ["npm", "start"]
+# Direto no node: sem o npm e o lançador do tsx parados na memória, e o SIGTERM chega no serviço.
+CMD ["node", "--import", "tsx", "src/index.ts"]
