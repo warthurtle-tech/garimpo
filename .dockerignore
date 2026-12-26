@@ -6,5 +6,6 @@ dados
 !.env.example
 .git
 src/generated
+prisma/schema.prisma
 servicos
 *.log

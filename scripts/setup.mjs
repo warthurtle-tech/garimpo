@@ -12,8 +12,9 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
+import { parseEnv } from "node:util";
 
-const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+const raiz = path.resolve(import.meta.dirname, "..");
 process.chdir(raiz);
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -22,18 +23,28 @@ const sim = async (q, padrao = true) => /^s|^y/i.test(await perguntar(`${q} (s/n
 const token = () => randomBytes(24).toString("base64url");
 const rodar = (cmd, cwd = raiz) => execSync(cmd, { stdio: "inherit", cwd, env: process.env });
 
-function lerEnv(arquivo) {
-  const env = {};
-  if (!existsSync(arquivo)) return env;
-  for (const l of readFileSync(arquivo, "utf8").split(/\r?\n/)) {
-    const m = l.match(/^\s*([A-Z0-9_]+)\s*=\s*"?(.*?)"?\s*$/);
-    if (m) env[m[1]] = m[2];
+const lerEnv = (arquivo) => (existsSync(arquivo) ? parseEnv(readFileSync(arquivo, "utf8")) : {});
+
+/**
+ * Mexe só nas chaves que mudaram. Comentários e o que a pessoa acrescentou (GITHUB_TOKEN,
+ * EVOLUTION_*, TZ_NEGOCIO, limites do Rastro...) ficam como estão: o setup roda a cada atualização.
+ * `padroes` só entram se a chave ainda não existe.
+ */
+function escreverEnv(arquivo, valores, { cabecalho = "", padroes = {} } = {}) {
+  const antes = existsSync(arquivo) ? readFileSync(arquivo, "utf8") : cabecalho;
+  const tinha = parseEnv(antes);
+  const linhas = antes.split(/\r?\n/);
+  while (linhas.length && !linhas.at(-1).trim()) linhas.pop();
+  const faltam = Object.fromEntries(Object.entries(padroes).filter(([k]) => tinha[k] === undefined));
+  for (const [k, v] of Object.entries({ ...valores, ...faltam })) {
+    if (tinha[k] === String(v)) continue;
+    const aspas = String(v).includes('"') ? "'" : '"';
+    const linha = `${k}=${aspas}${v}${aspas}`;
+    const i = linhas.findLastIndex((l) => new RegExp(`^\\s*(export\\s+)?${k}\\s*=`).test(l));
+    if (i < 0) linhas.push(linha);
+    else linhas[i] = linha;
   }
-  return env;
-}
-function escreverEnv(arquivo, valores, cabecalho = "") {
-  const linhas = Object.entries(valores).map(([k, v]) => `${k}="${String(v).replace(/"/g, '\\"')}"`);
-  writeFileSync(arquivo, `${cabecalho}${linhas.join("\n")}\n`);
+  writeFileSync(arquivo, `${linhas.join("\n")}\n`);
 }
 
 console.log("\n  Garimpo · instalação\n");
@@ -45,7 +56,7 @@ console.log("  Banco de dados:");
 console.log("   1) Local, num arquivo (SQLite). Zero configuração. Bom para o seu computador ou uma VPS.");
 console.log("   2) Postgres / Supabase. Obrigatório na Vercel.\n");
 const opcao = await perguntar("  Escolha", atual.DATABASE_URL?.startsWith("postgres") ? "2" : "1");
-let DATABASE_URL = "file:./dados/garimpo.db";
+let DATABASE_URL = atual.DATABASE_URL?.startsWith("file:") ? atual.DATABASE_URL : "file:./dados/garimpo.db";
 if (opcao === "2") {
   console.log("\n  Supabase: Project Settings → Database → Connection string → URI (use a porta 5432, 'session pooler' ou direta).");
   DATABASE_URL = await perguntar("  DATABASE_URL", atual.DATABASE_URL?.startsWith("postgres") ? atual.DATABASE_URL : "");
@@ -59,7 +70,9 @@ if (opcao === "2") {
 const APP_URL = await perguntar("\n  Endereço público (onde o sistema vai ficar)", atual.APP_URL || "http://localhost:3000");
 const env = {
   DATABASE_URL,
-  APP_SECRET: atual.APP_SECRET || token(),
+  // Banco já em uso sem APP_SECRET: as chaves salvas foram cifradas com o segredo guardado nele.
+  // Criar um agora faria o sistema não conseguir mais ler nenhuma.
+  APP_SECRET: atual.APP_SECRET || (existsSync("dados/.banco") ? "" : token()),
   APP_URL,
   RASTRO_URL: atual.RASTRO_URL || "http://127.0.0.1:4310",
   RASTRO_TOKEN: atual.RASTRO_TOKEN || token(),
@@ -68,10 +81,10 @@ const env = {
   VOZ_URL: atual.VOZ_URL || "http://127.0.0.1:4330",
   VOZ_TOKEN: atual.VOZ_TOKEN || token(),
 };
-escreverEnv(".env", env, "# Gerado pelo npm run setup. Não suba este arquivo para o GitHub.\n");
-escreverEnv("servicos/rastro/.env", { RASTRO_PORT: new URL(env.RASTRO_URL).port || "4310", RASTRO_TOKEN: env.RASTRO_TOKEN, RASTRO_LIMITE_HORA: "20", RASTRO_MAX_RESULTADOS: "20", GOOGLE_MAPS_HEADLESS: lerEnv("servicos/rastro/.env").GOOGLE_MAPS_HEADLESS ?? "0" });
+escreverEnv(".env", env, { cabecalho: "# Gerado pelo npm run setup. Não suba este arquivo para o GitHub.\n" });
+escreverEnv("servicos/rastro/.env", { RASTRO_PORT: new URL(env.RASTRO_URL).port || "4310", RASTRO_TOKEN: env.RASTRO_TOKEN }, { padroes: { RASTRO_LIMITE_HORA: "20", RASTRO_MAX_RESULTADOS: "20", GOOGLE_MAPS_HEADLESS: "0" } });
 escreverEnv("servicos/voz/.env", { VOZ_PORT: new URL(env.VOZ_URL).port || "4330", VOZ_TOKEN: env.VOZ_TOKEN });
-escreverEnv("servicos/whatsapp/.env", { WHATSAPP_PORT: new URL(env.WHATSAPP_URL).port || "4320", WHATSAPP_TOKEN: env.WHATSAPP_TOKEN, APP_URL: "http://127.0.0.1:3000" });
+escreverEnv("servicos/whatsapp/.env", { WHATSAPP_PORT: new URL(env.WHATSAPP_URL).port || "4320", WHATSAPP_TOKEN: env.WHATSAPP_TOKEN }, { padroes: { APP_URL: "http://127.0.0.1:3000" } });
 console.log("\n  ✓ .env escrito (e os dos serviços, com os mesmos tokens)");
 
 // 3. Serviços

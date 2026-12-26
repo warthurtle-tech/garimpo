@@ -10,9 +10,10 @@ COPY prisma.config.ts ./
 COPY scripts ./scripts
 RUN npm ci
 COPY . .
-ARG DATABASE_URL=file:./dados/garimpo.db
-ENV DATABASE_URL=$DATABASE_URL
-RUN npm run build
+# O cliente do Prisma sai diferente para SQLite e Postgres, então o build precisa saber o banco.
+# O .env entra como segredo (não fica na imagem); sem ele vale o --build-arg ou o SQLite.
+ARG DATABASE_URL
+RUN --mount=type=secret,id=env,target=/app/.env node scripts/db.mjs --gerar && npx next build
 
 FROM node:22-bookworm-slim
 WORKDIR /app
