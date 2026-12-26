@@ -7,4 +7,5 @@ RUN npm install --no-audit --no-fund
 COPY . .
 ENV VOZ_HOST=0.0.0.0
 EXPOSE 4330
-CMD ["npm", "start"]
+# Direto no node: sem o npm e o lançador do tsx parados na memória, e o SIGTERM chega no serviço.
+CMD ["node", "--import", "tsx", "src/index.ts"]
