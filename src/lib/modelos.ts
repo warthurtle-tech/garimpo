@@ -64,12 +64,17 @@ export function candidatos(html: string): Candidato[] {
   return achados.slice(0, 30);
 }
 
+/** O mesmo texto com quebra de linha ou tag no meio ("Clínica <span>Bella</span>"): candidatos() mostra sem elas. */
+const comTags = (texto: string) => new RegExp(texto.trim().split(/\s+/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(?:\\s|&nbsp;|<[^>]+>)+"), "g");
+
 /** Aplica as trocas confirmadas: cada texto vira {{variável}}. */
 export function aplicarTrocas(html: string, trocas: Troca[]): string {
   let saida = html;
   for (const t of [...trocas].sort((a, b) => b.de.length - a.de.length)) {
     if (!t.de || !t.para) continue;
-    saida = saida.split(t.de).join(`{{${t.para}}}`);
+    const marca = `{{${t.para}}}`;
+    // As tags que estavam no meio ficam (vazias), para o HTML continuar fechando certo.
+    saida = saida.includes(t.de) ? saida.split(t.de).join(marca) : saida.replace(comTags(t.de), (m) => marca + (m.match(/<[^>]+>/g) ?? []).join(""));
   }
   return saida;
 }

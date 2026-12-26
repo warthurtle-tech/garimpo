@@ -12,6 +12,7 @@ import { listaDeLinks, lerFotos, resumirHorario, usuarioInstagram, type Foto, ty
 import { integracao } from "@/lib/config";
 import { db } from "@/lib/db";
 import { InstagramErro, instagramLigado, perfilInstagram } from "@/lib/instagram";
+import { DADOS } from "@/lib/midia";
 import { mesmoLugar, nomeNormalizado } from "@/lib/rastro";
 import { garantirBriefing } from "@/lib/sites/briefings";
 
@@ -21,7 +22,7 @@ import { garantirBriefing } from "@/lib/sites/briefings";
  * Tudo vira WebP sem metadados, até 1600 px.
  */
 
-const PASTA = path.join(process.cwd(), "dados", "sites");
+const PASTA = path.join(DADOS, "sites");
 const MAX_BYTES = 20 * 1024 * 1024;
 export const MAX_FOTOS = 24;
 
@@ -148,8 +149,8 @@ type Detalhes = {
 };
 type Lead = { id: string; nome: string; cidade: string | null; telefone: string | null; whatsapp: string | null; placeId: string | null };
 
-/** Fotos do perfil do negócio no Google, com as do dono na frente, e o horário. */
-async function doGoogle(n: Lead, quantas: number): Promise<{ fotos: Foto[]; horario: string | null }> {
+/** Fotos do perfil do negócio no Google, com as do dono na frente, e o horário. `falhou`: ele tem fotos, mas nenhuma baixou. */
+async function doGoogle(n: Lead, quantas: number): Promise<{ fotos: Foto[]; falhou: boolean; horario: string | null }> {
   const chave = String((await integracao("rastro", "google_places"))?.apiKey ?? "").trim();
   if (!chave) throw new Error("ligue o Google Places em Conexões → Rastro");
   const base = "https://places.googleapis.com/v1";
@@ -181,7 +182,7 @@ async function doGoogle(n: Lead, quantas: number): Promise<{ fotos: Foto[]; hora
   };
   const lista = (lugar.photos ?? []).filter((p) => p.name);
   const ordem = [...lista.filter(doDono), ...lista.filter((p) => !doDono(p))].slice(0, quantas);
-  const fotos = await Promise.all(
+  const baixadas = await Promise.all(
     ordem.map(async (p) => {
       try {
         const m = await pedir<{ photoUri?: string }>(`${base}/${p.name}/media?maxWidthPx=1600&skipHttpRedirect=true`);
@@ -192,7 +193,8 @@ async function doGoogle(n: Lead, quantas: number): Promise<{ fotos: Foto[]; hora
       }
     }),
   );
-  return { fotos: fotos.filter((f): f is Foto => !!f), horario: resumirHorario(lugar.regularOpeningHours?.weekdayDescriptions) };
+  const fotos = baixadas.filter((f): f is Foto => !!f);
+  return { fotos, falhou: !!ordem.length && !fotos.length, horario: resumirHorario(lugar.regularOpeningHours?.weekdayDescriptions) };
 }
 
 // ------------------------------------------------------------------ juntar tudo
@@ -214,8 +216,7 @@ export async function salvarFotos(negocioId: string, fotos: Foto[], extra: { mid
 export async function sincronizarLinks(negocioId: string): Promise<string[]> {
   const b = await garantirBriefing(negocioId);
   const links = listaDeLinks(b.linksFotos);
-  const atuais = lerFotos(b.midia);
-  const ficam = atuais.filter((f) => f.origem !== "link" || links.includes(f.fonte ?? ""));
+  const ficam = lerFotos(b.midia).filter((f) => f.origem !== "link" || links.includes(f.fonte ?? ""));
   const avisos: string[] = [];
   const novas = await Promise.all(
     links
@@ -230,7 +231,10 @@ export async function sincronizarLinks(negocioId: string): Promise<string[]> {
       }),
   );
   const boas = novas.filter((f): f is Foto => !!f);
-  if (boas.length || ficam.length !== atuais.length) await salvarFotos(negocioId, [...ficam, ...boas]);
+  // Lê de novo antes de gravar: alguém pode ter enviado ou tirado uma foto enquanto os links baixavam.
+  const agora = lerFotos((await garantirBriefing(negocioId)).midia);
+  const sobram = agora.filter((f) => f.origem !== "link" || links.includes(f.fonte ?? ""));
+  if (boas.length || sobram.length !== agora.length) await salvarFotos(negocioId, [...sobram, ...boas]);
   return avisos;
 }
 
@@ -241,8 +245,6 @@ export async function sincronizarLinks(negocioId: string): Promise<string[]> {
 export async function coletarFotos(negocioId: string): Promise<{ achadas: number; avisos: string[] }> {
   const n = await db.negocio.findUnique({ where: { id: negocioId }, select: { id: true, nome: true, cidade: true, telefone: true, whatsapp: true, placeId: true, instagram: true, site: true } });
   if (!n) throw new Error("Negócio não encontrado.");
-  const b = await garantirBriefing(negocioId);
-  const atuais = lerFotos(b.midia);
   const avisos: string[] = [];
   const usuario = usuarioInstagram(n.instagram, n.site);
 
@@ -261,7 +263,10 @@ export async function coletarFotos(negocioId: string): Promise<{ achadas: number
       const logo = p.fotoPerfil ? await guardarFoto(negocioId, await baixar(p.fotoPerfil), { tipo: "logo", origem: "instagram", fonte }).catch(() => null) : null;
       const posts = await Promise.all(p.posts.slice(0, 9).map(async (x) => guardarFoto(negocioId, await baixar(x.url), { tipo: "foto", origem: "instagram", fonte: x.link ?? fonte }).catch(() => null)));
       const texto = [p.nome && `Nome no perfil: ${p.nome}`, p.bio && `Bio: ${p.bio}`, ...p.posts.slice(0, 6).map((x) => x.legenda && `Legenda: ${x.legenda.replace(/\s+/g, " ").slice(0, 300)}`)].filter(Boolean).join("\n");
-      return { fotos: [logo, ...posts].filter((f): f is Foto => !!f), texto };
+      const fotos = [logo, ...posts].filter((f): f is Foto => !!f);
+      const falhou = !fotos.length && !!(p.fotoPerfil || p.posts.length);
+      if (falhou) avisos.push("Instagram: as fotos não baixaram agora. Tente de novo em alguns minutos.");
+      return { fotos, falhou, texto };
     } catch (e) {
       avisos.push(`Instagram: ${e instanceof InstagramErro ? e.message : motivo(e)}`);
       return null;
@@ -270,7 +275,7 @@ export async function coletarFotos(negocioId: string): Promise<{ achadas: number
   const google = async () => {
     try {
       const g = await doGoogle(n, 8);
-      if (!g.fotos.length) avisos.push("Google: este negócio não tem fotos lá.");
+      if (!g.fotos.length) avisos.push(g.falhou ? "Google: as fotos não baixaram agora. Tente de novo em alguns minutos." : "Google: este negócio não tem fotos lá.");
       return g;
     } catch (e) {
       avisos.push(`Google: ${motivo(e)}.`);
@@ -278,8 +283,10 @@ export async function coletarFotos(negocioId: string): Promise<{ achadas: number
     }
   };
   const [ig, gg] = await Promise.all([instagram(), google()]);
+  // Lê só agora: alguém pode ter enviado ou tirado uma foto durante a busca.
+  const b = await garantirBriefing(negocioId);
   // Fonte que falhou agora mantém o que já tinha trazido antes.
-  const mantidas = atuais.filter((f) => f.origem === "envio" || f.origem === "link" || (f.origem === "instagram" && !ig) || (f.origem === "google" && !gg));
+  const mantidas = lerFotos(b.midia).filter((f) => f.origem === "envio" || f.origem === "link" || (f.origem === "instagram" && (!ig || ig.falhou)) || (f.origem === "google" && (!gg || gg.falhou)));
   const temLogo = mantidas.some((f) => f.tipo === "logo");
   const doIg = (ig?.fotos ?? []).filter((f) => !(temLogo && f.tipo === "logo"));
   await salvarFotos(negocioId, [...mantidas, ...doIg, ...(gg?.fotos ?? [])], {

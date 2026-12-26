@@ -4,7 +4,7 @@ import { CAMPOS_BRIEFING, lerFotos, type Foto } from "@/lib/briefing";
 import { gastoDoSite } from "@/lib/sites/custo";
 import { db } from "@/lib/db";
 import { chamarIa, ErroIa, iaLigada, leImagem, type ImagemIa } from "@/lib/ia/modelo";
-import { checarTexto } from "@/lib/lista-negra";
+import { checarTexto, trocarTermo } from "@/lib/lista-negra";
 import { preencher, valoresDoNegocio } from "@/lib/modelos";
 import { registrarEvento, type Autor } from "@/lib/negocios";
 import { gerarPrevia } from "@/lib/previas";
@@ -212,9 +212,7 @@ async function concluirSite(negocioId: string, pagina: string, dados: DadosSite,
       avisos.push(`O texto do site usa "${v.trecho}", que está na lista negra.`);
       continue;
     }
-    const alvo = v.trecho.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = v.termo === "—" ? /\s*—\s*/g : new RegExp(`(?<![\\p{L}\\p{N}])${alvo}(?![\\p{L}\\p{N}])`, "giu");
-    html = nosTextos(html, (t) => t.replace(re, v.termo === "—" ? `${v.substituicao} ` : v.substituicao!));
+    html = nosTextos(html, (t) => trocarTermo(t, v.termo, v.substituicao!));
   }
   if (tem.has("whatsapp_link") && !/\{\{\s*whatsapp_link\s*\}\}/.test(html)) avisos.push("O site saiu sem botão de WhatsApp.");
 

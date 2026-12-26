@@ -24,11 +24,11 @@ export async function semear() {
   await sincronizarPasta().catch((e) => console.error("[semente] skills:", e));
 }
 
-// SHA-256 do HTML dos prontos que saíram com avaliações e horários inventados e, no bento, o nome de outra pessoa
-const HTML_ANTIGO: Record<string, string> = {
-  "korely-clinica": "7d1a0f3f691e3d323ed2300ea71fb374ef1b86473db17a6e81f0e84e4121672c",
-  "korely-editorial": "33495fc213d90506b904e5a9b8dff7332ee7648635ee17601ec2cba68bf9e0d5",
-  "korely-bento": "725a3f8b44f8924fbee3b570ed22aecaf4ae4b757f44471c0b284d81738668b9",
+// SHA-256 do HTML dos prontos nas versões anteriores (avaliações inventadas, contador com "NaN", título que quebrava)
+const HTML_ANTIGO: Record<string, string[]> = {
+  "korely-clinica": ["7d1a0f3f691e3d323ed2300ea71fb374ef1b86473db17a6e81f0e84e4121672c", "ed86ac215609e5197796fda8e980ba856afb34d0bcdd31eb3d2dd2738fa96a60"],
+  "korely-editorial": ["33495fc213d90506b904e5a9b8dff7332ee7648635ee17601ec2cba68bf9e0d5", "0027ad000e84daf3442189c5c5966736d03b45720f59bc021f0a5c29350a8525"],
+  "korely-bento": ["725a3f8b44f8924fbee3b570ed22aecaf4ae4b757f44471c0b284d81738668b9", "bfa751674a12619d3074685a1fa3ebe67cb1615f42d7bab0dbef8c77ad403843"],
 };
 
 /**
@@ -43,7 +43,7 @@ export async function garantirModelosProntos() {
   // Conserta quem já tinha o HTML antigo. Modelo que a pessoa editou não é tocado.
   for (const m of MODELOS_PRONTOS) {
     const atual = await db.modelo.findUnique({ where: { slug: m.slug }, select: { html: true } });
-    if (atual && createHash("sha256").update(atual.html).digest("hex") === HTML_ANTIGO[m.slug]) await db.modelo.update({ where: { slug: m.slug }, data: { html: m.html } });
+    if (atual && HTML_ANTIGO[m.slug]?.includes(createHash("sha256").update(atual.html).digest("hex"))) await db.modelo.update({ where: { slug: m.slug }, data: { html: m.html } });
   }
   const faltam = MODELOS_PRONTOS.filter((m) => !feitos.includes(m.slug));
   if (!faltam.length) return;

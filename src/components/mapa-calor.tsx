@@ -8,8 +8,8 @@ import { Opcoes } from "@/components/escolhas";
 export type Clique = { x: number; y: number; largura: number | null };
 
 const VISTAS = {
-  computador: { nome: "Computador", largura: 1280, cabe: (l: number | null) => (l ?? 1280) >= 640 },
-  celular: { nome: "Celular", largura: 390, cabe: (l: number | null) => (l ?? 1280) < 640 },
+  computador: { nome: "Computador", largura: 1280, tela: 900, cabe: (l: number | null) => (l ?? 1280) >= 640 },
+  celular: { nome: "Celular", largura: 390, tela: 844, cabe: (l: number | null) => (l ?? 1280) < 640 },
 } as const;
 type Vista = keyof typeof VISTAS;
 
@@ -68,12 +68,14 @@ export function MapaCalor({ html, cliques }: { html: string; cliques: Clique[] }
   const tela = useRef<HTMLCanvasElement>(null);
   const v = VISTAS[vista];
 
-  // A prévia roda isolada (sem acesso ao painel); só avisa a altura dela.
+  // A prévia roda isolada (sem acesso ao painel); só avisa a altura dela. O quadro tem a altura da página inteira,
+  // então uma seção de 100vh cresceria junto com ele sem parar: aqui vh vira a altura de uma tela de verdade.
   const doc = useMemo(
     () =>
-      html +
+      html.replace(/(\d*\.?\d+)[sld]?vh\b/g, (_, n: string) => `${(Number(n) * v.tela) / 100}px`) +
+      `<style>.h-screen{height:${v.tela}px!important}.min-h-screen{min-height:${v.tela}px!important}</style>` +
       `<script>(function(){function m(){parent.postMessage({garimpoAltura:Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0)},"*")}addEventListener("load",m);setTimeout(m,600);setTimeout(m,2000);try{new ResizeObserver(m).observe(document.documentElement)}catch(e){}})();</script>`,
-    [html],
+    [html, v.tela],
   );
 
   useEffect(() => {

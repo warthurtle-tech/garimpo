@@ -44,18 +44,16 @@ export function lerFotos(json: string | null | undefined): Foto[] {
   }
 }
 
-/** "@perfil", "instagram.com/perfil" ou o próprio site quando é só o Instagram → "perfil". */
-export function usuarioInstagram(...fontes: (string | null | undefined)[]): string | null {
-  for (const f of fontes) {
-    const t = (f ?? "").trim();
-    if (!t) continue;
-    const url = t.match(/instagram\.com\/([A-Za-z0-9._]{1,30})/i)?.[1];
-    if (url && !/^(p|reel|reels|explore|stories|accounts|tv|share)$/i.test(url)) return url.toLowerCase();
-    if (url || /instagram\.com|https?:\/\/|\//i.test(t)) continue;
-    const solto = t.replace(/^@/, "");
-    if (/^[A-Za-z0-9._]{2,30}$/.test(solto)) return solto.toLowerCase();
-  }
-  return null;
+/** "@perfil", "instagram.com/perfil" ou o próprio site quando é só o Instagram → "perfil". Site sem https:// não é perfil. */
+export function usuarioInstagram(instagram: string | null | undefined, site?: string | null): string | null {
+  const doLink = (t: string) => {
+    const u = t.match(/instagram\.com\/([A-Za-z0-9._]{1,30})/i)?.[1];
+    return u && !/^(p|reel|reels|explore|stories|accounts|tv|share)$/i.test(u) ? u : null;
+  };
+  const texto = (instagram ?? "").trim();
+  const solto = texto.replace(/^@/, "");
+  const perfil = doLink(texto) ?? (/^[A-Za-z0-9._]{2,30}$/.test(solto) && !/instagram\.com/i.test(solto) ? solto : null) ?? doLink(site ?? "");
+  return perfil?.toLowerCase() ?? null;
 }
 
 export type LeadParaBriefing = {

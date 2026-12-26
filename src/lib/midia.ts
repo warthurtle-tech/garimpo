@@ -7,10 +7,11 @@ import path from "node:path";
 /**
  * Áudios das conversas (recebidos e gerados pela voz), em dados/midia/.
  * O painel e a API abrem em /api/midia/{arquivo} (com login ou chave gar_).
- * Na Vercel o disco some a cada deploy: a transcrição fica no banco, o som não.
  */
 
-const PASTA = path.join(process.cwd(), "dados", "midia");
+/** Na Vercel só dá para gravar em /tmp, que some sozinho: a transcrição fica no banco, o som e as fotos não. */
+export const DADOS = process.env.VERCEL ? "/tmp/garimpo" : path.join(process.cwd(), "dados");
+const PASTA = path.join(DADOS, "midia");
 const EXT: Record<string, string> = { "audio/ogg": "ogg", "audio/opus": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/wav": "wav", "audio/webm": "webm", "audio/amr": "amr" };
 export const MIME: Record<string, string> = { ogg: "audio/ogg", mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", webm: "audio/webm", amr: "audio/amr" };
 
