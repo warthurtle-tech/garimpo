@@ -12,9 +12,8 @@ class BrowserManager {
   private context?: Promise<BrowserContext>;
   private idle?: NodeJS.Timeout;
   private closing: Promise<void> = Promise.resolve();
-  private active = 0;
-  private waiters: Array<() => void> = [];
-  private sessions = new Map<string, Page>();
+  /** A aba da busca. O serviço faz uma busca por vez; depois de um captcha, a mesma aba espera a próxima. */
+  private current?: Page;
   readonly profileDir = path.resolve(process.cwd(), ".local", "rastro-profile");
 
   private async getContext() {
@@ -26,7 +25,7 @@ class BrowserManager {
       const context = await chromium.launchPersistentContext(this.profileDir, { headless: process.env.GOOGLE_MAPS_HEADLESS === "1", locale: "pt-BR", viewport: { width: 1440, height: 900 }, args: ["--lang=pt-BR"] });
       // Janela fechada (à mão ou por queda do Chromium): esquece o contexto para a próxima busca abrir outro,
       // em vez de responder erro_interno para sempre.
-      context.on("close", () => { if (this.context !== opening) return; this.context = undefined; this.sessions.clear(); this.active = 0; this.waiters.splice(0).forEach(w => w()); });
+      context.on("close", () => { if (this.context !== opening) return; this.context = undefined; this.current = undefined; });
       return context;
     })();
     this.context = opening;
@@ -37,31 +36,27 @@ class BrowserManager {
   private closeWhenIdle() {
     clearTimeout(this.idle);
     const ms = ociosoMs();
-    if (!ms || this.active > 0 || this.sessions.size) return;
+    if (!ms || this.current) return;
     this.idle = setTimeout(() => {
-      if (!this.context || this.active > 0 || this.sessions.size) return;
+      if (!this.context || this.current) return;
       const context = this.context; this.context = undefined;
       this.closing = context.then(c => c.close()).then(() => console.log("[rastro] Chromium fechado por falta de uso"), () => undefined);
     }, ms);
     this.idle.unref();
   }
-  async page(sessionId: string): Promise<Page> {
+  async page(): Promise<Page> {
     clearTimeout(this.idle);
-    const retained = this.sessions.get(sessionId); if (retained && !retained.isClosed()) { await retained.bringToFront(); return retained; }
-    if (this.active >= 2) await new Promise<void>(resolve => this.waiters.push(resolve));
-    this.active++;
-    try {
-      const context = await this.getContext();
-      const existing = context.pages().find(p => p.url() === "about:blank");
-      const page = existing || await context.newPage(); this.sessions.set(sessionId, page); return page;
-    } catch (error) { this.freeSlot(); throw error; }
+    if (this.current && !this.current.isClosed()) { await this.current.bringToFront(); return this.current; }
+    const context = await this.getContext();
+    return this.current = context.pages().find(p => p.url() === "about:blank") || await context.newPage();
   }
-  private freeSlot() { this.active = Math.max(0, this.active - 1); this.waiters.shift()?.(); this.closeWhenIdle(); }
-  async release(sessionId: string, page: Page, retain = false) { if (retain) { await page.bringToFront().catch(() => undefined); return; } this.sessions.delete(sessionId); await page.close().catch(() => undefined); this.freeSlot(); }
-  async focus(sessionId: string) { const page = this.sessions.get(sessionId); if (page && !page.isClosed()) { await page.bringToFront(); return true; } return false; }
+  async release(page: Page, retain = false) {
+    if (retain) { await page.bringToFront().catch(() => undefined); return; }
+    this.current = undefined;
+    await page.close().catch(() => undefined);
+    this.closeWhenIdle();
+  }
   async close() { clearTimeout(this.idle); await this.closing; if (this.context) await (await this.context).close().catch(() => undefined); this.context = undefined; }
-  async executablePath() { return chromium.executablePath(); }
 }
 
-const globalState = globalThis as unknown as { rastroMapsBrowser?: BrowserManager };
-export const mapsBrowser = globalState.rastroMapsBrowser ||= new BrowserManager();
+export const mapsBrowser = new BrowserManager();

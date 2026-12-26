@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import type { MapsLead, MapsFilters } from "./types";
+import type { MapsLead } from "./types";
 
 function clean(value?: string | null) { return value?.replace(/^[^:]+:\s*/, "").trim() || undefined; }
 function number(text?: string) { if (!text) return undefined; const value = Number(text.replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, "")); return Number.isFinite(value) ? value : undefined; }
@@ -19,7 +19,7 @@ type Raw = { title: string; labels: string[]; website: string | null; category: 
  * Lê o painel do lugar numa única ida ao navegador. Antes eram dezenas de chamadas (uma por botão) e cada campo
  * ausente esperava o timeout da aba; e o locator("main") esperava sempre, porque o Maps não tem <main>.
  */
-export async function extractVisibleBusinessData(page: Page, base: { segment: string; locality: string; region?: string | null; country: string; mapsUrl: string }): Promise<MapsLead | null> {
+export async function extractVisibleBusinessData(page: Page, link: string): Promise<MapsLead | null> {
   const raw = await page.evaluate((): Raw => {
     const title = document.querySelector("h1")?.textContent?.trim() || "";
     const labels = Array.from(document.querySelectorAll("button[aria-label], a[aria-label]"), el => el.getAttribute("aria-label") || "").filter(Boolean).slice(0, 400);
@@ -31,16 +31,11 @@ export async function extractVisibleBusinessData(page: Page, base: { segment: st
   const pick = (patterns: RegExp[]) => { for (const p of patterns) { const hit = raw.labels.find(l => p.test(l)); if (hit) return clean(hit); } };
   const ratingMatch = raw.body.match(/(?:^|\n)([1-5][,.]\d)\s*(?:\n|\()/);
   const reviewsMatch = raw.body.match(/([\d.]+)\s+(?:avaliações|reviews)/i);
-  const mapsUrl = page.url().includes("/maps/place/") ? page.url() : base.mapsUrl;
+  const mapsUrl = page.url().includes("/maps/place/") ? page.url() : link;
   return {
-    companyName: raw.title, segment: base.segment, locality: base.locality, region: base.region || undefined, country: base.country,
-    phone: pick([/^Telefone:/i, /^Phone:/i]), website: raw.website || undefined, address: pick([/^Endereço:/i, /^Address:/i]),
+    companyName: raw.title, phone: pick([/^Telefone:/i, /^Phone:/i]), website: raw.website || undefined, address: pick([/^Endereço:/i, /^Address:/i]),
     rating: number(ratingMatch?.[1]), reviewsCount: number(reviewsMatch?.[1]),
-    externalSource: "google-maps-browser", externalId: externalId(mapsUrl) || externalId(base.mapsUrl), mapsUrl, ...coordinates(mapsUrl),
+    externalId: externalId(mapsUrl) || externalId(link), mapsUrl, ...coordinates(mapsUrl),
     category: raw.category || undefined, operational: !/Fechado permanentemente|Permanently closed/i.test(raw.body),
   };
-}
-
-export function matchesFilters(lead: MapsLead, filters: MapsFilters) {
-  return (!filters.hasPhone || Boolean(lead.phone)) && (filters.website === "any" || (filters.website === "yes") === Boolean(lead.website)) && (lead.rating || 0) >= filters.minRating && (lead.reviewsCount || 0) >= filters.minReviews && (!filters.operational || lead.operational !== false);
 }

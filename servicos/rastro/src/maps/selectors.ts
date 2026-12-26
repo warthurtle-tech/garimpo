@@ -7,12 +7,6 @@ export async function findResultsFeed(page: Page): Promise<Locator | null> {
   return await labelled.count() ? labelled.first() : null;
 }
 
-export async function waitForResultsFeed(page: Page, timeout = 30000): Promise<Locator | null> {
- const deadline = Date.now() + timeout;
- while (Date.now() < deadline) { const feed = await findResultsFeed(page); if (feed && await feed.isVisible().catch(() => false)) return feed; if (await getResultCards(page).count()) return findResultsFeed(page); await page.waitForTimeout(500); }
- return null;
-}
-
 export function getResultCards(page: Page, feed?: Locator | null) {
   return (feed || page).locator('a[href*="/maps/place/"]');
 }

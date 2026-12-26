@@ -15,9 +15,8 @@ try { process.loadEnvFile(); } catch { /* sem .env: usa só o ambiente do proces
 const HOST = process.env.RASTRO_HOST || "127.0.0.1";
 const PORT = Number(process.env.RASTRO_PORT) || 4310;
 const TOKEN = process.env.RASTRO_TOKEN || "";
-const SESSION_ID = "rastro";
 // Tempo máximo de uma busca. Ao estourar, devolve o que já tinha (parcial: true); 504 só se não achou nada.
-const SEARCH_TIMEOUT_MS = (Number(process.env.RASTRO_TIMEOUT_SEGUNDOS) * 1000) || Number(process.env.RASTRO_TIMEOUT_MS) || 180_000;
+const SEARCH_TIMEOUT_MS = (Number(process.env.RASTRO_TIMEOUT_SEGUNDOS) * 1000) || 180_000;
 const MAX_PER_HOUR = Number(process.env.RASTRO_LIMITE_HORA) || 20;
 const MAX_RESULTS = Math.min(20, Number(process.env.RASTRO_MAX_RESULTADOS) || 20);
 const MAX_BODY_BYTES = 10_000;
@@ -86,8 +85,8 @@ function enqueue(job: (isCancelled: () => boolean, found: MapsLead[]) => Promise
   });
 }
 
-async function runSearch(input: Omit<CollectInput, "sessionId">) {
-  try { return await collectPlaces({ sessionId: SESSION_ID, ...input }); }
+async function runSearch(input: CollectInput) {
+  try { return await collectPlaces(input); }
   catch (error) {
     if (error instanceof MapsActionRequired) throw new HttpError(503, { motivo: /verificação humana/i.test(error.reason) ? "captcha" : "acao_manual", detalhe: error.reason });
     if (error instanceof MapsTimeout) throw new HttpError(504, { motivo: "timeout" });

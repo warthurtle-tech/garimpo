@@ -1,8 +1,8 @@
 /**
  * Ogg/Opus sem dependência: é o formato da nota de voz do WhatsApp.
  *
- *   montarOgg(pacotes, canais, preSkip)  pacotes Opus → arquivo .ogg
- *   webmParaOgg(webm)                    gravação do Chrome (WebM/Opus) → .ogg, sem recodificar
+ *   montarOgg(pacotes, { canais, preSkip })  pacotes Opus → arquivo .ogg
+ *   webmParaOgg(webm)                        gravação do Chrome (WebM/Opus) → .ogg, sem recodificar
  *
  * O Chrome grava em WebM; o Firefox já grava em Ogg. O som (Opus) é o mesmo,
  * só muda a caixa. Por isso dá para trocar a caixa aqui, sem ffmpeg.

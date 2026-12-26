@@ -16,7 +16,7 @@ const HEX_ID = /^0x[0-9a-f]+:0x[0-9a-f]+$/i;
 type Node = unknown;
 
 /** Aceita `)]}'` + JSON e o formato embrulhado `{"c":0,"d":")]}'[...]"}/*""*\/`. */
-export function decodePayload(text: string): Node {
+function decodePayload(text: string): Node {
   let t = text.replace(/^﻿/, "").trimStart();
   if (t.startsWith(")]}'")) t = t.slice(4).trimStart();
   if (!t) return null;
@@ -63,10 +63,9 @@ function findSeeds(root: Node, limit = 400): unknown[][] {
 
 export type SeedPlace = MapsLead & { hexId: string };
 
-function placeFromSeed(seed: unknown[], base: { segment: string; locality: string; country: string }): SeedPlace | null {
+function placeFromSeed(seed: unknown[]): SeedPlace {
   const hexId = seed[10] as string;
-  const companyName = str(seed[11]);
-  if (!companyName) return null;
+  const companyName = str(seed[11])!; // isSeed só aceita quem tem nome
   const categories = (Array.isArray(seed[13]) ? seed[13] : []).filter((c): c is string => typeof c === "string");
   let address = str(seed[39]);
   if (!address) {
@@ -89,15 +88,11 @@ function placeFromSeed(seed: unknown[], base: { segment: string; locality: strin
   return {
     hexId,
     companyName,
-    segment: base.segment,
-    locality: base.locality,
-    country: base.country,
     phone,
     website,
     address,
     rating,
     reviewsCount: typeof reviews === "number" ? Math.round(reviews) : undefined,
-    externalSource: "google-maps-browser",
     // O mesmo id que o parser tira do link do lugar (!1s0x…:0x…): a esteira continua reconhecendo quem já tem.
     externalId: hexId,
     mapsUrl,
@@ -108,12 +103,7 @@ function placeFromSeed(seed: unknown[], base: { segment: string; locality: strin
   };
 }
 
-/** Lugares de um lote, na ordem em que o Maps mostra. */
-export function placesFromPayload(payload: Node, base: { segment: string; locality: string; country: string }): SeedPlace[] {
-  return findSeeds(payload).map((s) => placeFromSeed(s, base)).filter((p): p is SeedPlace => !!p);
-}
-
-/** Corpo cru de uma resposta tbm=map → lugares. Nunca lança. */
-export function placesFromBody(body: string, base: { segment: string; locality: string; country: string }): SeedPlace[] {
-  try { return placesFromPayload(decodePayload(body), base); } catch { return []; }
+/** Corpo cru de uma resposta tbm=map → lugares, na ordem em que o Maps mostra. */
+export function placesFromBody(body: string): SeedPlace[] {
+  return findSeeds(decodePayload(body)).map(placeFromSeed);
 }

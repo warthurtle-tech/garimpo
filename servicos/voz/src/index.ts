@@ -29,13 +29,13 @@ const TOKEN = process.env.VOZ_TOKEN || "";
 const PASTA = path.resolve(process.cwd(), ".vozes");
 const BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models";
 
-/** Vozes pt-BR (Piper). Tom medido no teste: Dii é feminina; as outras, masculinas do mais agudo ao mais grave. */
-const VOZES: Record<string, { nome: string; descricao: string; pasta: string }> = {
-  dii: { nome: "Dii", descricao: "Feminina, clara", pasta: "vits-piper-pt_BR-dii-high-int8" },
-  faber: { nome: "Faber", descricao: "Masculina, mais aguda", pasta: "vits-piper-pt_BR-faber-medium-int8" },
-  jeff: { nome: "Jeff", descricao: "Masculina, média", pasta: "vits-piper-pt_BR-jeff-medium-int8" },
-  cadu: { nome: "Cadu", descricao: "Masculina, grave", pasta: "vits-piper-pt_BR-cadu-medium-int8" },
-  miro: { nome: "Miro", descricao: "Masculina, bem grave", pasta: "vits-piper-pt_BR-miro-high-int8" },
+/** Vozes pt-BR (Piper); a descrição de cada uma está no catálogo do painel. Dii é feminina; as outras, masculinas do mais agudo ao mais grave. */
+const VOZES: Record<string, { nome: string; pasta: string }> = {
+  dii: { nome: "Dii", pasta: "vits-piper-pt_BR-dii-high-int8" },
+  faber: { nome: "Faber", pasta: "vits-piper-pt_BR-faber-medium-int8" },
+  jeff: { nome: "Jeff", pasta: "vits-piper-pt_BR-jeff-medium-int8" },
+  cadu: { nome: "Cadu", pasta: "vits-piper-pt_BR-cadu-medium-int8" },
+  miro: { nome: "Miro", pasta: "vits-piper-pt_BR-miro-high-int8" },
 };
 
 type Tts = InstanceType<typeof sherpa.OfflineTts>;
@@ -135,20 +135,11 @@ async function lerJson(req: http.IncomingMessage): Promise<Record<string, unknow
   return s ? JSON.parse(s) : {};
 }
 
-const lista = () => Object.entries(VOZES).map(([id, v]) => ({ id, nome: v.nome, descricao: v.descricao, baixada: baixada(id), baixando: baixando.has(id) }));
-
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", `http://${HOST}`);
     if (req.method === "GET" && url.pathname === "/saude") return responder(res, 200, { ok: true });
     if (!autorizado(req)) return responder(res, 401, { motivo: "nao_autorizado" });
-    if (req.method === "GET" && url.pathname === "/vozes") return responder(res, 200, { vozes: lista() });
-    if (req.method === "POST" && url.pathname === "/baixar") {
-      const { voz } = await lerJson(req);
-      if (typeof voz !== "string" || !VOZES[voz]) return responder(res, 400, { motivo: "voz_desconhecida" });
-      void baixar(voz).catch((e) => console.error("[voz]", e));
-      return responder(res, 202, { vozes: lista() });
-    }
     if (req.method === "POST" && url.pathname === "/falar") {
       const c = await lerJson(req);
       const texto = String(c.texto ?? "").trim().slice(0, 1500);

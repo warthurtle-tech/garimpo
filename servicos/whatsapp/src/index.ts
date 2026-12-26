@@ -3,11 +3,11 @@
  *
  * - Uma sessão Baileys, salva em disco (.sessao/). Conecta por QR code, mostrado na página Conversas.
  * - A Garimpo fala com ele por HTTP com o cabeçalho x-whatsapp-token (= WHATSAPP_TOKEN).
- * - Só recebe e envia: avisa a Garimpo de cada mensagem (POST /api/prospeccao/whatsapp/evento) e
+ * - Só recebe e envia: avisa a Garimpo de cada mensagem (POST /api/whatsapp/baileys) e
  *   envia o que a Garimpo mandar (POST /enviar). Quem decide o que dizer é o agente externo, pela
  *   API da Garimpo. Sem banco aqui.
  *
- * Números: a Garimpo guarda só dígitos com DDD (sem o 55). Para enviar, /verificar acha o JID que
+ * Números: a Garimpo guarda só dígitos, com o 55. Para enviar, /verificar acha o JID que
  * o WhatsApp aceita (com e sem o nono dígito, via onWhatsApp). Conversa que chega por @lid tem o
  * telefone resolvido pelo remoteJidAlt ou pelo mapa LID→PN do Baileys.
  */
@@ -27,6 +27,7 @@ import makeWASocket, {
   jidNormalizedUser,
   normalizeMessageContent,
   useMultiFileAuthState,
+  type AnyMessageContent,
   type WAMessage,
   type WASocket,
 } from "@whiskeysockets/baileys";
@@ -128,8 +129,7 @@ async function conectar() {
       }
     });
 
-    s.ev.on("messages.upsert", ({ messages, type }) => {
-      if (type !== "notify" && type !== "append") return;
+    s.ev.on("messages.upsert", ({ messages }) => {
       for (const m of messages) void repassar(s, m);
     });
   } finally {
@@ -263,15 +263,15 @@ async function verificar(telefone: string): Promise<{ jid: string } | null> {
   return null;
 }
 
-async function enviar(jid: string, texto: string) {
+/** Mostra "digitando…" ou "gravando…" por um tempo, como uma pessoa, e envia. */
+async function mandar(jid: string, presenca: "composing" | "recording", ms: number, conteudo: AnyMessageContent) {
   if (!sock || estado !== "conectado") throw new HttpError(409, { motivo: "desconectado" });
   const s = sock;
-  // "Digitando…" por um tempo proporcional ao texto (2–8 s), como uma pessoa.
   await s.presenceSubscribe(jid).catch(() => {});
-  await s.sendPresenceUpdate("composing", jid).catch(() => {});
-  await dorme(Math.min(8_000, 2_000 + texto.length * 40));
+  await s.sendPresenceUpdate(presenca, jid).catch(() => {});
+  await dorme(ms);
   await s.sendPresenceUpdate("paused", jid).catch(() => {});
-  const r = await s.sendMessage(jid, { text: texto });
+  const r = await s.sendMessage(jid, conteudo);
   const id = r?.key.id;
   if (!id) throw new HttpError(502, { motivo: "envio_sem_id" });
   enviados.add(id);
@@ -279,20 +279,12 @@ async function enviar(jid: string, texto: string) {
   return { id, jid: r.key.remoteJid ?? jid, em: new Date().toISOString() };
 }
 
-/** Nota de voz: "gravando…" por um tempo e envia como PTT (o círculo azul do WhatsApp). */
-async function enviarAudio(jid: string, base64: string, mimetype: string) {
-  if (!sock || estado !== "conectado") throw new HttpError(409, { motivo: "desconectado" });
-  const s = sock;
+const enviar = (jid: string, texto: string) => mandar(jid, "composing", Math.min(8_000, 2_000 + texto.length * 40), { text: texto });
+
+/** Nota de voz: vai como PTT (o círculo azul do WhatsApp). */
+function enviarAudio(jid: string, base64: string, mimetype: string) {
   const audio = Buffer.from(base64, "base64");
-  await s.presenceSubscribe(jid).catch(() => {});
-  await s.sendPresenceUpdate("recording", jid).catch(() => {});
-  await dorme(Math.min(9_000, 2_500 + audio.length / 4));
-  await s.sendPresenceUpdate("paused", jid).catch(() => {});
-  const r = await s.sendMessage(jid, { audio, mimetype: mimetype.includes("ogg") ? "audio/ogg; codecs=opus" : mimetype, ptt: true });
-  const id = r?.key.id;
-  if (!id) throw new HttpError(502, { motivo: "envio_sem_id" });
-  enviados.add(id);
-  return { id, jid: r.key.remoteJid ?? jid, em: new Date().toISOString() };
+  return mandar(jid, "recording", Math.min(9_000, 2_500 + audio.length / 4), { audio, mimetype: mimetype.includes("ogg") ? "audio/ogg; codecs=opus" : mimetype, ptt: true });
 }
 
 // ---------------------------------------------------------------------------

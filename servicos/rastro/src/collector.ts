@@ -13,7 +13,7 @@ import { acceptNormalConsent, actionRequiredReason, findResultsFeed, getResultCa
 import { MapsActionRequired, type MapsLead } from "./maps/types";
 
 export type CollectInput = {
-  sessionId: string; termo: string; cidade: string; target: number; isCancelled: () => boolean;
+  termo: string; cidade: string; target: number; isCancelled: () => boolean;
   /** placeIds ou links do Maps que já estão na esteira: nem entram na conta. */
   exclude?: Set<string>;
   /** Só quem não tem site próprio (Instagram, WhatsApp, Linktree e afins contam como sem site). */
@@ -63,11 +63,11 @@ async function waitForOutcome(page: Page, timeout = 25_000): Promise<"place" | "
   return "timeout";
 }
 
-async function readPlace(page: Page, input: CollectInput, mapsUrl: string) {
+async function readPlace(page: Page, mapsUrl: string) {
   await page.locator("h1").first().waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined);
   // Endereço e telefone chegam um instante depois do título; lugar sem endereço não segura a busca.
   await page.locator('button[data-item-id="address"], button[aria-label^="Endereço" i], button[aria-label^="Address" i]').first().waitFor({ state: "attached", timeout: 2_500 }).catch(() => undefined);
-  return extractVisibleBusinessData(page, { segment: input.termo, locality: input.cidade, country: "BR", mapsUrl });
+  return extractVisibleBusinessData(page, mapsUrl);
 }
 
 function excluido(input: CollectInput, url: string, id?: string) {
@@ -78,10 +78,9 @@ function excluido(input: CollectInput, url: string, id?: string) {
 export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
   const started = Date.now();
   const log = (step: string) => console.log(`[rastro] ${((Date.now() - started) / 1000).toFixed(1)}s ${step}`);
-  const page = await mapsBrowser.page(input.sessionId); let retain = false;
+  const page = await mapsBrowser.page(); let retain = false;
   // Campos opcionais ausentes não podem segurar a busca (navegações têm o próprio timeout).
   page.setDefaultTimeout(2_000);
-  const base = { segment: input.termo, locality: input.cidade, country: "BR" };
   const leads = input.found ?? [];
 
   // Lotes JSON da lista, na ordem em que chegam.
@@ -91,7 +90,7 @@ export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
     const u = r.url();
     if (!u.includes("tbm=map") || !u.includes("/search")) return;
     pending.push(r.text().then(body => {
-      const novos = placesFromBody(body, base);
+      const novos = placesFromBody(body);
       for (const p of novos) if (!seeds.has(p.hexId)) seeds.set(p.hexId, p);
       if (novos.length) log(`lote JSON: +${novos.length} (total ${seeds.size})`);
     }).catch(() => undefined));
@@ -124,7 +123,7 @@ export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
     if (outcome === "timeout") throw new MapsTimeout();
     if (outcome === "empty" || input.isCancelled()) return leads;
     if (outcome === "place") {
-      const lead = await readPlace(page, input, page.url());
+      const lead = await readPlace(page, page.url());
       if (lead) leads.push(lead);
       return leads;
     }
@@ -193,7 +192,7 @@ export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
       await pause(page, 400, 900);
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => undefined);
       await checkBlocked(page);
-      const lead = await readPlace(page, input, url);
+      const lead = await readPlace(page, url);
       if (input.semSite && temSiteProprio(lead?.website)) { log(`pulado (tem site): ${lead?.companyName}`); continue; }
       if (lead && input.perto && !dentro(lead as SeedPlace)) { log(`pulado (fora do raio): ${lead.companyName}`); continue; }
       if (lead) leads.push(lead);
@@ -205,6 +204,6 @@ export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
     throw error;
   } finally {
     page.off("response", onResponse);
-    await mapsBrowser.release(input.sessionId, page, retain);
+    await mapsBrowser.release(page, retain);
   }
 }
