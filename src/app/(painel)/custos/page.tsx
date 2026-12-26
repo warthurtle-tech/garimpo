@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { restaurarPrecos, salvarPrecosAcao } from "@/acoes/travas";
 import { Abas } from "@/components/abas";
-import { Aviso, Barras, BotaoLink, Cabecalho, Caixa, Linha, Linhas, Numeros, quando, Vazio } from "@/components/blocos";
+import { Aviso, Barras, BotaoLink, Cabecalho, Caixa, contar, Linha, Linhas, Numeros, quando, Vazio } from "@/components/blocos";
 import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Codigo } from "@/components/codigo";
 import { Expansivel } from "@/components/gaveta";
@@ -28,7 +28,6 @@ const PERIODOS: { id: Periodo; nome: string }[] = [
 const inteiro = (n: number) => Math.round(n).toLocaleString("pt-BR");
 const compacto = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi` : n >= 10_000 ? `${inteiro(n / 1000)} mil` : inteiro(n));
 const dinheiro = (n: number) => (n > 0 && n < 0.01 ? "menos de R$ 0,01" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
-const contar = (n: number, um: string, varios: string) => `${inteiro(n)} ${n === 1 ? um : varios}`;
 /** "Gemini (Google)" a partir do código guardado no gasto. O mesmo serviço pode ter um nome em cada grupo. */
 const servico = (id: string, grupo?: string) => [...GRUPOS].sort((a, b) => Number(b.id === grupo) - Number(a.id === grupo)).flatMap((g) => g.provedores).find((p) => p.id === id)?.nome ?? id;
 /** "elevenlabs:eleven_flash_v2_5" vira "ElevenLabs, flash v2.5". */

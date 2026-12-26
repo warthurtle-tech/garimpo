@@ -50,10 +50,10 @@ function Chaves({ grupoId, p, salvo, emUso, proximo, webhook }: { grupoId: Grupo
   const temChave = p.campos.some((c) => c.secreto);
   return (
     <div className="flex flex-col gap-5">
-      {p.id === "cloudflare_pages" ? (
-        <GuiaTokenCloudflare dobrado={!!salvo} />
-      ) : (
-        p.ondePegar && (
+      {p.ondePegar &&
+        (p.id === "cloudflare_pages" ? (
+          <GuiaTokenCloudflare link={p.ondePegar.link} dobrado={!!salvo} />
+        ) : (
           <p className="text-foreground/80">
             Onde pegar:{" "}
             <a href={p.ondePegar.link} target="_blank" rel="noreferrer" className="link">

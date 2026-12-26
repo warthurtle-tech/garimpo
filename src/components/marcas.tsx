@@ -1,24 +1,17 @@
-import { siCloudflarepages, siInstagram, siOpenstreetmap, siX, siDocker, siGithub, siGooglemaps, siMercadopago, siMeta, siPix, siPostgresql, siResend, siStripe, siSupabase, siVercel, siWhatsapp, siClaude, siN8n, siAnthropic, siGooglegemini, siDeepseek, siOpenrouter, siElevenlabs, siDeepgram, type SimpleIcon } from "simple-icons";
+import { siCloudflarepages, siInstagram, siOpenstreetmap, siX, siGithub, siGooglemaps, siMercadopago, siMeta, siPix, siResend, siStripe, siWhatsapp, siClaude, siAnthropic, siGooglegemini, siDeepseek, siOpenrouter, siElevenlabs, siDeepgram, type SimpleIcon } from "simple-icons";
 
 /** Ícones das marcas (Simple Icons, CC0). Sem ícone oficial: sigla num quadrado. */
 const ICONES: Record<string, SimpleIcon> = {
   mercadopago: siMercadopago,
   stripe: siStripe,
   pix_manual: siPix,
-  pix: siPix,
   baileys: siWhatsapp,
   whatsapp: siWhatsapp,
   meta: siMeta,
   rastro: siGooglemaps,
-  maps: siGooglemaps,
   resend: siResend,
-  supabase: siSupabase,
-  vercel: siVercel,
   github: siGithub,
-  docker: siDocker,
-  postgres: siPostgresql,
   claude: siClaude,
-  n8n: siN8n,
   x: siX,
   anthropic: siAnthropic,
   google: siGooglegemini,

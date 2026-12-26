@@ -4,13 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { anotar, apagarNegocio, criarPrevia, editarNegocio, mudarEtapa, novaCobranca } from "@/acoes/operacao";
+import { anotar, apagarNegocio, criarPrevia, mudarEtapa, novaCobranca } from "@/acoes/operacao";
 import { botNaConversa } from "@/acoes/bot";
 import { AcoesPrevia } from "@/components/acoes-previa";
 import { Aviso, BotaoLink, Cabecalho, Caixa, Campo, dataHora, Linha, Linhas, quando, Vazio } from "@/components/blocos";
 import { BriefingSite } from "@/components/briefing";
-import { CampoCidade } from "@/components/campo-cidade";
 import { Confirmar, Copiar, Enviar, Form, TextoLongo } from "@/components/cliente";
+import { FormNegocio } from "@/components/form-negocio";
 import { Gaveta, Recolhido } from "@/components/gaveta";
 import { CamposPrevia } from "@/components/gerar-previa";
 import { MenuAcoes } from "@/components/menu-acoes";
@@ -19,7 +19,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
 import { ativo, enderecoPublico } from "@/lib/config";
 import { BRIEFING_VAZIO, CAMPOS_BRIEFING, lerFotos, sugestaoBriefing, usuarioInstagram, type StatusSite, type TextosBriefing } from "@/lib/briefing";
 import { configPages } from "@/lib/cloudflare-pages";
@@ -50,7 +49,6 @@ const DE_ONDE: Record<string, string> = {
   rastro: "Achado no Rastro",
   whatsapp: "Chegou pelo WhatsApp",
   api: "Cadastrado por outro programa",
-  importacao: "Importado",
 };
 
 export default async function Negocio({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ja?: string }> }) {
@@ -147,7 +145,7 @@ export default async function Negocio({ params, searchParams }: { params: Promis
             <MenuAcoes
               nome="Mais ações"
               itens={[
-                { rotulo: "Editar dados", gaveta: { titulo: "Editar dados", conteudo: <FormEditar n={n} /> } },
+                { rotulo: "Editar dados", gaveta: { titulo: "Editar dados", conteudo: <FormNegocio n={n} /> } },
                 {
                   rotulo: "Fazer prévia com um modelo",
                   gaveta: {
@@ -213,7 +211,6 @@ export default async function Negocio({ params, searchParams }: { params: Promis
           sites={sites}
           quem={b?.siteQuem ?? null}
           pedida={b?.siteIa ?? ""}
-          aprovar={paraAprovar.length > 0}
         >
           {n.previas.length > 0 && (
             <>
@@ -232,7 +229,7 @@ export default async function Negocio({ params, searchParams }: { params: Promis
             titulo="Contato"
             acoes={
               <Gaveta rotulo="Editar" variant="ghost" size="sm" className="-mr-2" titulo="Editar dados" nome="Editar dados">
-                <FormEditar n={n} />
+                <FormNegocio n={n} />
               </Gaveta>
             }
           >
@@ -436,41 +433,6 @@ function Bot({ id, bot, parada, agora }: { id: string; bot: EstadoBot; parada: b
         </Enviar>
       </form>
     </div>
-  );
-}
-
-type DadosNegocio = { id: string; nome: string; whatsapp: string | null; cidade: string | null; categoria: string | null; instagram: string | null; endereco: string | null; site: string | null; observacoes: string | null };
-function FormEditar({ n }: { n: DadosNegocio }) {
-  return (
-    <Form acao={editarNegocio.bind(null, n.id)} fecharAoSalvar>
-      <Campo rotulo="Nome">
-        <Input name="nome" defaultValue={n.nome} required />
-      </Campo>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Campo rotulo="WhatsApp">
-          <Input name="whatsapp" type="tel" defaultValue={n.whatsapp ? numeroLegivel(n.whatsapp) : ""} placeholder="(54) 99999-0000" className="tabular-nums" />
-        </Campo>
-        <Campo rotulo="Instagram">
-          <Input name="instagram" defaultValue={n.instagram ?? ""} placeholder="@perfil" autoCapitalize="none" />
-        </Campo>
-        <Campo rotulo="Cidade">
-          <CampoCidade valor={n.cidade ?? ""} />
-        </Campo>
-        <Campo rotulo="Ramo">
-          <Input name="categoria" defaultValue={n.categoria ?? ""} />
-        </Campo>
-      </div>
-      <Campo rotulo="Endereço">
-        <Input name="endereco" defaultValue={n.endereco ?? ""} />
-      </Campo>
-      <Campo rotulo="Site">
-        <Input name="site" defaultValue={n.site ?? ""} inputMode="url" autoCapitalize="none" />
-      </Campo>
-      <Campo rotulo="Observações">
-        <Textarea name="observacoes" defaultValue={n.observacoes ?? ""} className="min-h-20" />
-      </Campo>
-      <Enviar>Salvar</Enviar>
-    </Form>
   );
 }
 

@@ -42,7 +42,6 @@ type Props = {
   /** IA escolhida à mão neste pedido ("" = dividir). */
   pedida: string;
   /** Há um site pronto esperando aprovação. */
-  aprovar: boolean;
   /** As prévias que já existem, entre o topo e o briefing. */
   children?: ReactNode;
 };
@@ -269,7 +268,6 @@ export function BriefingSite(p: Props) {
                     return (
                       <li key={f.arquivo} className="flex flex-col gap-1">
                         <div className="relative">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={`/api/fotos/${p.negocioId}/${f.arquivo}`}
                             alt={logo ? "Logo do negócio" : `Foto: ${NOME_ORIGEM[f.origem]}`}

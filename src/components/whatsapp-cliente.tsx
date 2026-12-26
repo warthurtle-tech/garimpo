@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSPr
 
 import { decidirRascunho, transcreverDeNovo } from "@/acoes/conversas";
 import { Enviar, SEM_RESPOSTA, useFormulario } from "@/components/cliente";
+import { mmss } from "@/components/gravador";
 import { Caixinha } from "@/components/escolhas";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,8 +16,6 @@ import { Marker, MarkerContent } from "@/components/ui/marker";
 import { MessageScrollerItem, useMessageScroller } from "@/components/ui/message-scroller";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
-
-const mmss = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
 
 /** Caixa que cresce com o texto. O CSS já faz isso (field-sizing); aqui é para o navegador que ainda não sabe. */
 export function useCrescer(caixa: RefObject<HTMLTextAreaElement | null>, texto: unknown) {

@@ -2,18 +2,18 @@
 
 import { SearchIcon, XIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 
 import { adicionarLugar, apagarBusca, marcarStatusNoMapa } from "@/acoes/operacao";
-import { BotaoLink, Linhas, SeloEtapa, Vazio } from "@/components/blocos";
+import { BotaoLink, contar, Linhas, SeloEtapa, Vazio } from "@/components/blocos";
 import { BotaoIcone } from "@/components/botao-icone";
 import { BuscasFeitas, nomeBusca } from "@/components/buscas-feitas";
 import { DoisTextos, Esperando } from "@/components/cliente";
 import { DetalheLugar, type Marca } from "@/components/detalhe-lugar";
 import { Escolha, Opcoes, Varias } from "@/components/escolhas";
 import { Gaveta } from "@/components/gaveta";
-import { Sinais } from "@/components/lugar";
-import { boaChance, idLugar, MapaRastro, resolverEtapa, scoreOportunidade, statusTerritorial, temCelular, type AreaBusca, type LugarBusca, type PesoSite, type StatusOverride } from "@/components/mapa-rastro";
+import { ehCelular, Sinais } from "@/components/lugar";
+import { boaChance, idLugar, MapaRastro, resolverEtapa, scoreOportunidade, statusTerritorial, type AreaBusca, type LugarBusca, type PesoSite, type StatusOverride } from "@/components/mapa-rastro";
 import { MiraGarimpo, type AlvoMira } from "@/components/mira-garimpo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,13 +30,13 @@ import { cn } from "@/lib/utils";
 /** Pontos no mapa ao mesmo tempo: acima disso o navegador sofre. A lista mostra tudo. */
 const MAX_MAPA = 700;
 const POR_VEZ = 50;
+const NENHUMA: ReadonlySet<string> = new Set();
 
 type Ordem = "chance" | "recentes" | "vistos";
 type Situacao = "todos" | "fora" | "esteira";
 export type LugarPista = LugarBusca & { pista: Pista };
 
 const num = (n: number) => n.toLocaleString("pt-BR");
-const contar = (n: number, um: string, varios: string) => `${num(n)} ${n === 1 ? um : varios}`;
 
 /**
  * Tudo o que o Rastro já achou. À esquerda, a lista (que dá lugar aos detalhes do lugar escolhido ou à
@@ -60,7 +60,8 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
     };
   }, [roteador]);
 
-  const [apagadas, setApagadas] = useState<Set<string>>(new Set());
+  // Some da tela na hora; se o servidor não apagar, volta sozinha.
+  const [apagadas, esconder] = useOptimistic(NENHUMA, (a: ReadonlySet<string>, id: string) => new Set(a).add(id));
   const buscas = useMemo(() => recebidas.filter((b) => !apagadas.has(b.id)), [recebidas, apagadas]);
   const buscaPorId = useMemo(() => new Map(buscas.map((b) => [b.id, b])), [buscas]);
 
@@ -172,27 +173,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
       pistas
         // Igual ao servidor: apagar a busca não apaga quem já está na esteira.
         .filter((p) => !!p.negocioId || !p.buscas.length || p.buscas.some((b) => !apagadas.has(b)))
-        .map((p) => ({
-          id: p.id,
-          placeId: p.placeId,
-          nome: p.nome,
-          endereco: p.endereco,
-          nota: p.nota,
-          totalAvaliacoes: p.totalAvaliacoes,
-          site: p.site,
-          telefone: p.telefone,
-          linkMaps: p.linkMaps,
-          categoria: p.categoria,
-          latitude: p.latitude,
-          longitude: p.longitude,
-          fontes: p.fontes,
-          jaTem: !!p.negocioId,
-          negocioId: p.negocioId ?? undefined,
-          etapa: p.etapa,
-          contatadoEm: p.contatadoEm,
-          etapaEm: p.etapaEm,
-          pista: p,
-        })),
+        .map((p) => ({ ...p, jaTem: !!p.negocioId, negocioId: p.negocioId ?? undefined, pista: p })),
     [pistas, apagadas],
   );
 
@@ -225,11 +206,10 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
       if (situacao === "esteira" && fora) return false;
       if (soBoas && !ehBoa(l)) return false;
       if (soSemSite && temSiteProprio(l.site)) return false;
-      if (soCelular && !temCelular(l.telefone)) return false;
+      if (soCelular && !ehCelular(l.telefone)) return false;
       if (q && !semAcento(`${l.nome} ${l.categoria ?? ""} ${l.endereco ?? ""} ${l.telefone ?? ""}`).includes(q)) return false;
       return true;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ordenados, buscaId, cidade, situacao, soBoas, soSemSite, soCelular, texto, statusOverrides, adicionados]);
 
   const aberto = useMemo(() => (idAberto ? (todos.find((l) => idLugar(l) === idAberto) ?? null) : null), [todos, idAberto]);
@@ -242,7 +222,6 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
 
   const comPosicao = useMemo(() => filtrados.filter((l) => l.latitude != null && l.longitude != null), [filtrados]);
   const noMapa = useMemo(() => comPosicao.slice(0, MAX_MAPA), [comPosicao]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const boas = useMemo(() => todos.filter(ehBoa).length, [todos, statusOverrides, adicionados]);
 
   // Filtro mudou: a lista volta a mostrar só o começo.
@@ -258,7 +237,7 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
   // Buscar ao redor: o centro é o lugar aberto; clicar em outro no mapa muda o centro (menos no meio da busca).
   const [mira, setMira] = useState<{ alvo: AlvoMira; raioKm: number; rodando: boolean } | null>(null);
   const alvoDe = (l: LugarPista): AlvoMira | null => (l.latitude != null && l.longitude != null ? { id: idLugar(l), nome: l.nome, categoria: l.categoria, lat: l.latitude, lng: l.longitude, cidade: l.pista.cidade } : null);
-  const circulo = useMemo(() => (mira ? { centro: [mira.alvo.lng, mira.alvo.lat] as [number, number], raioKm: mira.raioKm } : null), [mira?.alvo, mira?.raioKm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const circulo = useMemo(() => (mira ? { centro: [mira.alvo.lng, mira.alvo.lat] as [number, number], raioKm: mira.raioKm } : null), [mira?.alvo, mira?.raioKm]);
   const categoriasConhecidas = useMemo(() => pistas.map((p) => p.categoria), [pistas]);
 
   function abrir(id: string, cheia: boolean) {
@@ -292,17 +271,19 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
     ir({ busca: null });
   }
 
-  function porNaEsteira(l: LugarPista) {
+  /** Põe ou muda o lugar na esteira e guarda aqui o que mudou, até a lista nova chegar do servidor. */
+  function agir(l: LugarPista, acao: () => ReturnType<typeof adicionarLugar>, naoDeu: string, deu: (etapa: string) => string) {
     const id = idLugar(l);
     setOcupadoId(id);
     iniciar(async () => {
       try {
-        const r = await adicionarLugar(semExtras(l), l.pista.cidade ?? "");
-        if (!r?.ok || !r.dados?.id) return void avisarErro(r?.mensagem || "Não entrou na esteira. Tente de novo.");
+        const r = await acao();
+        if (!r?.ok || !r.dados?.id) return void avisarErro(r?.mensagem || naoDeu);
         const ficha = String(r.dados.id);
+        const etapa = String(r.dados.etapa || "ENCONTRADO");
         setAdicionados((a) => ({ ...a, [id]: ficha }));
-        setStatusOverrides((s) => ({ ...s, [id]: { negocioId: ficha, etapa: String(r.dados?.etapa || "ENCONTRADO"), etapaEm: new Date().toISOString() } }));
-        avisar(`${l.nome} está na esteira.`, ficha);
+        setStatusOverrides((s) => ({ ...s, [id]: { negocioId: ficha, etapa } }));
+        avisar(deu(etapa), ficha);
       } catch (e) {
         falhou(e);
       } finally {
@@ -310,50 +291,18 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
       }
     });
   }
-
-  function marcar(l: LugarPista, etapa: Marca) {
-    const id = idLugar(l);
-    setOcupadoId(id);
-    iniciar(async () => {
-      try {
-        const r = await marcarStatusNoMapa(semExtras(l), l.pista.cidade ?? "", etapa, fichaDe(l));
-        if (!r?.ok || !r.dados?.id) return void avisarErro(r?.mensagem || "Não deu para mudar a etapa. Tente de novo.");
-        const ficha = String(r.dados.id);
-        const nova = String(r.dados.etapa || etapa);
-        setAdicionados((a) => ({ ...a, [id]: ficha }));
-        setStatusOverrides((s) => ({
-          ...s,
-          [id]: {
-            negocioId: ficha,
-            etapa: nova,
-            contatadoEm: (r.dados?.contatadoEm as string | null | undefined) ?? null,
-            etapaEm: (r.dados?.etapaEm as string | null | undefined) ?? new Date().toISOString(),
-          },
-        }));
-        avisar(`${l.nome} agora está em ${NOME_ETAPA[nova as Etapa] ?? nova}.`, ficha);
-      } catch (e) {
-        falhou(e);
-      } finally {
-        setOcupadoId((atual) => (atual === id ? null : atual));
-      }
-    });
-  }
+  const porNaEsteira = (l: LugarPista) => agir(l, () => adicionarLugar(semExtras(l), l.pista.cidade ?? ""), "Não entrou na esteira. Tente de novo.", () => `${l.nome} está na esteira.`);
+  const marcar = (l: LugarPista, etapa: Marca) => agir(l, () => marcarStatusNoMapa(semExtras(l), l.pista.cidade ?? "", etapa, fichaDe(l)), "Não deu para mudar a etapa. Tente de novo.", (nova) => `${l.nome} agora está em ${NOME_ETAPA[nova as Etapa] ?? nova}.`);
 
   function apagar(id: string) {
-    setApagadas((a) => new Set(a).add(id));
     if (buscaId === id) ir({ busca: null });
     iniciar(async () => {
+      esconder(id);
       try {
         const r = await apagarBusca(id);
         if (!r?.ok) throw new Error(r?.mensagem || "a busca não foi apagada");
         toast.add({ title: "Busca apagada.", type: "success" });
       } catch (e) {
-        // Volta como estava: a tela não pode mostrar apagado o que o servidor não apagou.
-        setApagadas((a) => {
-          const n = new Set(a);
-          n.delete(id);
-          return n;
-        });
         falhou(e);
       }
     });
@@ -622,7 +571,7 @@ function Cobre({ children, soNoMonitor = false }: { children: React.ReactNode; s
 
 /** Tira os campos da tela antes de mandar para a ação do servidor. */
 function semExtras(l: LugarPista) {
-  const { pista: _p, jaTem: _j, negocioId: _n, etapa: _e, contatadoEm: _c, etapaEm: _m, id: _i, ...lugar } = l;
+  const { pista: _p, jaTem: _j, negocioId: _n, etapa: _e, id: _i, ...lugar } = l;
   return lugar;
 }
 

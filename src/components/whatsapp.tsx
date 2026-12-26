@@ -10,7 +10,7 @@ import { BotaoTranscrever, Nota, PlayerAudio } from "@/components/whatsapp-clien
 import { cn } from "@/lib/utils";
 
 /**
- * Peças da conversa no formato do WhatsApp (o mesmo do pega-oferta): fundo
+ * Peças da conversa no formato do WhatsApp: fundo
  * bege/escuro, balão verde para o que saiu, branco para o que chegou, hora e
  * ✓✓ no canto, nota de voz com player e a transcrição embaixo. Quem escreveu
  * (a IA, o robô do cliente) aparece em texto, em cima do balão.
@@ -66,9 +66,9 @@ export function rotuloDia(d: Date) {
 export const mesmoDia = (a: Date, b: Date) => dia(a) === dia(b);
 
 /** Aviso no meio da conversa: o dia, uma nota do sistema. */
-export function Selo({ children, id }: { children: ReactNode; id?: string }) {
+export function Selo({ children }: { children: ReactNode }) {
   return (
-    <MessageScrollerItem messageId={id} className="py-1.5">
+    <MessageScrollerItem className="py-1.5">
       <Marker className="justify-center">
         <MarkerContent className="max-w-[85%] rounded-lg bg-(--wa-selo) px-3 py-1 text-center text-(--wa-selo-texto) wrap-anywhere">{children}</MarkerContent>
       </Marker>

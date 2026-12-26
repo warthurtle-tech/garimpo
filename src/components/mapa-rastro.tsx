@@ -22,15 +22,11 @@ export type LugarBusca = Lugar & {
   jaTem: boolean;
   negocioId?: string;
   etapa?: string | null;
-  contatadoEm?: string | null;
-  etapaEm?: string | null;
 };
 
 export type StatusOverride = {
   negocioId?: string;
   etapa: string;
-  contatadoEm?: string | null;
-  etapaEm?: string | null;
 };
 
 export type StatusTerritorial = "virgem" | "esteira" | "abordado" | "respondeu" | "cliente" | "descartado";
@@ -41,10 +37,8 @@ export function idLugar(l: Lugar & { id?: string }): string {
   return l.id || l.placeId || l.linkMaps || `${l.nome}-${l.endereco ?? ""}`;
 }
 
-export const temCelular = ehCelular;
-
 export function ehQuente(l: Lugar): boolean {
-  return !temSiteProprio(l.site) && (l.nota ?? 0) >= 4.5 && temCelular(l.telefone);
+  return !temSiteProprio(l.site) && (l.nota ?? 0) >= 4.5 && ehCelular(l.telefone);
 }
 
 export type PesoSite = "forte" | "medio" | "neutro";
@@ -60,7 +54,7 @@ export function scoreOportunidade(l: Lugar, pesoSite: PesoSite = "forte"): numbe
   else if (pesoSite === "medio") pts += siteInfo.tipo === "social" ? 30 : siteInfo.tipo === "nenhum" ? 22 : 16;
   else pts += 20;
 
-  if (temCelular(l.telefone)) pts += 25;
+  if (ehCelular(l.telefone)) pts += 25;
   else if (l.telefone) pts += 8;
 
   if ((l.nota ?? 0) >= 4.5) pts += 20;
@@ -633,7 +627,6 @@ export function MapaRastro({ lugares, selecionadoId, destacadoId, adicionados, s
       enquadrar(500);
     }, 250);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pronto, pontosMapa, quadro]);
 
   // Buscar ao redor: enquadra o raio inteiro
@@ -650,7 +643,6 @@ export function MapaRastro({ lugares, selecionadoId, destacadoId, adicionados, s
       ],
       { padding: 32, duration: 500 },
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pronto, chaveMira]);
 
   // Vai até o escolhido. Só quando muda o escolhido: atualizar a situação não pode mover a câmera de novo.
@@ -660,7 +652,6 @@ export function MapaRastro({ lugares, selecionadoId, destacadoId, adicionados, s
     const item = pontosMapa.find((m) => m.id === selecionadoId);
     if (!item) return;
     map.easeTo({ center: [item.lugar.longitude!, item.lugar.latitude!], zoom: Math.min(Math.max(map.getZoom(), 15), 16.5), duration: 500 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pronto, selecionadoId]);
 
   const darZoom = (delta: number) => {
@@ -681,7 +672,6 @@ export function MapaRastro({ lugares, selecionadoId, destacadoId, adicionados, s
       {/* O mapa guarda as camadas dele para si: o que vem depois fica por cima. */}
       <div ref={containerRef} style={{ position: "absolute", inset: 0, isolation: "isolate" }} />
       {/* Foto do mapa durante a troca de tema (ver efeito do tema) */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img ref={fotoRef} alt="" aria-hidden className="pointer-events-none absolute inset-0 size-full" style={{ display: "none", objectFit: "fill" }} />
       {!pronto && (
         <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center text-muted-foreground">

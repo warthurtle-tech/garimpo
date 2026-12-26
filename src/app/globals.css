@@ -93,20 +93,14 @@
   --ring: #3557d4;
   --overlay: rgb(10 12 16 / 0.36);
   --chart-1: #3557d4;
-  --chart-2: #b9c4ee;
-  --chart-3: #5f6671;
-  --chart-4: #137638;
-  --chart-5: #955304;
   --sidebar: #f7f8f9;
   --sidebar-foreground: #3d4450;
-  --sidebar-primary: #1b1f26;
-  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e9ecef;
   --sidebar-accent-foreground: #14181f;
   --sidebar-border: #e5e7eb;
   --sidebar-ring: #3557d4;
 
-  /* Conversas com cara de WhatsApp (formato do pega-oferta). */
+  /* Conversas com cara de WhatsApp. */
   --wa-verde: #25d366;
   --wa-verde-texto: #0b141a;
   --wa-ok: #1a9e4b;
@@ -121,14 +115,6 @@
   --wa-selo-texto: #54656f;
   --wa-link: #027eb5;
   --wa-check: #53bdeb;
-  --wa-aviso: #fff3c4;
-  --wa-aviso-texto: #54481b;
-  --wa-selecionado: #f0f2f5;
-  --wa-hover: #f5f6f6;
-  --wa-auto: #8a5a00;
-  --wa-auto-fundo: #fff1d6;
-  --wa-ia: #5b3fd6;
-  --wa-ia-fundo: #efeaff;
 }
 
 .dark {
@@ -156,14 +142,8 @@
   --ring: #93a9ff;
   --overlay: rgb(0 0 0 / 0.6);
   --chart-1: #93a9ff;
-  --chart-2: #3a4672;
-  --chart-3: #969da9;
-  --chart-4: #4ade80;
-  --chart-5: #f0b45a;
   --sidebar: #0e1013;
   --sidebar-foreground: #b9bfc9;
-  --sidebar-primary: #eceef2;
-  --sidebar-primary-foreground: #0e1013;
   --sidebar-accent: #262b32;
   --sidebar-accent-foreground: #eceef2;
   --sidebar-border: #272c34;
@@ -180,14 +160,6 @@
   --wa-selo: #182229;
   --wa-selo-texto: #8696a0;
   --wa-link: #53bdeb;
-  --wa-aviso: #3b3417;
-  --wa-aviso-texto: #f3e2a5;
-  --wa-selecionado: #2a3942;
-  --wa-hover: #202c33;
-  --wa-auto: #f3c46b;
-  --wa-auto-fundo: #3a2e12;
-  --wa-ia: #b9a8ff;
-  --wa-ia-fundo: #2a2346;
 }
 
 @theme {
@@ -226,14 +198,8 @@
   --color-ring: var(--ring);
   --color-overlay: var(--overlay);
   --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);

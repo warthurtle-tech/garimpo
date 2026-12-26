@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -13,10 +13,10 @@ export type Opcao<V extends string = string> = { valor: V; rotulo: ReactNode; di
 
 /**
  * O valor de um controle que não é campo do navegador (lista, caixinha, botões de escolha).
- * Acompanha o que vem do servidor e, no formulário que limpa ao salvar, volta para o começo.
+ * Acompanha o que vem do servidor.
  * Quem manda o valor no envio é um campo escondido ao lado.
  */
-function useValor<T>(padrao: T, controlado: T | undefined, perto: RefObject<HTMLElement | null>) {
+function useValor<T>(padrao: T, controlado: T | undefined) {
   const [valor, setValor] = useState(padrao);
   const chave = JSON.stringify(padrao);
   const [antes, setAntes] = useState(chave);
@@ -24,17 +24,6 @@ function useValor<T>(padrao: T, controlado: T | undefined, perto: RefObject<HTML
     setAntes(chave);
     setValor(padrao);
   }
-  const inicio = useRef(padrao);
-  useEffect(() => {
-    inicio.current = padrao;
-  });
-  useEffect(() => {
-    const form = perto.current?.closest("form");
-    if (!form) return;
-    const limpar = (e: Event) => queueMicrotask(() => !e.defaultPrevented && "limpa" in form.dataset && setValor(inicio.current));
-    form.addEventListener("reset", limpar);
-    return () => form.removeEventListener("reset", limpar);
-  }, [perto]);
   return [controlado ?? valor, setValor] as const;
 }
 
@@ -55,8 +44,7 @@ export function Escolha<V extends string>({
   className = "w-full",
   ...ligacao
 }: Ligacao & { opcoes: Opcao<V>[]; name?: string; valor?: V; padrao?: V; aoMudar?: (v: V) => void; desligada?: boolean; size?: "sm" | "default"; className?: string }) {
-  const perto = useRef<HTMLButtonElement>(null);
-  const [atual, setAtual] = useValor<V>(padrao ?? opcoes[0]!.valor, valor, perto);
+  const [atual, setAtual] = useValor<V>(padrao ?? opcoes[0]!.valor, valor);
   return (
     <>
       {name && <input type="hidden" name={name} value={atual} disabled={desligada} />}
@@ -70,7 +58,7 @@ export function Escolha<V extends string>({
           aoMudar?.(novo);
         }}
       >
-        <SelectTrigger ref={perto} size={size} className={className} {...ligacao}>
+        <SelectTrigger size={size} className={className} {...ligacao}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false} align="start">
@@ -87,8 +75,6 @@ export function Escolha<V extends string>({
   );
 }
 
-type VisualGrupo = Pick<ComponentProps<typeof ToggleGroup>, "variant" | "size" | "className">;
-
 /** Duas a cinco opções à vista: uma fica marcada. */
 export function Opcoes<V extends string>({
   opcoes,
@@ -97,21 +83,17 @@ export function Opcoes<V extends string>({
   padrao,
   aoMudar,
   desligada,
-  variant = "segment",
-  size = "sm",
   className,
   ...ligacao
-}: Ligacao & VisualGrupo & { opcoes: Opcao<V>[]; name?: string; valor?: V; padrao?: V; aoMudar?: (v: V) => void; desligada?: boolean }) {
-  const perto = useRef<HTMLDivElement>(null);
-  const [atual, setAtual] = useValor<V>(padrao ?? opcoes[0]!.valor, valor, perto);
+}: Ligacao & { className?: string; opcoes: Opcao<V>[]; name?: string; valor?: V; padrao?: V; aoMudar?: (v: V) => void; desligada?: boolean }) {
+  const [atual, setAtual] = useValor<V>(padrao ?? opcoes[0]!.valor, valor);
   return (
     <>
       {name && <input type="hidden" name={name} value={atual} disabled={desligada} />}
       <ToggleGroup
-        ref={perto}
-        variant={variant}
-        size={size}
-        spacing={variant === "segment" ? 0.5 : 1.5}
+        variant="segment"
+        size="sm"
+        spacing={0.5}
         disabled={desligada}
         value={[atual]}
         onValueChange={(v) => {
@@ -121,7 +103,7 @@ export function Opcoes<V extends string>({
           setAtual(novo);
           aoMudar?.(novo);
         }}
-        className={cn("max-w-full", variant === "outline" && "flex-wrap", className)}
+        className={cn("max-w-full", className)}
         {...ligacao}
       >
         {opcoes.map((o) => (
@@ -142,21 +124,17 @@ export function Varias<V extends string>({
   padrao,
   aoMudar,
   desligada,
-  variant = "outline",
-  size = "sm",
   className,
   ...ligacao
-}: Ligacao & VisualGrupo & { opcoes: Opcao<V>[]; name?: string; valor?: V[]; padrao?: V[]; aoMudar?: (v: V[]) => void; desligada?: boolean }) {
-  const perto = useRef<HTMLDivElement>(null);
-  const [atual, setAtual] = useValor<V[]>(padrao ?? [], valor, perto);
+}: Ligacao & { className?: string; opcoes: Opcao<V>[]; name?: string; valor?: V[]; padrao?: V[]; aoMudar?: (v: V[]) => void; desligada?: boolean }) {
+  const [atual, setAtual] = useValor<V[]>(padrao ?? [], valor);
   return (
     <>
       {name && atual.map((v) => <input key={v} type="hidden" name={name} value={v} disabled={desligada} />)}
       <ToggleGroup
-        ref={perto}
         multiple
-        variant={variant}
-        size={size}
+        variant="outline"
+        size="sm"
         spacing={1.5}
         disabled={desligada}
         value={atual}
@@ -184,19 +162,15 @@ export function Alternativas<V extends string>({
   valor,
   padrao,
   aoMudar,
-  desligada,
   className,
   ...ligacao
-}: Ligacao & { opcoes: Opcao<V>[]; name?: string; valor?: V; padrao?: V; aoMudar?: (v: V) => void; desligada?: boolean; className?: string }) {
-  const perto = useRef<HTMLDivElement>(null);
+}: Ligacao & { opcoes: Opcao<V>[]; name?: string; valor?: V; padrao?: V; aoMudar?: (v: V) => void; className?: string }) {
   const id = useId();
-  const [atual, setAtual] = useValor<V>(padrao ?? opcoes[0]!.valor, valor, perto);
+  const [atual, setAtual] = useValor<V>(padrao ?? opcoes[0]!.valor, valor);
   return (
     <>
-      {name && <input type="hidden" name={name} value={atual} disabled={desligada} />}
+      {name && <input type="hidden" name={name} value={atual} />}
       <RadioGroup
-        ref={perto}
-        disabled={desligada}
         value={atual}
         onValueChange={(v) => {
           setAtual(v as V);
@@ -228,7 +202,6 @@ export function Caixinha({
   aoMudar,
   desligada,
   children,
-  dica,
   className,
 }: {
   name?: string;
@@ -238,39 +211,25 @@ export function Caixinha({
   aoMudar?: (v: boolean) => void;
   desligada?: boolean;
   children: ReactNode;
-  dica?: ReactNode;
   className?: string;
 }) {
-  const perto = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const [atual, setAtual] = useValor(padrao, marcada, perto);
-  const caixa = (
-    <Checkbox
-      ref={perto}
-      id={id}
-      checked={atual}
-      disabled={desligada}
-      aria-describedby={dica ? `${id}-apoio` : undefined}
-      onCheckedChange={(v) => {
-        setAtual(v);
-        aoMudar?.(v);
-      }}
-    />
-  );
+  const [atual, setAtual] = useValor(padrao, marcada);
   return (
     <Field orientation="horizontal" data-disabled={desligada || undefined} className={className}>
       {name && atual && !desligada && <input type="hidden" name={name} value={value} />}
-      {caixa}
-      {dica ? (
-        <FieldContent>
-          <FieldLabel htmlFor={id}>{children}</FieldLabel>
-          <FieldDescription id={`${id}-apoio`}>{dica}</FieldDescription>
-        </FieldContent>
-      ) : (
-        <FieldLabel htmlFor={id} className="font-normal">
-          {children}
-        </FieldLabel>
-      )}
+      <Checkbox
+        id={id}
+        checked={atual}
+        disabled={desligada}
+        onCheckedChange={(v) => {
+          setAtual(v);
+          aoMudar?.(v);
+        }}
+      />
+      <FieldLabel htmlFor={id} className="font-normal">
+        {children}
+      </FieldLabel>
     </Field>
   );
 }

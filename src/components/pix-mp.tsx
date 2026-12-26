@@ -25,7 +25,6 @@ export function PixParaPagar({ codigo, qr, depois }: { codigo: string; qr: strin
             <span className="hidden pointer-fine:inline">Aponte a câmera do app do banco</span>
           </p>
           {/* Fundo branco também no tema escuro: sem ele, o aplicativo do banco não lê. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={qr} alt="QR code do Pix" width={220} height={220} className="rounded-lg border bg-white p-2" />
         </div>
       )}

@@ -141,10 +141,6 @@ export default async function Conversas({ searchParams }: { searchParams: Promis
         pausada: e.negocio.conversaPausada,
         rascunho: rascunhoDe.get(e.negocio.id),
       }));
-  if (f === "ia" && !fora) {
-    const comIa = new Set((await db.evento.findMany({ where: { porIa: true, negocioId: { in: lista.map((x) => x.id) } }, select: { negocioId: true }, distinct: ["negocioId"] })).map((x) => x.negocioId));
-    lista = lista.filter((x) => comIa.has(x.id) || x.rascunho);
-  }
   if (procurando) {
     const numeros = busca.replace(/\D/g, "");
     lista = lista.filter((x) => semAcento(x.nome).includes(procurando) || (numeros.length > 2 && !!x.telefone?.includes(numeros))).slice(0, 120);
@@ -471,7 +467,6 @@ function AjustesWhatsapp({ s, conectado }: { s: Awaited<ReturnType<typeof situac
           <>
             <p className="text-foreground/80">No celular, abra o WhatsApp, toque em Aparelhos conectados, depois em Conectar aparelho, e aponte para o código.</p>
             {/* Fundo branco nos dois temas: no escuro, a câmera não lê o código sem ele. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={s.qr} alt="QR code do WhatsApp" width={280} height={280} className="rounded-lg border bg-white p-3" />
           </>
         )}

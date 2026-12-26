@@ -120,7 +120,7 @@ export function useGravador() {
   return { gravando, segundos, nivel, erro, iniciar, parar, cancelar };
 }
 
-export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+export const mmss = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
 
 /** Barrinhas de volume enquanto grava. */
 export function Ondas({ nivel, barras = 22 }: { nivel: number; barras?: number }) {

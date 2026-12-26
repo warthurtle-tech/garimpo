@@ -48,10 +48,9 @@ export function aplicarTema(t: Tema) {
     pintar(t);
   };
   raiz.classList.add("sem-transicao");
-  const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } };
   const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fim = () => requestAnimationFrame(() => requestAnimationFrame(() => raiz.classList.remove("sem-transicao")));
-  if (doc.startViewTransition && !reduzir) doc.startViewTransition(trocar).finished.finally(fim);
+  if (document.startViewTransition && !reduzir) document.startViewTransition(trocar).finished.finally(fim);
   else {
     trocar();
     fim();

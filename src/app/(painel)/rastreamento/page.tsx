@@ -1,7 +1,7 @@
 import { ChevronLeftIcon } from "lucide-react";
 import Link from "next/link";
 
-import { Barras, BotaoLink, Cabecalho, Caixa, Conta, Linhas, Numeros, quando, Vazio } from "@/components/blocos";
+import { Barras, BotaoLink, Cabecalho, Caixa, Conta, contar, Linhas, Numeros, quando, Vazio } from "@/components/blocos";
 import { MapaCalor } from "@/components/mapa-calor";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Visitas" };
 
 const num = (n: number) => n.toLocaleString("pt-BR");
-const contar = (n: number, um: string, varios: string) => `${num(n)} ${n === 1 ? um : varios}`;
 const ehContato = (tipo: string | null) => tipo === "WhatsApp" || tipo === "Telefone" || tipo === "E-mail";
 const APARELHO: Record<string, string> = { celular: "no celular", tablet: "no tablet", computador: "no computador" };
 

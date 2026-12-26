@@ -205,8 +205,6 @@ function LinhaLugar({ lugar, cidade }: { lugar: Lugar & { jaTem: boolean; negoci
           <BotaoLink href={`/negocios/${id}`} variant="ghost" size="sm">
             Na esteira, abrir ficha
           </BotaoLink>
-        ) : lugar.jaTem ? (
-          <span className="text-muted-foreground">Já está na esteira</span>
         ) : (
           <Button variant="outline" size="sm" disabled={rodando} aria-busy={rodando} onClick={por}>
             <DoisTextos um="Pôr na esteira" outro={<Esperando />} trocado={rodando} />

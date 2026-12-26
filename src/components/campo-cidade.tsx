@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 
 import { Autocomplete, AutocompleteContent, AutocompleteInput, AutocompleteItem } from "@/components/ui/autocomplete";
+import { semAcento } from "@/lib/texto";
 
 const CAPITAIS = new Set(["Rio Branco|AC", "Maceió|AL", "Macapá|AP", "Manaus|AM", "Salvador|BA", "Fortaleza|CE", "Brasília|DF", "Vitória|ES", "Goiânia|GO", "São Luís|MA", "Cuiabá|MT", "Campo Grande|MS", "Belo Horizonte|MG", "Belém|PA", "João Pessoa|PB", "Curitiba|PR", "Recife|PE", "Teresina|PI", "Rio de Janeiro|RJ", "Natal|RN", "Porto Alegre|RS", "Porto Velho|RO", "Boa Vista|RR", "Florianópolis|SC", "São Paulo|SP", "Aracaju|SE", "Palmas|TO"]);
 
@@ -11,7 +12,7 @@ const GRANDES = new Set(["Guarulhos|SP", "Campinas|SP", "São Gonçalo|RJ", "Duq
 
 let cache: Promise<string[]> | null = null;
 const carregar = () => (cache ??= fetch("/cidades-br.json").then((r) => r.json() as Promise<string[]>).catch(() => ((cache = null), [])));
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const norm = (s: string) => semAcento(s).trim();
 
 /**
  * Campo de cidade com as 5.570 cidades do Brasil (IBGE): filtra enquanto digita,

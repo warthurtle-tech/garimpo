@@ -2,16 +2,12 @@ import { ArrowUpRightIcon } from "lucide-react";
 
 import { Recolhido } from "@/components/gaveta";
 
-/** Abre a criação do token já com a permissão certa marcada (Cloudflare Pages: Edit). */
-const PERMISSOES = encodeURIComponent(JSON.stringify([{ key: "page", type: "edit" }]));
-export const LINK_TOKEN_CLOUDFLARE = `https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=${PERMISSOES}&name=${encodeURIComponent("Garimpo - prévias")}`;
-
 const N = ({ children }: { children: string }) => <strong className="font-medium text-foreground">{children}</strong>;
 
-const Passos = () => (
+const Passos = ({ link }: { link: string }) => (
   <ol className="flex max-w-140 list-decimal flex-col gap-2 pl-5 text-foreground/80 marker:text-muted-foreground">
     <li>
-      <a href={LINK_TOKEN_CLOUDFLARE} target="_blank" rel="noreferrer" className="link">
+      <a href={link} target="_blank" rel="noreferrer" className="link">
         Abra a criação do token no Cloudflare
         <ArrowUpRightIcon className="ml-0.5 inline size-3.5 align-[-2px]" aria-hidden />
       </a>{" "}
@@ -32,12 +28,12 @@ const Passos = () => (
   </ol>
 );
 
-/** Passo a passo do token do Cloudflare Pages. `dobrado`: as chaves já estão salvas, fica só o link para abrir. */
-export function GuiaTokenCloudflare({ dobrado }: { dobrado: boolean }) {
-  if (!dobrado) return <Passos />;
+/** Passo a passo do token do Cloudflare Pages. `link` abre a criação já com a permissão certa marcada; `dobrado`: as chaves já estão salvas, fica só o link para abrir. */
+export function GuiaTokenCloudflare({ link, dobrado }: { link: string; dobrado: boolean }) {
+  if (!dobrado) return <Passos link={link} />;
   return (
     <Recolhido abrir="Como criar o token" fechar="Esconder o passo a passo">
-      <Passos />
+      <Passos link={link} />
     </Recolhido>
   );
 }

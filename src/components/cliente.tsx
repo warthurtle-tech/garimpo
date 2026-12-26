@@ -128,7 +128,6 @@ export function Form({
   limparAoSalvar = false,
   fecharAoSalvar = false,
   respostaAqui = false,
-  depois,
 }: {
   acao: (antes: Resultado, f: FormData) => Promise<Resultado>;
   children: ReactNode;
@@ -136,7 +135,6 @@ export function Form({
   limparAoSalvar?: boolean;
   fecharAoSalvar?: boolean;
   respostaAqui?: boolean;
-  depois?: (r: Resultado) => void;
 }) {
   const { ref, estado, despachar } = useFormulario(acao);
   const router = useRouter();
@@ -165,11 +163,9 @@ export function Form({
     if (estado.ok && fecharAoSalvar && fechar) fechar();
     if (estado.ir) router.push(estado.ir);
     else if (estado.ok) router.refresh();
-    depois?.(estado);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado]);
   return (
-    <form ref={ref} action={despachar} data-limpa={limparAoSalvar || undefined}>
+    <form ref={ref} action={despachar}>
       <FieldGroup className={cn("*:data-[slot=button]:self-start", className)}>
         {children}
         {estado?.mensagem && (!estado.ok || respostaAqui) && (

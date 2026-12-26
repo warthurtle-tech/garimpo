@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants, type Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -170,22 +170,22 @@ export function Vazio({ titulo, texto, acao, dentro = false }: { titulo: string;
   );
 }
 
-type Controle = { id?: string; "aria-describedby"?: string; "aria-invalid"?: boolean };
+type Controle = { id?: string; "aria-describedby"?: string };
 
-/**
- * Nome, controle e dica (ou erro) de um campo. Com um controle só dentro, o nome
- * e a dica já ficam ligados a ele; com mais de um, `para` diz o id de quem recebe.
- */
-export function Campo({ rotulo, dica, children, erro, para, className }: { rotulo: ReactNode; dica?: ReactNode; children: ReactNode; erro?: string | null; para?: string; className?: string }) {
+/** "1 busca", "1.234 buscas" */
+export const contar = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+
+/** Nome, controle e dica de um campo. Com um controle só dentro, o nome e a dica já ficam ligados a ele. */
+export function Campo({ rotulo, dica, children, className }: { rotulo: ReactNode; dica?: ReactNode; children: ReactNode; className?: string }) {
   const gerado = useId();
-  const controle = !para && isValidElement(children) ? (children as ReactElement<Controle>) : null;
-  const id = para ?? controle?.props.id ?? gerado;
-  const apoio = erro || dica ? `${id}-apoio` : undefined;
+  const controle = isValidElement(children) ? (children as ReactElement<Controle>) : null;
+  const id = controle?.props.id ?? gerado;
+  const apoio = dica ? `${id}-apoio` : undefined;
   return (
-    <Field data-invalid={erro ? true : undefined} className={className}>
+    <Field className={className}>
       <FieldLabel htmlFor={id}>{rotulo}</FieldLabel>
-      {controle ? cloneElement(controle, { id, "aria-describedby": apoio, "aria-invalid": erro ? true : undefined }) : children}
-      {erro ? <FieldError id={apoio}>{erro}</FieldError> : dica ? <FieldDescription id={apoio}>{dica}</FieldDescription> : null}
+      {controle ? cloneElement(controle, { id, "aria-describedby": apoio }) : children}
+      {dica && <FieldDescription id={apoio}>{dica}</FieldDescription>}
     </Field>
   );
 }
