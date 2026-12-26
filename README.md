@@ -84,7 +84,7 @@ Sistema de prospecção completo, aberto e grátis. Você baixa, sobe onde quise
 - **Oportunidades:** o mapa de tudo que você já garimpou, com mapa de calor, filtros e o **Garimpar ao redor** (raio de 5 a 50 km a partir de um negócio).
 - **Esteira:** cada negócio anda sozinho: encontrado → prévia pronta → contatado → respondeu → fechado.
 - **Prévias:** importe **qualquer página HTML** e ela vira modelo. Cada negócio ganha um link com o nome, telefone, nota e endereço dele, no painel ou no **Cloudflare Pages**.
-- **Rastreamento:** quem abriu, onde clicou (mapa de calor), até onde rolou e quanto tempo ficou em cada prévia.
+- **Rastreamento** (menu **Visitas**): quem abriu, onde clicou (mapa de calor), até onde rolou e quanto tempo ficou em cada prévia.
 - **Conversas:** com cara de WhatsApp. QR code (Baileys), Evolution API, API oficial da Meta ou Z-API. Toda mensagem passa por travas (modo teste, limite por dia, intervalo entre mensagens frias) e pela lista negra. Áudio chega transcrito; dá para responder em voz.
 - **IA nas conversas:** conecte Claude, ChatGPT, Gemini, Grok, DeepSeek, OpenRouter ou qualquer IA compatível. Ela responde em rascunho ou sozinha, dentro das travas, sabendo o que você vende.
 - **Sites dos leads com as suas assinaturas:** a IA monta o site inteiro a partir do briefing usando o Claude, o Gemini e o ChatGPT que você já paga, pelo [T3 Code](https://github.com/pingdotgg/t3code). Você escolhe como dividir. Veja [`servicos/montador`](servicos/montador/README.md).
@@ -97,13 +97,13 @@ Sistema de prospecção completo, aberto e grátis. Você baixa, sobe onde quise
 
 ## Prévias no Cloudflare Pages
 
-1. **Conexões → Publicação → Cloudflare Pages.** O botão **Criar o token no Cloudflare** abre a tela do Cloudflare já com a permissão certa: **Account → Cloudflare Pages → Edit**.
+1. **Conexões → Publicação → Cloudflare Pages.** O link **Abra a criação do token no Cloudflare** abre a tela do Cloudflare já com a permissão certa: **Account → Cloudflare Pages → Edit**.
 2. Cole o **API token** e o **Account ID** e clique em **Testar**. O projeto (`garimpo-previas`, ou o nome que você escolher) é criado na primeira publicação.
 3. Em cada prévia, **Publicar no Cloudflare**. Ou ligue **publicar sozinho cada prévia nova**.
 
 O link que vai para o cliente passa a ser o do Cloudflare, e descartar a prévia tira ela do ar lá também. O primeiro acesso a um endereço novo pode levar 1 ou 2 minutos (o Cloudflare emite o certificado).
 
-> Para o **Rastreamento** e o contador de visitas funcionarem nas prévias do Cloudflare, o painel precisa de um endereço público em `https` (Conta e sistema → endereço público). As prévias servidas pelo próprio painel (`/p/...`) já rastreiam sem nada a mais.
+> Para o **Rastreamento** e o contador de visitas funcionarem nas prévias do Cloudflare, o painel precisa de um endereço público em `https` (Conta → endereço público). As prévias servidas pelo próprio painel (`/p/...`) já rastreiam sem nada a mais.
 
 ## Banco de dados
 
@@ -156,7 +156,7 @@ A prévia fica em `/p/{link}`, conta as visitas e sai do ar depois de 30 dias (a
 
 ## Agentes e API
 
-1. **API e chaves → Nova chave** (uma por agente; o nome aparece no histórico).
+1. **Conta → API e chaves → Criar chave** (uma por agente; o nome aparece no histórico).
 2. Cole no seu agente:
 
 ```
@@ -219,6 +219,7 @@ src/lib            regras: conversa, travas, checkout, WhatsApp, prévias, lista
 prisma/            banco (schema.base.prisma vira SQLite ou Postgres)
 servicos/rastro    buscador do Google Maps (Playwright)
 servicos/whatsapp  WhatsApp por QR code (Baileys)
+servicos/voz       voz grátis no seu computador
 servicos/montador  monta os sites com as assinaturas, pelo T3 Code (roda no seu computador)
 skills/            skills que entram na instalação
 ```

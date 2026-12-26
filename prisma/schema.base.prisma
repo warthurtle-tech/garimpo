@@ -59,7 +59,7 @@ model Negocio {
   linkMaps           String?
   placeId            String?
   foto               String?
-  /// rastro, manual, api, importacao
+  /// rastro, manual, api, whatsapp
   origem             String    @default("manual")
   /// ENCONTRADO | PREVIA_PRONTA | CONTATADO | RESPONDEU | FECHADO | DESCARTADO
   etapa              String    @default("ENCONTRADO")
@@ -95,7 +95,7 @@ model Evento {
   id         String   @id @default(cuid())
   negocioId  String
   negocio    Negocio  @relation(fields: [negocioId], references: [id], onDelete: Cascade)
-  /// RASTRO | PREVIAS | CONVERSA | CHECKOUT | VOCE | AGENTE | BOT
+  /// RASTRO | CONVERSA | CHECKOUT | VOCE | AGENTE | IA | BOT
   agente     String
   /// BUSCA | NEGOCIO_CRIADO | PREVIA_GERADA | MENSAGEM_ENVIADA | RESPOSTA_RECEBIDA | ETAPA_MUDOU | COBRANCA | PAGAMENTO | NOTA
   tipo       String
@@ -258,7 +258,7 @@ model Cobranca {
   nomeCliente   String?
   /// mercadopago | stripe | asaas | pix_manual
   provedor      String
-  /// ABERTA | PENDENTE | PAGA | CANCELADA | EXPIRADA
+  /// ABERTA | PENDENTE | PAGA | CANCELADA
   status        String    @default("ABERTA")
   externoId     String?
   urlPagamento  String?
@@ -355,7 +355,6 @@ model Busca {
   achados     BuscaAchado[]
 
   @@index([criadaEm])
-  @@index([cidade])
 }
 
 /// Um lugar que apareceu em qualquer busca, guardado mesmo sem ir para a esteira.
