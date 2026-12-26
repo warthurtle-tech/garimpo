@@ -188,6 +188,9 @@ export async function enderecoPublico(req?: Request): Promise<string> {
   return "http://localhost:3000";
 }
 
+/** Endereço que só abre neste computador: não serve para mandar a cliente. */
+export const soLocal = (url: string) => /^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1?\])/i.test(url);
+
 /** A instalação terminou? (Existe ao menos um usuário.) */
 export async function instalado() {
   return (await db.usuario.count()) > 0;

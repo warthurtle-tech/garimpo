@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { corpo, ErroApi, ok, rota } from "@/lib/api";
+import { linkParaCliente, tirarPreviasDoAr } from "@/lib/cloudflare-pages";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 import { apagarFotosDo } from "@/lib/sites/fotos";
@@ -19,7 +20,7 @@ export const GET = rota<{ id: string }>(async (req, _, { id }) => {
     negocio: { ...n, eventos: undefined, previas: undefined, cobrancas: undefined },
     conversa: n.eventos.filter((e) => e.tipo === "MENSAGEM_ENVIADA" || e.tipo === "RESPOSTA_RECEBIDA").map((e) => ({ de: e.tipo === "MENSAGEM_ENVIADA" ? "nos" : "eles", texto: e.texto, em: e.criadoEm, automatica: e.automatica })),
     historico: n.eventos,
-    previas: n.previas.map((p) => ({ ...p, link: p.aConferir ? null : `${base}/p/${p.slug}` })),
+    previas: await Promise.all(n.previas.map(async (p) => ({ ...p, link: p.aConferir ? null : await linkParaCliente(p, req) }))),
     cobrancas: n.cobrancas.map((c) => ({ ...c, link: `${base}/pagar/${c.token}` })),
   });
 });
@@ -39,6 +40,7 @@ export const PATCH = rota<{ id: string }>(async (req, _, { id }) => {
 });
 
 export const DELETE = rota<{ id: string }>(async (_, __, { id }) => {
+  await tirarPreviasDoAr({ negocioId: id });
   await db.negocio.delete({ where: { id } }).catch(() => null);
   await apagarFotosDo(id);
   return ok();

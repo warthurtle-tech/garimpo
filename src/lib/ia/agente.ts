@@ -2,7 +2,7 @@ import "server-only";
 
 import { after } from "next/server";
 
-import { configGeral } from "@/lib/config";
+import { linkPrevia } from "@/lib/bot/turno";
 import { EnvioBloqueado, enviarMensagem } from "@/lib/conversa";
 import { db } from "@/lib/db";
 import { NOME_ETAPA, type Etapa } from "@/lib/etapas";
@@ -66,8 +66,7 @@ async function responder(negocioId: string, o: { eventoId?: string; veioDeAudio?
     where: { id: negocioId },
     include: {
       eventos: { where: { tipo: { in: ["MENSAGEM_ENVIADA", "RESPOSTA_RECEBIDA", "NOTA"] } }, orderBy: { criadoEm: "desc" }, take: 40 },
-      previas: { where: { status: { not: "DESCARTADA" }, aConferir: false }, orderBy: { criadoEm: "desc" }, take: 1 },
-    },
+          },
   });
   if (!n) return { feito: "ignorado", mensagem: "Negócio não encontrado." };
 
@@ -97,7 +96,7 @@ async function responder(negocioId: string, o: { eventoId?: string; veioDeAudio?
       return `${quem}${e.automatica ? " (resposta automática)" : ""}: ${txt}`;
     })
     .join("\n");
-  const base = (await configGeral()).appUrl || process.env.APP_URL || "";
+  const previa = await linkPrevia(negocioId);
   const ficha = [
     `Negócio: ${n.nome}`,
     n.categoria && `Categoria: ${n.categoria}`,
@@ -107,7 +106,7 @@ async function responder(negocioId: string, o: { eventoId?: string; veioDeAudio?
     n.instagram && `Instagram: ${n.instagram}`,
     `Etapa: ${NOME_ETAPA[n.etapa as Etapa] ?? n.etapa}`,
     n.observacoes && `Observações: ${n.observacoes}`,
-    n.previas[0] && base && `Prévia pronta: ${base.replace(/\/+$/, "")}/p/${n.previas[0].slug}`,
+    previa && `Prévia pronta: ${previa}`,
   ]
     .filter(Boolean)
     .join("\n");

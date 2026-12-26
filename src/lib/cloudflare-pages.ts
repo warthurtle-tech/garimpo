@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { blake3Hex } from "@/lib/blake3";
-import { enderecoPublico, integracao } from "@/lib/config";
+import { enderecoPublico, integracao, soLocal } from "@/lib/config";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { paginaSimples } from "@/lib/html-seguro";
 import { arquivosDaPrevia, renderizarPrevia } from "@/lib/previas";
@@ -148,7 +149,7 @@ async function arquivosDosModelos(html: string) {
 /** Endereço público do painel (https), se houver: sem ele a prévia no Cloudflare não tem para onde avisar. */
 async function basePublica() {
   const base = await enderecoPublico().catch(() => "");
-  return /^https:\/\//.test(base) && !/localhost|127\.0\.0\.1/.test(base) ? base : "";
+  return /^https:\/\//.test(base) && !soLocal(base) ? base : "";
 }
 
 /** Contador de visitas e rastreamento (cliques, rolagem, tempo): só com endereço público em https. */
@@ -194,7 +195,14 @@ export async function tirarPreviaDoAr(previaId: string) {
   const { branch, dividido } = await branchDa(p);
   // Endereço antigo que outra prévia também usa: trocar a página tiraria a dela do ar
   if (!dividido) await publicar(cfg, branch, [{ caminho: "index.html", conteudo: paginaSimples("Prévia fora do ar", "Esta prévia ficou no ar pelo tempo combinado. Peça um link novo."), tipo: "text/html" }], "Prévia retirada");
-  await db.previa.update({ where: { id: p.id }, data: { publicadaEm: null } });
+  // Sem linkPublico, o painel, a API e o bot voltam a usar o endereço do painel
+  await db.previa.update({ where: { id: p.id }, data: { publicadaEm: null, linkPublico: null } });
+}
+
+/** Tira do ar todas as prévias publicadas que batem com o filtro. Se o Cloudflare falhar, as outras seguem. */
+export async function tirarPreviasDoAr(where: Prisma.PreviaWhereInput, limite?: number) {
+  const ps = await db.previa.findMany({ where: { AND: [where, { publicadaEm: { not: null }, linkPublico: { not: null } }] }, orderBy: { expiraEm: "asc" }, take: limite, select: { id: true } });
+  for (const p of ps) await tirarPreviaDoAr(p.id).catch((e) => console.error("[cloudflare] a prévia não saiu do ar:", e instanceof Error ? e.message : e));
 }
 
 /** Link que vai para o cliente: o do Cloudflare quando houver, senão o do painel. */

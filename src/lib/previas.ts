@@ -1,7 +1,7 @@
 import "server-only";
 
 import { aleatorio } from "@/lib/cripto";
-import { configGeral, enderecoPublico } from "@/lib/config";
+import { configGeral } from "@/lib/config";
 import { db } from "@/lib/db";
 import { aplicarTrocas, preencher, valoresDoNegocio, type Troca } from "@/lib/modelos";
 import { avancarEtapa, registrarEvento, type Autor } from "@/lib/negocios";
@@ -76,18 +76,6 @@ export async function aprovarSite(previaId: string, autor: Autor): Promise<{ neg
   await avancarEtapa(p.negocioId, "PREVIA_PRONTA", autor);
   await publicarSozinho(previaId, p.negocioId, autor);
   return { negocioId: p.negocioId };
-}
-
-/** Link para mandar ao cliente. Site esperando aprovação não sai: vale a última prévia liberada, se houver. */
-export async function linkDaPrevia(slug: string, req?: Request) {
-  const campos = { slug: true, linkPublico: true, aConferir: true, negocioId: true } as const;
-  let p = await db.previa.findUnique({ where: { slug }, select: campos });
-  if (p?.aConferir) {
-    p = await db.previa.findFirst({ where: { negocioId: p.negocioId, aConferir: false, status: { not: "DESCARTADA" } }, orderBy: { criadoEm: "desc" }, select: campos });
-    if (!p) throw new Error("O site ainda espera aprovação.");
-  }
-  // Publicada no Cloudflare Pages: o cliente recebe o link de lá.
-  return p?.linkPublico || `${await enderecoPublico(req)}/p/${p?.slug ?? slug}`;
 }
 
 /** Variáveis de foto de um site da IA: {{logo}}, {{foto_1}}… (o valor guardado é o nome do arquivo). */

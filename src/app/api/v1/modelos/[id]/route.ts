@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { corpo, ErroApi, ok, rota } from "@/lib/api";
+import { tirarPreviasDoAr } from "@/lib/cloudflare-pages";
 import { db } from "@/lib/db";
 import { candidatos, marcacoes } from "@/lib/modelos";
 
@@ -20,6 +21,7 @@ export const PATCH = rota<{ id: string }>(async (req, _, { id }) => {
 });
 
 export const DELETE = rota<{ id: string }>(async (_, __, { id }) => {
+  await tirarPreviasDoAr({ modeloId: id });
   await db.modelo.delete({ where: { id } }).catch(() => null);
   return ok();
 });

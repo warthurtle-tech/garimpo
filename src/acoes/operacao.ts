@@ -21,7 +21,7 @@ import { exigirUsuario } from "@/lib/sessao";
 import { normalizarNumero } from "@/lib/telefone";
 import { doCampo as texto } from "@/lib/texto";
 import { whatsapp } from "@/lib/whatsapp";
-import { publicarPrevia, tirarPreviaDoAr } from "@/lib/cloudflare-pages";
+import { publicarPrevia, tirarPreviaDoAr, tirarPreviasDoAr } from "@/lib/cloudflare-pages";
 
 const eu = async () => {
   const u = await exigirUsuario();
@@ -365,6 +365,7 @@ export async function pausarConversa(id: string, pausar: boolean) {
 
 export async function apagarNegocio(id: string) {
   await exigirUsuario();
+  await tirarPreviasDoAr({ negocioId: id });
   await db.negocio.delete({ where: { id } });
   await apagarFotosDo(id);
   revalidatePath("/esteira");

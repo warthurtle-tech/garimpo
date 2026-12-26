@@ -5,7 +5,8 @@ import { pensar, viciosAtivos } from "@/lib/bot/cerebro";
 import { configBot, promptDo, type ConfigBot, type Roteiro } from "@/lib/bot/config";
 import { pausarBot, soltarVez } from "@/lib/bot/fila";
 import { juntarMensagens, lerMarcadores, mensagemRepetida, montarFicha, passarListaNegra, precosDoTexto, primeiroNome, ROTEIRO_ENCARTE, separarBaloes, tempoDigitando, type Cobranca } from "@/lib/bot/texto";
-import { configConversa } from "@/lib/config";
+import { linkParaCliente } from "@/lib/cloudflare-pages";
+import { configConversa, enderecoPublico, soLocal } from "@/lib/config";
 import { EnvioBloqueado, enviarMensagem } from "@/lib/conversa";
 import { db } from "@/lib/db";
 import type { MensagemIa } from "@/lib/ia/modelo";
@@ -45,13 +46,11 @@ export async function historicoDe(negocioId: string) {
 const paraIa = (es: EventoConversa[]): MensagemIa[] =>
   es.filter((e) => !(e.tipo === "RESPOSTA_RECEBIDA" && e.automatica)).map((e) => ({ papel: e.tipo === "RESPOSTA_RECEBIDA" ? "usuario" : "assistente", texto: textoDe(e) }));
 
-/** Link da prévia deste negócio (a mais recente), se houver. */
+/** Link da prévia mais recente que o cliente consegue abrir: aprovada, no prazo e com endereço público. */
 export async function linkPrevia(negocioId: string) {
-  const p = await db.previa.findFirst({ where: { negocioId, status: { not: "DESCARTADA" } }, orderBy: { criadoEm: "desc" }, select: { slug: true, linkPublico: true } });
-  if (!p) return null;
-  if (p.linkPublico) return p.linkPublico;
-  const { linkDaPrevia } = await import("@/lib/previas");
-  return linkDaPrevia(p.slug).catch(() => null);
+  const p = await db.previa.findFirst({ where: { negocioId, status: { not: "DESCARTADA" }, aConferir: false, expiraEm: { gt: new Date() } }, orderBy: { criadoEm: "desc" }, select: { slug: true, linkPublico: true } });
+  const link = p && (await linkParaCliente(p));
+  return link && !soLocal(link) ? link : null;
 }
 
 export async function fichaDo(negocioId: string, tipo: string) {
@@ -133,6 +132,7 @@ async function criarLink(negocioId: string, cfg: ConfigBot, cobrar: NonNullable<
   if (!cobrar.valor || cobrar.valor < 100) return { ok: false, erro: `valor inválido (${cobrar.pedido})` };
   // O valor sai do modelo: só gera link para preço que está na tabela do roteiro (o cliente não negocia com a IA)
   if (!permitidos.has(cobrar.valor)) return { ok: false, erro: `valor fora da tabela do roteiro (${cobrar.pedido})` };
+  if (soLocal(await enderecoPublico())) return { ok: false, erro: "o painel não tem endereço público (Conta e sistema), então o link não abriria para o cliente" };
   try {
     const { criarCobranca } = await import("@/lib/checkout");
     const [n, b] = await Promise.all([db.negocio.findUnique({ where: { id: negocioId }, select: { nome: true } }), db.conversaBot.findUnique({ where: { negocioId }, select: { ficha: true } })]);

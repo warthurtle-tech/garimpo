@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import type { Resultado } from "@/components/cliente";
 import { novaChave } from "@/lib/api";
+import { tirarPreviasDoAr } from "@/lib/cloudflare-pages";
 import { salvarGeral, salvarOferta } from "@/lib/config";
 import { TIPOS_OFERTA, type TipoOferta } from "@/lib/oferta";
 import { conferirSenha, hashSenha } from "@/lib/cripto";
@@ -76,6 +77,8 @@ export async function salvarTrocas(id: string, _: Resultado, f: FormData): Promi
 
 export async function apagarModelo(id: string) {
   await exigirUsuario();
+  // As prévias somem junto: antes, tira do ar as que estão no Cloudflare
+  await tirarPreviasDoAr({ modeloId: id });
   await db.modelo.delete({ where: { id } });
   revalidatePath("/previas");
   redirect("/previas?ver=modelos");
