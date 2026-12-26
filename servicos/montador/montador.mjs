@@ -9,8 +9,9 @@
  * escreve. Para rodar comando ou mexer em arquivo ela teria de pedir, e aqui ninguém aceita.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -327,6 +328,31 @@ function limparRestos() {
   }
 }
 
+/**
+ * Um montador por configuração neste computador. Duas janelas teriam o mesmo id e
+ * ficariam devolvendo e refazendo os sites uma da outra, gastando a assinatura.
+ * O canal local some sozinho quando o programa fecha.
+ */
+async function trancar() {
+  const nome = `garimpo-montador-${createHash("sha1").update(path.resolve(CONFIG)).digest("hex").slice(0, 12)}`;
+  const onde = process.platform === "win32" ? `\\\\.\\pipe\\${nome}` : path.join(os.tmpdir(), `${nome}.sock`);
+  const aberto = await new Promise((r) => {
+    const c = net.connect(onde, () => (c.destroy(), r(true)));
+    c.on("error", () => r(false));
+  });
+  if (aberto) return false;
+  if (process.platform !== "win32") rmSync(onde, { force: true });
+  return new Promise((r) => {
+    const s = net.createServer((c) => c.destroy());
+    s.on("error", () => r(false));
+    s.listen(onde, () => r(true));
+  });
+}
+
+if (!(await trancar())) {
+  console.error("\nO montador já está aberto neste computador. Use a outra janela.");
+  process.exit(1);
+}
 const cfg = await configurar();
 limparRestos();
 console.log(`\nMontador de sites ligado em ${cfg.endereco}\nDeixe esta janela aberta. Para parar, feche.\n`);

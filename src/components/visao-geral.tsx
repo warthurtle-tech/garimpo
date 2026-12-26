@@ -39,7 +39,10 @@ export async function PainelVisaoGeral() {
   // Um por negócio: o mais recente conta a história, os de antes estão na ficha dele.
   const ultimos = [...new Map([...feed].reverse().map((e) => [e.negocioId, e])).values()].sort((a, b) => +b.criadoEm - +a.criadoEm).slice(0, 8);
   // Duas IAs podem montar o site do mesmo negócio: uma linha só.
-  const sites = [...Map.groupBy(paraAprovar, (p) => p.negocio.id).values()];
+  // Sem Map.groupBy: ele só existe a partir do Node 21, e o projeto aceita o 20
+  const porNegocio = new Map<string, typeof paraAprovar>();
+  for (const p of paraAprovar) porNegocio.set(p.negocio.id, [...(porNegocio.get(p.negocio.id) ?? []), p]);
+  const sites = [...porNegocio.values()];
 
   const pendencias: Pendencia[] = [
     ...esperando.slice(0, POR_ASSUNTO).map((c) => ({
