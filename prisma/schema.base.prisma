@@ -64,6 +64,8 @@ model Negocio {
   /// ENCONTRADO | PREVIA_PRONTA | CONTATADO | RESPONDEU | FECHADO | DESCARTADO
   etapa              String    @default("ENCONTRADO")
   etapaEm            DateTime?
+  /// Quando virou venda (Fechado, Em produção ou Entregue). Mover entre essas etapas não muda.
+  fechadoEm          DateTime?
   /// Centavos.
   valorFechado       Int?
   motivoDescarte     String?

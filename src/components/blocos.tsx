@@ -273,6 +273,9 @@ export function SeloEtapa({ etapa, nome }: { etapa: string; nome: string }) {
   return <Badge variant={TOM_ETAPA[etapa] ?? "secondary"}>{nome}</Badge>;
 }
 
+/** O mesmo fuso no servidor e no navegador: sem ele, a VPS em UTC mostra 3 horas a mais. */
+const FUSO = "America/Sao_Paulo";
+
 export function quando(d: Date | string | null | undefined) {
   if (!d) return "sem data";
   const data = typeof d === "string" ? new Date(d) : d;
@@ -283,12 +286,12 @@ export function quando(d: Date | string | null | undefined) {
   if (s < 3600) return `há ${Math.floor(s / 60)} min`;
   if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
   if (s < 86400 * 7) return `há ${Math.floor(s / 86400)} d`;
-  return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" });
+  return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: FUSO });
 }
 
 export function dataHora(d: Date | string | null | undefined) {
   if (!d) return "sem data";
-  return new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: FUSO });
 }
 
 const LIGA = /^(da|de|di|do|das|dos|e|a|o|em|na|no|para|com)$/i;

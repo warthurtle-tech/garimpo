@@ -31,16 +31,31 @@ export function useGravador() {
     setNivel(0);
   }, []);
 
-  useEffect(() => limpar, [limpar]);
+  // O navegador pode demorar a liberar o microfone: um segundo clique não abre outro, e sair da tela solta o que abrir depois.
+  const abrindo = useRef(false);
+  const naTela = useRef(true);
+  useEffect(() => {
+    naTela.current = true;
+    return () => {
+      naTela.current = false;
+      limpar();
+    };
+  }, [limpar]);
 
   const iniciar = useCallback(async () => {
+    if (abrindo.current || stream.current) return false;
     setErro(null);
     if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setErro("Este navegador não grava áudio. Use Chrome, Edge, Firefox ou Safari recentes.");
       return false;
     }
+    abrindo.current = true;
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+      if (!naTela.current) {
+        s.getTracks().forEach((t) => t.stop());
+        return false;
+      }
       stream.current = s;
       const tipo = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
       const r = new MediaRecorder(s, tipo ? { mimeType: tipo, audioBitsPerSecond: 32000 } : undefined);
@@ -77,6 +92,8 @@ export function useGravador() {
       limpar();
       setErro(e instanceof DOMException && e.name === "NotAllowedError" ? "O navegador bloqueou o microfone. Libere no cadeado da barra de endereço." : "Não consegui abrir o microfone.");
       return false;
+    } finally {
+      abrindo.current = false;
     }
   }, [limpar]);
 

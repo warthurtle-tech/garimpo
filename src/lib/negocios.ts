@@ -52,9 +52,14 @@ export async function registrarEvento(
   });
 }
 
+const VENDIDAS = ["FECHADO", "PRODUCAO", "ENTREGUE"];
+
+/** Vendas do período. Quem fechou antes de existir `fechadoEm` conta pela data da etapa. */
+export const vendidosEm = (periodo: Prisma.DateTimeNullableFilter<"Negocio">): Prisma.NegocioWhereInput => ({ etapa: { in: VENDIDAS }, OR: [{ fechadoEm: periodo }, { fechadoEm: null, etapaEm: periodo }] });
+
 async function aplicar(c: Cliente, id: string, de: string, para: Etapa, autor: Autor, extra: Prisma.NegocioUpdateInput = {}, motivo?: Motivo | null) {
   const motivoDescarte = para === "DESCARTADO" ? (motivo ?? "outro") : null;
-  await c.negocio.update({ where: { id }, data: { etapa: para, etapaEm: new Date(), motivoDescarte, ...extra } });
+  await c.negocio.update({ where: { id }, data: { etapa: para, etapaEm: new Date(), motivoDescarte, ...(VENDIDAS.includes(para) && !VENDIDAS.includes(de) ? { fechadoEm: new Date() } : {}), ...extra } });
   await registrarEvento(
     { negocioId: id, ...autor, tipo: "ETAPA_MUDOU", texto: `${NOME_ETAPA[de as Etapa] ?? de} → ${NOME_ETAPA[para]}${motivoDescarte ? ` (${NOME_MOTIVO[motivoDescarte as Motivo]})` : ""}` },
     c,
@@ -124,14 +129,14 @@ export type NovoNegocio = {
  * Cria o negócio, ou devolve o que já existe com o mesmo placeId ou WhatsApp
  * (nunca prospecta o mesmo duas vezes).
  */
-export async function criarNegocio(dados: NovoNegocio, autor: Autor): Promise<{ negocio: { id: string; nome: string }; novo: boolean }> {
+export async function criarNegocio(dados: NovoNegocio, autor: Autor): Promise<{ negocio: { id: string; nome: string; etapa: string }; novo: boolean }> {
   const whatsapp = normalizarNumero(dados.whatsapp ?? null) ?? (dados.whatsapp ? null : normalizarNumero(dados.telefone ?? null));
   const ou: Prisma.NegocioWhereInput[] = [];
   if (dados.placeId) ou.push({ placeId: dados.placeId });
   const vs = variantes(whatsapp);
   if (vs.length) ou.push({ whatsapp: { in: vs } });
   if (ou.length) {
-    const existe = await db.negocio.findFirst({ where: { OR: ou }, select: { id: true, nome: true } });
+    const existe = await db.negocio.findFirst({ where: { OR: ou }, select: { id: true, nome: true, etapa: true } });
     if (existe) return { negocio: existe, novo: false };
   }
   const n = await db.negocio.create({
@@ -153,7 +158,7 @@ export async function criarNegocio(dados: NovoNegocio, autor: Autor): Promise<{ 
       origem: dados.origem ?? "manual",
       etapaEm: new Date(),
     },
-    select: { id: true, nome: true },
+    select: { id: true, nome: true, etapa: true },
   });
   await registrarEvento({ negocioId: n.id, ...autor, tipo: "NEGOCIO_CRIADO", texto: `Entrou na esteira${dados.cidade ? ` (${dados.cidade})` : ""}` });
   // Lead do Rastro sem site próprio já nasce com o briefing do site pré-preenchido.
@@ -176,7 +181,7 @@ export async function numerosDaSemana(agora = new Date()) {
       distintos({ tipo: "PREVIA_GERADA" }),
       distintos({ tipo: "MENSAGEM_ENVIADA" }),
       distintos({ tipo: "RESPOSTA_RECEBIDA", automatica: false }),
-      db.negocio.aggregate({ where: { etapa: { in: ["FECHADO", "PRODUCAO", "ENTREGUE"] }, etapaEm: periodo }, _sum: { valorFechado: true }, _count: { _all: true } }),
+      db.negocio.aggregate({ where: vendidosEm(periodo), _sum: { valorFechado: true }, _count: { _all: true } }),
     ]);
     return { encontrados, previas, contatados, responderam, receita: fechados._sum.valorFechado ?? 0, fechados: fechados._count._all };
   };
