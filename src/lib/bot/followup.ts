@@ -4,13 +4,14 @@ import { avisarDono } from "@/lib/bot/avisos";
 import { viciosAtivos } from "@/lib/bot/cerebro";
 import { configBot, promptDo, type Roteiro } from "@/lib/bot/config";
 import { fichaDo, historicoDe } from "@/lib/bot/turno";
-import { estilo, polir, tempoDigitando } from "@/lib/bot/texto";
+import { estilo, limparSaida, polir, REGRA_LISTA_NEGRA, tempoDigitando } from "@/lib/bot/texto";
 import { configConversa } from "@/lib/config";
 import { EnvioBloqueado, enviarMensagem } from "@/lib/conversa";
 import { db } from "@/lib/db";
 import { chamarIa } from "@/lib/ia/modelo";
 import { registrarEvento } from "@/lib/negocios";
 import { mesmoNumero } from "@/lib/telefone";
+import { dentroDoHorario } from "@/lib/travas";
 import { WhatsappIndisponivel } from "@/lib/whatsapp";
 
 /**
@@ -43,17 +44,13 @@ Responda só com o texto da mensagem, sem marcadores de lead e sem ---`;
 
 const ESPERA_DIAS = [1, 2, 4];
 
-function agoraSP() {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "numeric", hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-  const dia = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.weekday) + 1; // 1 = segunda … 7 = domingo
-  return { dia, hora: Number(p.hour) % 24 };
-}
-
 export async function rodarFollowups(): Promise<string> {
   const cfg = await configBot();
   if (!cfg.ligado || !cfg.followup.ligado) return "desligado";
-  const { dia, hora } = agoraSP();
-  if (!cfg.followup.dias.includes(dia) || hora < cfg.followup.horaInicio || hora >= cfg.followup.horaFim) return "fora do horário";
+  const { dias, horaInicio, horaFim } = cfg.followup;
+  const horario = (h: number) => `${String(h).padStart(2, "0")}:00`;
+  // Aqui domingo é 7; em Travas é 0
+  if (!dentroDoHorario({ ligado: true, inicio: horario(horaInicio), fim: horario(horaFim), dias: dias.map((d) => d % 7) })) return "fora do horário";
   const cc = await configConversa();
 
   const candidatos = await db.conversaBot.findMany({
@@ -96,7 +93,7 @@ export async function rodarFollowups(): Promise<string> {
       const { vicios, extra } = await viciosAtivos();
       const ficha = await fichaDo(c.negocioId, c.tipo);
       const ia = await chamarIa({
-        sistema: `${await promptDo(roteiro)}\n\n${INSTRUCOES}\n\n# Palavras proibidas\nNão use: travessão (—), "espero que esteja bem", "venho por meio desta", "alavancar", "potencializar", "presença digital", "solução inovadora", "nos dias de hoje", "imperdível", "oportunidade única", "próximo nível", nem promessa com número ("dobre suas vendas"). Escreva como uma pessoa digitando no celular.${extra}`,
+        sistema: `${await promptDo(roteiro)}\n\n${INSTRUCOES}\n\n# Palavras proibidas\n${REGRA_LISTA_NEGRA}${extra}`,
         mensagens: [
           {
             papel: "usuario",
@@ -106,15 +103,12 @@ export async function rodarFollowups(): Promise<string> {
         maxTokens: 4096,
         uso: { tipo: "followup", negocioId: c.negocioId },
       });
-      let t = ia.texto;
-      if (/\[\[\s*SEM_FOLLOWUP/i.test(t)) {
+      if (/\[\[\s*SEM_FOLLOWUP/i.test(ia.texto)) {
         await db.conversaBot.update({ where: { id: c.id }, data: { semFollowup: true } });
         await registrarEvento({ negocioId: c.negocioId, agente: "BOT", tipo: "NOTA", texto: "Sem retomada: pela conversa, não faz sentido chamar de novo." });
         continue;
       }
-      const ls = t.split("\n");
-      const i = ls.findIndex((l) => /^\s*(\*\*|#{1,4}\s|\[Ferramenta|Nota\b|Obs\b|Observa[çc][ãa]o|Uma observa|Corre[çc][ãa]o|Uma corre|An[áa]lise|Conclus[ãa]o|Preciso considerar|\(corrigindo)/i.test(l));
-      t = (i < 0 ? ls : ls.slice(0, i)).join("\n").replace(/\[\[[\s\S]*?\]\]/g, "").replace(/^\s*---\s*$/gm, "");
+      const t = limparSaida(ia.texto).replace(/\[\[[\s\S]*?\]\]/g, "").replace(/^\s*---\s*$/gm, "");
       const ln = polir(estilo(t), vicios);
       // Vazia ou com frase barrada: não manda agora (a próxima rodada escreve de novo)
       if (!ln.texto || ln.restantes.length) continue;

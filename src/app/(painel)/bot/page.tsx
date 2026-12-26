@@ -169,9 +169,6 @@ function Ajustes({ cfg }: { cfg: ConfigBot }) {
               <Campo rotulo="Empresa" dica="Vai no título do link de pagamento.">
                 <Input name="nomeEmpresa" maxLength={80} defaultValue={cfg.nomeEmpresa} />
               </Campo>
-              <Campo rotulo="Seu nome">
-                <Input name="nomeDono" maxLength={60} defaultValue={cfg.nomeDono} />
-              </Campo>
               <Campo rotulo="Seu WhatsApp para avisos" dica="Recebe pedidos de ajuda do bot, pagamentos e falhas.">
                 <Input name="numeroAlerta" type="tel" inputMode="tel" defaultValue={cfg.numeroAlerta ? numeroLegivel(cfg.numeroAlerta) : ""} className="tabular-nums" placeholder="(54) 99999-9999" />
               </Campo>

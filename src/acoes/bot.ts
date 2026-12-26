@@ -36,7 +36,7 @@ export async function salvarBot(_: Resultado, f: FormData): Promise<Resultado> {
   const c = await configBot();
   const novo: Partial<ConfigBot> = {};
 
-  for (const [k, max] of [["nomeAssistente", 60], ["nomeEmpresa", 80], ["nomeDono", 60], ["horarioDono", 120]] as const) if (f.has(k)) novo[k] = t(f, k).slice(0, max);
+  for (const [k, max] of [["nomeAssistente", 60], ["nomeEmpresa", 80], ["horarioDono", 120]] as const) if (f.has(k)) novo[k] = t(f, k).slice(0, max);
   for (const [k, min, max] of [["esperaSeg", 5, 120], ["pausaHoras", 1, 72], ["maxRespostasHora", 5, 100]] as const) if (f.has(k)) novo[k] = num(f, k, min, max, c[k]);
   if (f.has("numeroAlerta")) {
     const alerta = normalizarNumero(t(f, "numeroAlerta"));

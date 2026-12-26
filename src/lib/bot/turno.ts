@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import type { MensagemIa } from "@/lib/ia/modelo";
 import { avancarEtapa, moverEtapa, registrarEvento } from "@/lib/negocios";
 import { mesmoNumero } from "@/lib/telefone";
+import { lerJson } from "@/lib/texto";
 import { whatsapp, WhatsappIndisponivel } from "@/lib/whatsapp";
 
 /**
@@ -84,10 +85,7 @@ const CAMPOS_FICHA: Record<string, string> = {
 /** [[LEAD: {...}]] → ficha do card (campos do negócio + bloco nas observações). */
 async function salvarLead(negocioId: string, leads: string[]) {
   const atual = await db.conversaBot.findUnique({ where: { negocioId }, select: { ficha: true } });
-  let ficha: Record<string, string> = {};
-  try {
-    ficha = JSON.parse(atual?.ficha || "{}");
-  } catch {}
+  const ficha = lerJson<Record<string, string>>(atual?.ficha || "{}", {});
   for (const l of leads) {
     try {
       const j = JSON.parse(l.replace(/^[^{]*/, "").replace(/[^}]*$/, "")) as Record<string, unknown>;
@@ -133,14 +131,11 @@ async function criarLink(negocioId: string, cfg: ConfigBot, cobrar: NonNullable<
   if (!cobrar.valor || cobrar.valor < 100) return { ok: false, erro: `valor inválido (${cobrar.pedido})` };
   // O valor sai do modelo: só gera link para preço que está na tabela do roteiro (o cliente não negocia com a IA)
   if (!permitidos.has(cobrar.valor)) return { ok: false, erro: `valor fora da tabela do roteiro (${cobrar.pedido})` };
-  if (soLocal(await enderecoPublico())) return { ok: false, erro: "o painel não tem endereço público (Conta e sistema), então o link não abriria para o cliente" };
+  if (soLocal(await enderecoPublico())) return { ok: false, erro: "o painel não tem endereço público (Conta), então o link não abriria para o cliente" };
   try {
     const { criarCobranca } = await import("@/lib/checkout");
     const [n, b] = await Promise.all([db.negocio.findUnique({ where: { id: negocioId }, select: { nome: true } }), db.conversaBot.findUnique({ where: { negocioId }, select: { ficha: true } })]);
-    let ficha: Record<string, string> = {};
-    try {
-      ficha = JSON.parse(b?.ficha || "{}");
-    } catch {}
+    const ficha = lerJson<Record<string, string>>(b?.ficha || "{}", {});
     const c = await criarCobranca({
       titulo: `${cfg.nomeEmpresa || "Serviço"} · ${cobrar.titulo}`.slice(0, 200),
       valor: cobrar.valor,

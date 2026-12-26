@@ -1,5 +1,5 @@
 /**
- * Ícone de cada tipo de negócio, igual no mapa (HTML puro) e nos cartões (React).
+ * O tipo de cada negócio e o ícone dele no mapa.
  *
  * Desenhos do Lucide (https://lucide.dev), tirados do pacote de ícones do Pagecraft.
  * Licença ISC: Copyright (c) 2026 Lucide Icons and Contributors. Permission to use, copy, modify,
@@ -9,8 +9,6 @@
 
 /** Corpo SVG (viewBox 0 0 24 24, traço) de cada ícone usado. */
 const DESENHOS: Record<string, string> = {
-  "trophy": "<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\"/><path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\"/><path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\"/><path d=\"M4 22h16\"/><path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\"/><path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\"/>",
-  "message-circle": "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>",
   "baby": "<path d=\"M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5\"/><path d=\"M15 12h.01\"/><path d=\"M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1\"/><path d=\"M9 12h.01\"/>",
   "bed": "<path d=\"M2 4v16\"/><path d=\"M2 8h18a2 2 0 0 1 2 2v10\"/><path d=\"M2 17h20\"/><path d=\"M6 8v9\"/>",
   "beer": "<path d=\"M17 11h1a3 3 0 0 1 0 6h-1\"/><path d=\"M9 12v6\"/><path d=\"M13 12v6\"/><path d=\"M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z\"/><path d=\"M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8\"/>",
@@ -51,72 +49,62 @@ const DESENHOS: Record<string, string> = {
   "wrench": "<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\"/>",
 };
 
-export type TipoNegocio = { id: string; nome: string; cor: string; icone: string };
+type TipoNegocio = { id: string; icone: string };
 
 /** A primeira regra que bate vence: as mais específicas vêm antes (dentista antes de clínica, pizzaria antes de restaurante). */
 const REGRAS: (TipoNegocio & { re: RegExp })[] = [
-  { id: "odonto", nome: "Odontologia", cor: "#38bdf8", icone: "toothbrush", re: /dentist|odonto|ortodon|implante dent/i },
-  { id: "farmacia", nome: "Farm\u00e1cia", cor: "#2dd4bf", icone: "pill", re: /farm[aá]c|drogari|manipula[cç]/i },
-  { id: "saude", nome: "Sa\u00fade", cor: "#22d3ee", icone: "stethoscope", re: /cl[ií]nica|m[eé]dic|sa[uú]de|hospital|laborat|fisiot|psic[oó]l|nutri[cç]|nutricion|fonoaud|dermat|oftalm|pediatr|ginec|cardio|ortoped|terapi/i },
-  { id: "barbearia", nome: "Barbearia", cor: "#facc15", icone: "scissors", re: /barbear|barber/i },
-  { id: "beleza", nome: "Beleza e est\u00e9tica", cor: "#f472b6", icone: "sparkles", re: /sal[aã]o|cabel|est[eé]tica|beleza|manicur|unha|sobrancel|c[ií]lio|maquia|depila|\bspa\b|massag|tatua|tattoo|piercing/i },
-  { id: "pet", nome: "Pet e veterin\u00e1ria", cor: "#4ade80", icone: "paw-print", re: /\bpet|veterin|banho e tosa|ra[cç][aã]o|agropet|canil|gatil/i },
-  { id: "academia", nome: "Academia e esporte", cor: "#c084fc", icone: "dumbbell", re: /academia|fitness|crossfit|pilates|muscula|treino|\bgym\b|lutas?\b|jiu|muay|karat|yoga|nata[cç]|funcional|personal/i },
-  { id: "pizzaria", nome: "Pizzaria", cor: "#fb923c", icone: "pizza", re: /pizz/i },
-  { id: "lanchonete", nome: "Hamburgueria e lanches", cor: "#fb923c", icone: "hamburger", re: /hamb[uú]rg|burger|lanch|hot ?dog|pastel/i },
-  { id: "cafe", nome: "Caf\u00e9", cor: "#d6a76c", icone: "coffee", re: /caf[eé]|cafeteria|coffee/i },
-  { id: "padaria", nome: "Padaria e doces", cor: "#fbbf24", icone: "croissant", re: /padaria|panifica|confeitar|doceria|\bbolos?\b|\bdoces?\b|brigade/i },
-  { id: "sorvete", nome: "Sorvete e a\u00e7a\u00ed", cor: "#f9a8d4", icone: "ice-cream-cone", re: /sorvet|a[cç]a[ií]|gelat|picol/i },
-  { id: "bar", nome: "Bar", cor: "#f59e0b", icone: "beer", re: /\bbar\b|\bpub\b|cervej|chopp|adega|boteco|botequim|tabacaria/i },
-  { id: "restaurante", nome: "Restaurante", cor: "#fb923c", icone: "utensils-crossed", re: /restaurante|churrasc|sushi|japon|bistr|comida|marmit|self.?service|cozinha|espetinho|food|delivery|pastelaria|culin[aá]ria/i },
-  { id: "mercado", nome: "Mercado", cor: "#a3e635", icone: "shopping-cart", re: /mercado|mercearia|hortifr|sacol[aã]o|a[cç]ougue|emp[oó]rio|conveni[eê]ncia|distribuidora/i },
-  { id: "lavajato", nome: "Lava-jato", cor: "#7dd3fc", icone: "droplets", re: /lava.?jato|lava.?r[aá]pido|lavagem|est[eé]tica automot|polimento/i },
-  { id: "auto", nome: "Oficina e autope\u00e7as", cor: "#94a3b8", icone: "wrench", re: /mec[aâ]nic|auto ?pe[cç]|oficina|funilar|pneu|borrachar|auto ?center|retifica|escapamento|ve[ií]culo|automotiv|moto/i },
-  { id: "construcao", nome: "Constru\u00e7\u00e3o e reforma", cor: "#fdba74", icone: "hammer", re: /constru|marcenar|serralher|vidra[cç]|eletricist|encanad|reforma|pintor|pintura|arquitet|engenh|gesso|drywall|madeireira|ferragen/i },
-  { id: "moda", nome: "Moda e cal\u00e7ados", cor: "#e879f9", icone: "shirt", re: /roupa|moda|boutique|cal[cç]ad|vestu[aá]r|confec|lingerie|brech[oó]|sapat|costur/i },
-  { id: "otica", nome: "\u00d3tica", cor: "#93c5fd", icone: "glasses", re: /[oó]tica|[oó]culos/i },
-  { id: "joias", nome: "Joias e rel\u00f3gios", cor: "#67e8f9", icone: "gem", re: /joalh|\bjoias?\b|relojoar|semijoia|bijuter/i },
-  { id: "flores", nome: "Floricultura", cor: "#f472b6", icone: "flower-2", re: /flor(es|icultura)|paisagis|jardinag/i },
-  { id: "creche", nome: "Creche e infantil", cor: "#fda4af", icone: "baby", re: /creche|ber[cç][aá]rio|infantil|brinquedo/i },
-  { id: "escola", nome: "Escola e cursos", cor: "#60a5fa", icone: "graduation-cap", re: /escola|curso|idioma|ingl[eê]s|faculdade|col[eé]gio|refor[cç]o|autoescola|auto escola|ensino|educa/i },
-  { id: "igreja", nome: "Igreja", cor: "#cbd5e1", icone: "church", re: /igreja|templo|par[oó]quia|minist[eé]rio/i },
-  { id: "hotel", nome: "Hospedagem", cor: "#818cf8", icone: "bed", re: /hotel|pousada|hostel|motel|hospedagem/i },
-  { id: "advocacia", nome: "Advocacia", cor: "#60a5fa", icone: "scale", re: /advoc|advog|jur[ií]dic/i },
-  { id: "contabilidade", nome: "Contabilidade", cor: "#60a5fa", icone: "calculator", re: /contab|contador/i },
-  { id: "imobiliaria", nome: "Imobili\u00e1ria", cor: "#60a5fa", icone: "key", re: /imobili|corretor|im[oó]veis/i },
-  { id: "foto", nome: "Foto e v\u00eddeo", cor: "#a78bfa", icone: "camera", re: /fot[oó]gra|filmag|\bfoto\b|v[ií]deo/i },
-  { id: "grafica", nome: "Gr\u00e1fica", cor: "#a78bfa", icone: "printer", re: /gr[aá]fica|impress|copiadora|xerox|personaliza/i },
-  { id: "eletronicos", nome: "Celular e inform\u00e1tica", cor: "#7dd3fc", icone: "smartphone", re: /celular|inform[aá]tic|assist[eê]ncia t[eé]cnica|eletr[oô]nic|computador|notebook|games?\b/i },
-  { id: "posto", nome: "Posto", cor: "#fca5a5", icone: "fuel", re: /posto|combust/i },
-  { id: "moveis", nome: "M\u00f3veis e decora\u00e7\u00e3o", cor: "#fcd34d", icone: "sofa", re: /m[oó]veis|decora|colch[aã]o|estofad|planejad/i },
-  { id: "transporte", nome: "Transporte e entregas", cor: "#94a3b8", icone: "truck", re: /transport|mudan[cç]|frete|log[ií]stic|entrega|motoboy|guincho/i },
-  { id: "eventos", nome: "Festas e eventos", cor: "#f0abfc", icone: "party-popper", re: /festa|evento|buffet|cerimonial|decora[cç][aã]o de festa|casamento/i },
-  { id: "escritorio", nome: "Escrit\u00f3rio e servi\u00e7os", cor: "#60a5fa", icone: "briefcase", re: /escrit[oó]rio|consult|ag[eê]ncia|marketing|seguro|despachante|cart[oó]rio/i },
+  { id: "odonto", icone: "toothbrush", re: /dentist|odonto|ortodon|implante dent/i },
+  { id: "farmacia", icone: "pill", re: /farm[aá]c|drogari|manipula[cç]/i },
+  { id: "saude", icone: "stethoscope", re: /cl[ií]nica|m[eé]dic|sa[uú]de|hospital|laborat|fisiot|psic[oó]l|nutri[cç]|nutricion|fonoaud|dermat|oftalm|pediatr|ginec|cardio|ortoped|terapi/i },
+  { id: "barbearia", icone: "scissors", re: /barbear|barber/i },
+  { id: "beleza", icone: "sparkles", re: /sal[aã]o|cabel|est[eé]tica|beleza|manicur|unha|sobrancel|c[ií]lio|maquia|depila|\bspa\b|massag|tatua|tattoo|piercing/i },
+  { id: "pet", icone: "paw-print", re: /\bpet|veterin|banho e tosa|ra[cç][aã]o|agropet|canil|gatil/i },
+  { id: "academia", icone: "dumbbell", re: /academia|fitness|crossfit|pilates|muscula|treino|\bgym\b|lutas?\b|jiu|muay|karat|yoga|nata[cç]|funcional|personal/i },
+  { id: "pizzaria", icone: "pizza", re: /pizz/i },
+  { id: "lanchonete", icone: "hamburger", re: /hamb[uú]rg|burger|lanch|hot ?dog|pastel/i },
+  { id: "cafe", icone: "coffee", re: /caf[eé]|cafeteria|coffee/i },
+  { id: "padaria", icone: "croissant", re: /padaria|panifica|confeitar|doceria|\bbolos?\b|\bdoces?\b|brigade/i },
+  { id: "sorvete", icone: "ice-cream-cone", re: /sorvet|a[cç]a[ií]|gelat|picol/i },
+  { id: "bar", icone: "beer", re: /\bbar\b|\bpub\b|cervej|chopp|adega|boteco|botequim|tabacaria/i },
+  { id: "restaurante", icone: "utensils-crossed", re: /restaurante|churrasc|sushi|japon|bistr|comida|marmit|self.?service|cozinha|espetinho|food|delivery|pastelaria|culin[aá]ria/i },
+  { id: "mercado", icone: "shopping-cart", re: /mercado|mercearia|hortifr|sacol[aã]o|a[cç]ougue|emp[oó]rio|conveni[eê]ncia|distribuidora/i },
+  { id: "lavajato", icone: "droplets", re: /lava.?jato|lava.?r[aá]pido|lavagem|est[eé]tica automot|polimento/i },
+  { id: "auto", icone: "wrench", re: /mec[aâ]nic|auto ?pe[cç]|oficina|funilar|pneu|borrachar|auto ?center|retifica|escapamento|ve[ií]culo|automotiv|moto/i },
+  { id: "construcao", icone: "hammer", re: /constru|marcenar|serralher|vidra[cç]|eletricist|encanad|reforma|pintor|pintura|arquitet|engenh|gesso|drywall|madeireira|ferragen/i },
+  { id: "moda", icone: "shirt", re: /roupa|moda|boutique|cal[cç]ad|vestu[aá]r|confec|lingerie|brech[oó]|sapat|costur/i },
+  { id: "otica", icone: "glasses", re: /[oó]tica|[oó]culos/i },
+  { id: "joias", icone: "gem", re: /joalh|\bjoias?\b|relojoar|semijoia|bijuter/i },
+  { id: "flores", icone: "flower-2", re: /flor(es|icultura)|paisagis|jardinag/i },
+  { id: "creche", icone: "baby", re: /creche|ber[cç][aá]rio|infantil|brinquedo/i },
+  { id: "escola", icone: "graduation-cap", re: /escola|curso|idioma|ingl[eê]s|faculdade|col[eé]gio|refor[cç]o|autoescola|auto escola|ensino|educa/i },
+  { id: "igreja", icone: "church", re: /igreja|templo|par[oó]quia|minist[eé]rio/i },
+  { id: "hotel", icone: "bed", re: /hotel|pousada|hostel|motel|hospedagem/i },
+  { id: "advocacia", icone: "scale", re: /advoc|advog|jur[ií]dic/i },
+  { id: "contabilidade", icone: "calculator", re: /contab|contador/i },
+  { id: "imobiliaria", icone: "key", re: /imobili|corretor|im[oó]veis/i },
+  { id: "foto", icone: "camera", re: /fot[oó]gra|filmag|\bfoto\b|v[ií]deo/i },
+  { id: "grafica", icone: "printer", re: /gr[aá]fica|impress|copiadora|xerox|personaliza/i },
+  { id: "eletronicos", icone: "smartphone", re: /celular|inform[aá]tic|assist[eê]ncia t[eé]cnica|eletr[oô]nic|computador|notebook|games?\b/i },
+  { id: "posto", icone: "fuel", re: /posto|combust/i },
+  { id: "moveis", icone: "sofa", re: /m[oó]veis|decora|colch[aã]o|estofad|planejad/i },
+  { id: "transporte", icone: "truck", re: /transport|mudan[cç]|frete|log[ií]stic|entrega|motoboy|guincho/i },
+  { id: "eventos", icone: "party-popper", re: /festa|evento|buffet|cerimonial|decora[cç][aã]o de festa|casamento/i },
+  { id: "escritorio", icone: "briefcase", re: /escrit[oó]rio|consult|ag[eê]ncia|marketing|seguro|despachante|cart[oó]rio/i },
 ]
 
-export const NEGOCIO_LOCAL: TipoNegocio = { id: "outro", nome: "Negócio local", cor: "#e2e8f0", icone: "store" };
+const NEGOCIO_LOCAL: TipoNegocio = { id: "outro", icone: "store" };
 
 /** Tipo pelo que o Maps diz da categoria; se não der, pelo nome (ex.: "Barbearia do Zé" sem categoria). */
 export function tipoDoNegocio(categoria?: string | null, nome?: string | null): TipoNegocio {
   for (const texto of [categoria, nome]) {
     if (!texto) continue;
     const r = REGRAS.find((x) => x.re.test(texto));
-    if (r) return { id: r.id, nome: r.nome, cor: r.cor, icone: r.icone };
+    if (r) return r;
   }
   return NEGOCIO_LOCAL;
 }
 
 /** Imagem do ícone para o mapa: SVG completo, já no tamanho, para virar <img>. */
-export function svgImagemDoIcone(icone: string, cor: string, px = 36): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 24 24">${svgDoIcone(icone, cor, 2.3)}</svg>`;
-}
-
-/** Desenho do ícone como SVG em texto (para os pontos do mapa, que são HTML puro). */
-export function svgDoIcone(icone: string, cor: string, espessura = 2.2): string {
-  const corpo = DESENHOS[icone] ?? DESENHOS.store;
-  return `<g fill="none" stroke="${cor}" stroke-width="${espessura}" stroke-linecap="round" stroke-linejoin="round">${corpo}</g>`;
-}
-
-export function desenhoDoIcone(icone: string): string {
-  return DESENHOS[icone] ?? DESENHOS.store;
+export function svgImagemDoIcone(icone: string, cor: string, px: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 24 24"><g fill="none" stroke="${cor}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${DESENHOS[icone]}</g></svg>`;
 }

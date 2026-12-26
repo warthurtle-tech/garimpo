@@ -41,11 +41,3 @@ export function numeroLegivel(raw: string | null | undefined): string {
   const br = d.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
   return br ? `(${br[1]}) ${br[2]}-${br[3]}` : `+${d}`;
 }
-
-/** Parece celular? (Fixo brasileiro não tem WhatsApp na maioria das vezes.) */
-export function pareceCelular(raw: string | null | undefined): boolean {
-  const d = normalizarNumero(raw);
-  if (!d) return false;
-  if (!d.startsWith("55")) return true;
-  return /^55\d{2}9\d{8}$/.test(d);
-}

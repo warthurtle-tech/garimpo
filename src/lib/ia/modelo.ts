@@ -1,7 +1,7 @@
 import "server-only";
 
 import { ativo, integracao, type Valores } from "@/lib/config";
-import { conferirTeto, registrarGasto, TetoAtingido, type Uso } from "@/lib/custos";
+import { conferirTeto, registrarGasto, type Uso } from "@/lib/custos";
 
 /**
  * Uma porta só para qualquer IA conectada em Conexões → IA (veio da Central):
@@ -130,12 +130,7 @@ export async function chamarCom(p: Pedido): Promise<RespostaIa> {
 export async function chamarIa(p: Omit<Pedido, "provedor" | "valores"> & { uso?: Uso }): Promise<RespostaIa> {
   const a = await ativo("ia");
   if (!a) throw new ErroIa("Nenhuma IA ligada. Conecte uma em Conexões → IA.");
-  try {
-    await conferirTeto();
-  } catch (e) {
-    if (e instanceof TetoAtingido) throw new ErroIa(e.message);
-    throw e;
-  }
+  await conferirTeto(ErroIa);
   const r = await chamarCom({ ...p, provedor: a.id, valores: a.valores });
   await registrarGasto({ tipo: p.uso?.tipo ?? "resposta", grupo: "ia", provedor: a.id, modelo: r.modelo, tokensEntrada: r.tokensEntrada, tokensSaida: r.tokensSaida, custoUsd: r.custoUsd ?? null, negocioId: p.uso?.negocioId });
   return r;

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ligarNaEsteira, migrarHistoricoAntigo } from "@/lib/achados";
+import { ligarNaEsteira } from "@/lib/achados";
 import { db } from "@/lib/db";
 
 /** Um lugar da memória, já cruzado com a esteira. */
@@ -47,7 +47,6 @@ export type BuscaResumo = {
 const LIMITE_PISTAS = 3000;
 
 export async function carregarOportunidades(filtro: { cidade?: string; buscaId?: string } = {}) {
-  await migrarHistoricoAntigo();
   await ligarNaEsteira();
   const onde = {
     ...(filtro.cidade ? { cidade: filtro.cidade } : {}),

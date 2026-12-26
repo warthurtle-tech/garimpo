@@ -19,11 +19,6 @@ export function chaveDoLugar(l: Lugar, cidade: string) {
   return `n:${nomeNormalizado(l.nome)}|${nomeNormalizado(cidade)}`;
 }
 
-function coordsDoLink(link: string | null | undefined) {
-  const m = link?.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) || link?.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
-  return m ? { latitude: Number(m[1]), longitude: Number(m[2]) } : { latitude: null, longitude: null };
-}
-
 const juntarCsv = (a: string, b: string[] = []) => [...new Set([...a.split(",").filter(Boolean), ...b])].join(",");
 
 /** O telefone nos formatos em que as fontes escrevem: guardamos como veio, então é assim que dá para achar. */
@@ -87,7 +82,6 @@ export async function guardarBusca(entrada: { termo: string; cidade: string; mod
   let novos = 0;
   const vistos = new Set<string>();
   for (const [posicao, l] of resultado.lugares.entries()) {
-    const coords = l.latitude != null && l.longitude != null ? { latitude: l.latitude, longitude: l.longitude } : coordsDoLink(l.linkMaps);
     // Busca em raio pega mais de uma cidade: cada lugar fica com a do próprio endereço.
     const cidadeLugar = entrada.modo === "raio" ? cidadeDoEndereco(l.endereco) ?? cidade : cidade;
     const ex = await achadoExistente(l, cidadeLugar);
@@ -107,8 +101,8 @@ export async function guardarBusca(entrada: { termo: string; cidade: string; mod
           nota: l.nota ?? ex.nota,
           avaliacoes: l.totalAvaliacoes ?? ex.avaliacoes,
           linkMaps: ex.linkMaps?.includes("/maps/place/") ? ex.linkMaps : l.linkMaps ?? ex.linkMaps,
-          latitude: ex.latitude ?? coords.latitude,
-          longitude: ex.longitude ?? coords.longitude,
+          latitude: ex.latitude ?? l.latitude,
+          longitude: ex.longitude ?? l.longitude,
           fontes: juntarCsv(ex.fontes, l.fontes),
           vezes: { increment: 1 },
           ultimaVez: agora,
@@ -129,8 +123,8 @@ export async function guardarBusca(entrada: { termo: string; cidade: string; mod
           nota: l.nota,
           avaliacoes: l.totalAvaliacoes,
           linkMaps: l.linkMaps,
-          latitude: coords.latitude,
-          longitude: coords.longitude,
+          latitude: l.latitude,
+          longitude: l.longitude,
           fontes: juntarCsv("", l.fontes),
           primeiraVez: agora,
           ultimaVez: agora,
@@ -168,33 +162,6 @@ export async function ligarNaEsteira() {
 export async function ligarAchado(l: Lugar, cidade: string, negocioId: string) {
   const ex = await achadoExistente(l, cidade);
   if (ex && ex.negocioId !== negocioId) await db.achado.update({ where: { id: ex.id }, data: { negocioId } });
-}
-
-/**
- * O histórico antigo (15 buscas num JSON em Config) vira busca de verdade uma
- * vez só, para ninguém perder o que já garimpou.
- */
-export async function migrarHistoricoAntigo() {
-  const row = await db.config.findUnique({ where: { chave: "rastro:historico" } });
-  if (!row) return;
-  try {
-    const antigas = JSON.parse(row.valor) as { termo: string; cidade: string; modo?: "tipo" | "nome"; provedor?: string; criadaEm?: string; lugares: Lugar[] }[];
-    for (const b of Array.isArray(antigas) ? [...antigas].reverse() : []) {
-      if (!b?.termo || !Array.isArray(b.lugares)) continue;
-      const fonte = (b.provedor || "rastro") as ResultadoRastro["fontes"][number];
-      const { buscaId } = await guardarBusca({
-        termo: b.termo,
-        cidade: b.cidade,
-        modo: b.modo === "nome" ? "nome" : "tipo",
-        resultado: { lugares: b.lugares.map((l) => ({ ...l, fontes: [fonte] })), fontes: [fonte], erros: {}, parcial: false },
-      });
-      if (b.criadaEm) await db.busca.update({ where: { id: buscaId }, data: { criadaEm: new Date(b.criadaEm) } });
-    }
-  } catch (e) {
-    console.error("[achados] histórico antigo ilegível, mantido como estava", e);
-    return;
-  }
-  await db.config.update({ where: { chave: "rastro:historico" }, data: { chave: "rastro:historico:migrado" } });
 }
 
 /** Apaga uma busca. Lugares que só ela achou e que não estão na esteira vão junto. */

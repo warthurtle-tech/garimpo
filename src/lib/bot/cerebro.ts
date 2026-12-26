@@ -66,7 +66,7 @@ export function arrumarTurnos(ms: MensagemIa[]): MensagemIa[] {
   return out;
 }
 
-export type Pensamento = { output: string; roteiro: Roteiro; tokens: number; notas: string[]; /** O que o revisor mudou (para conferir se ele vale o custo). */ revisao?: { antes: string; depois: string } };
+export type Pensamento = { output: string; roteiro: Roteiro; notas: string[]; /** O que o revisor mudou (para conferir se ele vale o custo). */ revisao?: { antes: string; depois: string } };
 
 export async function pensar(p: {
   cfg: ConfigBot;
@@ -82,7 +82,6 @@ export async function pensar(p: {
 }): Promise<Pensamento> {
   const { vicios, extra } = await viciosAtivos();
   const uso = { tipo: "resposta" as const, negocioId: p.negocioId };
-  let tokens = 0;
   const notas: string[] = [];
   const contexto = blocoContexto({ cfg: p.cfg, nome: p.nome, primeiroNome: p.primeiroNome, ficha: p.ficha, extraListaNegra: extra });
   // Memória de 20 trocas (como no n8n)
@@ -96,7 +95,6 @@ export async function pensar(p: {
     // Resposta vazia: tenta de novo (até 3 vezes no total)
     for (let tentativa = 0; tentativa < 3; tentativa++) {
       const r = await chamarIa({ sistema, mensagens: arrumarTurnos([...memoria, { papel: "usuario", texto: p.mensagem }]), maxTokens: 4096, timeoutMs: 90_000, uso });
-      tokens += r.tokensEntrada + r.tokensSaida;
       output = r.texto;
       if (output.trim()) break;
       notas.push("A IA devolveu resposta vazia; tentando de novo.");
@@ -110,7 +108,7 @@ export async function pensar(p: {
     }
     break;
   }
-  if (!output.trim()) return { output: "", roteiro, tokens, notas };
+  if (!output.trim()) return { output: "", roteiro, notas };
   let revisao: Pensamento["revisao"];
 
   // Revisor (temperatura baixa): ordem, repetição, coerência, português. Os marcadores ficam os do rascunho.
@@ -127,7 +125,6 @@ export async function pensar(p: {
       pensamento: "baixo",
       uso,
     });
-    tokens += rev.tokensEntrada + rev.tokensSaida;
     const antes = output;
     const a = aplicarRevisao(output, rev.texto);
     if (a.revisado) {
@@ -145,7 +142,6 @@ export async function pensar(p: {
   if (ln.restantes.length && ln.semMarcadores) {
     try {
       const rw = await chamarIa({ sistema: REESCRITA(extra), mensagens: [{ papel: "usuario", texto: `# Frases proibidas encontradas\n${ln.restantes.join("\n")}\n\n# Mensagem\n${ln.semMarcadores}` }], maxTokens: 2048, uso });
-      tokens += rw.tokensEntrada + rw.tokensSaida;
       const c = conferirReescrita(ln.semMarcadores, rw.texto, vicios);
       output = (c.texto + (ln.marcadores ? "\n\n" + ln.marcadores : "")).trim();
       if (!c.ok) notas.push(`Enviada a versão polida com frase barrada (${ln.restantes.join(" ")}): ${c.motivo}`);
@@ -153,5 +149,5 @@ export async function pensar(p: {
       notas.push(`Reescrita falhou: ${e instanceof Error ? e.message : e}`);
     }
   }
-  return { output, roteiro, tokens, notas, revisao };
+  return { output, roteiro, notas, revisao };
 }

@@ -230,6 +230,12 @@ function zapi(v: Valores): ClienteWhatsapp {
   const base = `https://api.z-api.io/instances/${encodeURIComponent(String(v.instancia || ""))}/token/${encodeURIComponent(String(v.token || ""))}`;
   const h: Record<string, string> = { "content-type": "application/json" };
   if (v.clientToken) h["Client-Token"] = String(v.clientToken);
+  const mandar = async (caminho: string, corpo: object, timeoutMs: number, oQue: string) => {
+    const r = await http<{ messageId?: string; id?: string; zaapId?: string }>(`${base}/${caminho}`, { method: "POST", headers: h, body: JSON.stringify(corpo), timeoutMs });
+    const id = r.messageId ?? r.id ?? r.zaapId;
+    if (!id) throw new Error(`A Z-API não devolveu o id ${oQue}`);
+    return { id, em: new Date() };
+  };
   return {
     id: "zapi",
     async situacao() {
@@ -257,28 +263,8 @@ function zapi(v: Valores): ClienteWhatsapp {
       }
       return null;
     },
-    async enviar(destino, texto) {
-      const r = await http<{ messageId?: string; id?: string; zaapId?: string }>(`${base}/send-text`, {
-        method: "POST",
-        headers: h,
-        body: JSON.stringify({ phone: destino, message: texto, delayTyping: Math.min(15, Math.ceil(texto.length / 30)) }),
-        timeoutMs: 45_000,
-      });
-      const id = r.messageId ?? r.id ?? r.zaapId;
-      if (!id) throw new Error("A Z-API não devolveu o id da mensagem");
-      return { id, em: new Date() };
-    },
-    async enviarAudio(destino, audio) {
-      const r = await http<{ messageId?: string; id?: string; zaapId?: string }>(`${base}/send-audio`, {
-        method: "POST",
-        headers: h,
-        body: JSON.stringify({ phone: destino, audio: `data:audio/ogg;base64,${audio.toString("base64")}`, waveform: true, delayMessage: 3 }),
-        timeoutMs: 90_000,
-      });
-      const id = r.messageId ?? r.id ?? r.zaapId;
-      if (!id) throw new Error("A Z-API não devolveu o id do áudio");
-      return { id, em: new Date() };
-    },
+    enviar: (destino, texto) => mandar("send-text", { phone: destino, message: texto, delayTyping: Math.min(15, Math.ceil(texto.length / 30)) }, 45_000, "da mensagem"),
+    enviarAudio: (destino, audio) => mandar("send-audio", { phone: destino, audio: `data:audio/ogg;base64,${audio.toString("base64")}`, waveform: true, delayMessage: 3 }, 90_000, "do áudio"),
   };
 }
 

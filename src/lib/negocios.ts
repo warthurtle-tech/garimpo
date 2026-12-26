@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
+import { ETAPAS_GANHAS, ganhou, NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/lib/etapas";
 import { garantirBriefing } from "@/lib/sites/briefings";
 import { temSiteProprio } from "@/lib/site";
 import { normalizarNumero, variantes } from "@/lib/telefone";
@@ -30,36 +30,15 @@ export async function registrarEvento(
   } & Autor,
   c: Cliente = db,
 ) {
-  return c.evento.create({
-    data: {
-      negocioId: e.negocioId,
-      agente: e.agente,
-      agenteNome: e.agenteNome ?? null,
-      tipo: e.tipo,
-      texto: e.texto.slice(0, 4000),
-      externoId: e.externoId ?? null,
-      porAgente: e.porAgente ?? false,
-      automatica: e.automatica ?? false,
-      midia: e.midia ?? null,
-      midiaArquivo: e.midiaArquivo ?? null,
-      transcricao: e.transcricao?.slice(0, 8000) ?? null,
-      porIa: e.porIa ?? false,
-      tokens: e.tokens ?? null,
-      lidaEm: e.lidaEm ?? null,
-      gravadoEm: new Date(),
-      ...(e.criadoEm ? { criadoEm: e.criadoEm } : {}),
-    },
-  });
+  return c.evento.create({ data: { ...e, texto: e.texto.slice(0, 4000), transcricao: e.transcricao?.slice(0, 8000), gravadoEm: new Date() } });
 }
 
-const VENDIDAS = ["FECHADO", "PRODUCAO", "ENTREGUE"];
-
 /** Vendas do período. Quem fechou antes de existir `fechadoEm` conta pela data da etapa. */
-export const vendidosEm = (periodo: Prisma.DateTimeNullableFilter<"Negocio">): Prisma.NegocioWhereInput => ({ etapa: { in: VENDIDAS }, OR: [{ fechadoEm: periodo }, { fechadoEm: null, etapaEm: periodo }] });
+export const vendidosEm = (periodo: Prisma.DateTimeNullableFilter<"Negocio">): Prisma.NegocioWhereInput => ({ etapa: { in: [...ETAPAS_GANHAS] }, OR: [{ fechadoEm: periodo }, { fechadoEm: null, etapaEm: periodo }] });
 
 async function aplicar(c: Cliente, id: string, de: string, para: Etapa, autor: Autor, extra: Prisma.NegocioUpdateInput = {}, motivo?: Motivo | null) {
   const motivoDescarte = para === "DESCARTADO" ? (motivo ?? "outro") : null;
-  await c.negocio.update({ where: { id }, data: { etapa: para, etapaEm: new Date(), motivoDescarte, ...(VENDIDAS.includes(para) && !VENDIDAS.includes(de) ? { fechadoEm: new Date() } : {}), ...extra } });
+  await c.negocio.update({ where: { id }, data: { etapa: para, etapaEm: new Date(), motivoDescarte, ...(ganhou(para) && !ganhou(de) ? { fechadoEm: new Date() } : {}), ...extra } });
   await registrarEvento(
     { negocioId: id, ...autor, tipo: "ETAPA_MUDOU", texto: `${NOME_ETAPA[de as Etapa] ?? de} → ${NOME_ETAPA[para]}${motivoDescarte ? ` (${NOME_MOTIVO[motivoDescarte as Motivo]})` : ""}` },
     c,
@@ -83,18 +62,18 @@ export class EtapaTravada extends Error {}
  * Mover à mão (arrastar na esteira, API): vai para qualquer etapa. Só "Prévia pronta"
  * trava enquanto a única prévia for um site esperando aprovação, porque de lá o bot chama o lead.
  */
-export async function moverEtapa(id: string, para: Etapa, autor: Autor, opcoes: { valorFechado?: number | null; motivo?: Motivo | null } = {}, c: Cliente = db) {
-  const n = await c.negocio.findUnique({ where: { id }, select: { etapa: true, contatadoEm: true } });
+export async function moverEtapa(id: string, para: Etapa, autor: Autor, opcoes: { valorFechado?: number | null; motivo?: Motivo | null } = {}) {
+  const n = await db.negocio.findUnique({ where: { id }, select: { etapa: true, contatadoEm: true } });
   if (!n) return false;
   if (n.etapa === para && para !== "FECHADO") return false;
   if (para === "PREVIA_PRONTA") {
-    const previas = await c.previa.findMany({ where: { negocioId: id, status: { not: "DESCARTADA" } }, select: { aConferir: true } });
+    const previas = await db.previa.findMany({ where: { negocioId: id, status: { not: "DESCARTADA" } }, select: { aConferir: true } });
     if (previas.length && previas.every((p) => p.aConferir)) throw new EtapaTravada("O site deste lead espera aprovação. Confira e clique em Aprovar.");
   }
   const extra: Prisma.NegocioUpdateInput = {};
   if (para === "FECHADO" && opcoes.valorFechado !== undefined) extra.valorFechado = opcoes.valorFechado;
   if (para !== "DESCARTADO" && ordemEtapa(para) >= ordemEtapa("CONTATADO") && !n.contatadoEm) extra.contatadoEm = new Date();
-  await aplicar(c, id, n.etapa, para, autor, extra, opcoes.motivo);
+  await aplicar(db, id, n.etapa, para, autor, extra, opcoes.motivo);
   return true;
 }
 
@@ -139,31 +118,15 @@ export async function criarNegocio(dados: NovoNegocio, autor: Autor): Promise<{ 
     const existe = await db.negocio.findFirst({ where: { OR: ou }, select: { id: true, nome: true, etapa: true } });
     if (existe) return { negocio: existe, novo: false };
   }
+  const { horario, ...campos } = dados;
   const n = await db.negocio.create({
-    data: {
-      nome: dados.nome.trim().slice(0, 200),
-      whatsapp,
-      telefone: dados.telefone ?? null,
-      cidade: dados.cidade ?? null,
-      categoria: dados.categoria ?? null,
-      endereco: dados.endereco ?? null,
-      site: dados.site ?? null,
-      instagram: dados.instagram ?? null,
-      nota: dados.nota ?? null,
-      avaliacoes: dados.avaliacoes ?? null,
-      linkMaps: dados.linkMaps ?? null,
-      placeId: dados.placeId ?? null,
-      foto: dados.foto ?? null,
-      observacoes: dados.observacoes ?? null,
-      origem: dados.origem ?? "manual",
-      etapaEm: new Date(),
-    },
+    data: { ...campos, nome: dados.nome.trim().slice(0, 200), whatsapp, etapaEm: new Date() },
     select: { id: true, nome: true, etapa: true },
   });
   await registrarEvento({ negocioId: n.id, ...autor, tipo: "NEGOCIO_CRIADO", texto: `Entrou na esteira${dados.cidade ? ` (${dados.cidade})` : ""}` });
   // Lead do Rastro sem site próprio já nasce com o briefing do site pré-preenchido.
   if (dados.origem === "rastro" && !temSiteProprio(dados.site)) {
-    await garantirBriefing(n.id, { horario: dados.horario }).catch((e) => console.error("[briefing]", e instanceof Error ? e.message : e));
+    await garantirBriefing(n.id, { horario }).catch((e) => console.error("[briefing]", e instanceof Error ? e.message : e));
   }
   return { negocio: n, novo: true };
 }

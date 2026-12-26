@@ -4,6 +4,8 @@
  * a tela usa os mesmos campos e tipos.
  */
 
+import { lerJson } from "@/lib/texto";
+
 export const CAMPOS_BRIEFING = [
   { id: "servicos", rotulo: "Serviços ou produtos", dica: "Um por linha. Se tiver preço, escreva: só aparece no site o que estiver aqui.", exemplo: "Corte masculino\nBarba com toalha quente\nPigmentação", linhas: 4 },
   { id: "diferenciais", rotulo: "Diferenciais", dica: "O que faz a pessoa escolher este e não o vizinho.", exemplo: "Atende com hora marcada\nEstacionamento na porta", linhas: 3 },
@@ -69,12 +71,7 @@ export type LeadParaBriefing = {
 
 /** O que dá para preencher sozinho. Só fatos que vieram de algum lugar: nada inventado. */
 export function sugestaoBriefing(n: LeadParaBriefing): TextosBriefing {
-  let ficha: Record<string, unknown> = {};
-  try {
-    ficha = JSON.parse(n.fichaBot || "{}");
-  } catch {
-    /* ficha ilegível: segue sem ela */
-  }
+  const ficha = lerJson<Record<string, unknown>>(n.fichaBot || "{}", {});
   const daFicha = (k: string) => String(ficha[k] ?? "").trim();
   // O OpenStreetMap manda a etiqueta crua em inglês ("barber"): não serve de texto.
   const categoria = n.placeId?.startsWith("osm:") ? "" : (n.categoria?.trim() ?? "");

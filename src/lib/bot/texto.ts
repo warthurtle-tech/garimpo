@@ -63,7 +63,6 @@ const frases = (t: string) => t.match(/[^.!?\n]+[.!?]*\s*|\n+/g) || [t];
 /** Conserta o que dá (troca, corta) e diz o que sobrou (barra). Nunca inventa texto novo. */
 export function polir(original: string, vicios: Vicio[]) {
   let texto = String(original ?? "");
-  const trocas: string[] = [];
   const restantes: string[] = [];
   for (const v of vicios) {
     v.padrao.lastIndex = 0;
@@ -72,11 +71,8 @@ export function polir(original: string, vicios: Vicio[]) {
     const casaSemAcento = v.padrao.test(semAcento(texto));
     v.padrao.lastIndex = 0;
     if (!casa && !casaSemAcento) continue;
-    if (v.acao === "troca") {
-      texto = texto.replace(v.padrao, v.por ?? "");
-      trocas.push(v.motivo);
-    } else if (v.acao === "corta") {
-      const antes = texto;
+    if (v.acao === "troca") texto = texto.replace(v.padrao, v.por ?? "");
+    else if (v.acao === "corta") {
       const um = new RegExp(v.padrao.source, "iu");
       texto = frases(texto)
         .map((f) => {
@@ -85,7 +81,6 @@ export function polir(original: string, vicios: Vicio[]) {
           return resto.replace(/[^\p{L}]/gu, "").length < 8 ? (f.match(/\s+$/) || [""])[0] : resto;
         })
         .join("");
-      if (texto !== antes) trocas.push(v.motivo);
     } else restantes.push(v.motivo);
   }
   texto = texto
@@ -97,7 +92,7 @@ export function polir(original: string, vicios: Vicio[]) {
     .replace(/[ \t]{2,}/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return { texto, trocas, restantes };
+  return { texto, restantes };
 }
 
 const MARCADOR = /\[\[[\s\S]*?\]\]/g;
@@ -118,7 +113,7 @@ export function conferirReescrita(original: string, reescrita: string, vicios: V
   else if (/^\s*(reescri|revis|rascunho|aqui est|segue a|vers[ãa]o|mensagem reescrita|nota|obs)/im.test(r.texto)) motivo = "a reescrita veio com explicação";
   else if (r.texto.length < String(original).length * 0.4) motivo = "a reescrita encolheu demais";
   else if (r.restantes.length) motivo = "a reescrita ainda tem: " + r.restantes.join(" ");
-  return motivo ? { ok: false, texto: original, motivo, trocas: [] as string[] } : { ok: true, texto: r.texto, motivo: "", trocas: r.trocas };
+  return motivo ? { ok: false, texto: original, motivo } : { ok: true, texto: r.texto, motivo: "" };
 }
 
 // ------------------------------------------------------------------ quem é o contato
@@ -157,16 +152,7 @@ export function juntarMensagens(buf: string[]) {
 
 /** Texto pronto repetido (robô do outro lado): a mesma mensagem longa já veio 2 vezes ou mais. */
 export function mensagemRepetida(msgNova: string, falasAnteriores: string[]) {
-  const palavras = (s: string) =>
-    new Set(
-      String(s || "")
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
-        .replace(/[^a-z0-9\s]/g, " ")
-        .split(/\s+/)
-        .filter((w) => w.length > 2),
-    );
+  const palavras = (s: string) => new Set(semAcento(s.toLowerCase()).replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2));
   const nova = palavras(msgNova);
   const iguais = falasAnteriores.filter((f) => {
     const a = palavras(f);
@@ -228,9 +214,7 @@ export type Marcadores = {
   leads: string[];
   encerrar: boolean;
   ignorar: boolean;
-  vazio: boolean;
   cobrar: { titulo: string; valor: number | null; pedido: string } | null;
-  roteiro: "sites" | "encarte" | null;
 };
 
 /** Extrai preços como R$ 997, R$ 2.997 e R$ 1.234,50 e devolve os valores em centavos. */
@@ -240,7 +224,7 @@ export function precosDoTexto(texto: string): Set<number> {
   return s;
 }
 
-/** Lê [[CHAMAR_DONO]], [[LEAD]], [[COBRAR]], [[ENCERRAR]], [[IGNORAR]] e [[ROTEIRO]] da resposta. */
+/** Lê [[CHAMAR_DONO]], [[LEAD]], [[COBRAR]], [[ENCERRAR]] e [[IGNORAR]] da resposta. */
 export function lerMarcadores(output: string, cobranca: Cobranca = null): Marcadores {
   const out = limparSaida(output);
   const m = out.match(/\[\[\s*CHAMAR_DONO\s*:?\s*([\s\S]*?)\]\]/i);
@@ -256,7 +240,6 @@ export function lerMarcadores(output: string, cobranca: Cobranca = null): Marcad
       })()
     : null;
   const falhaCobranca = !!cobrar && !!cobranca && !cobranca.ok;
-  const r = out.match(/\[\[\s*ROTEIRO\s*:?\s*(sites|encarte)/i);
   const vazio = !cobrar && !out.replace(/\[\[[\s\S]*?\]\s*\]/g, "").trim() && !ignorar && !encerrar && !m;
   return {
     chamar: !!m || vazio || falhaCobranca,
@@ -270,9 +253,7 @@ export function lerMarcadores(output: string, cobranca: Cobranca = null): Marcad
     leads,
     encerrar,
     ignorar,
-    vazio,
     cobrar,
-    roteiro: r ? (r[1].toLowerCase() as "sites" | "encarte") : null,
   };
 }
 
@@ -345,22 +326,11 @@ export type EntradaBaloes = {
 
 /** Remove os marcadores e divide a resposta em balões, como alguém digitando no celular. */
 export function separarBaloes(e: EntradaBaloes): string[] {
-  let texto = limparSaida(e.output);
-  let chamar = false;
-  texto = texto.replace(/\[\[\s*CHAMAR_DONO[\s\S]*?\]\s*\]/gi, () => {
-    chamar = true;
-    return "";
-  });
-  texto = texto.replace(/\[\[\s*LEAD[\s\S]*?\]\s*\]/gi, "");
-  texto = texto.replace(/\[\[\s*ENCERRAR[\s\S]*?\]\]/gi, "");
-  const ignorar = /\[\[\s*IGNORAR/i.test(texto);
-  texto = texto.replace(/\[\[\s*IGNORAR[\s\S]*?\]\s*\]/gi, "");
-  let cobrarMarcado = false;
-  texto = texto.replace(/\[\[\s*COBRAR[\s\S]*?\]\]/gi, () => {
-    cobrarMarcado = true;
-    return "";
-  });
-  texto = texto.replace(/\[\[[\s\S]*?\]\s*\]|``/g, "");
+  const limpo = limparSaida(e.output);
+  const chamar = /\[\[\s*CHAMAR_DONO[\s\S]*?\]\s*\]/i.test(limpo);
+  const cobrarMarcado = /\[\[\s*COBRAR[\s\S]*?\]\]/i.test(limpo);
+  const ignorar = /\[\[\s*IGNORAR/i.test(limpo);
+  const texto = limpo.replace(/\[\[[\s\S]*?\]\s*\]|``/g, "");
 
   const pedacos = texto
     .split(/^\s*---\s*$/m)
@@ -430,8 +400,7 @@ export function separarBaloes(e: EntradaBaloes): string[] {
     })
     .filter(Boolean);
 
-  // Sem exclamação; cada frase vira um balão, sempre (ninguém manda um bloco de várias frases no WhatsApp)
-  baloes = baloes.map((b) => b.replace(/\?!+/g, "?").replace(/!+/g, "").replace(/[ \t]+\n/g, "\n").trim()).filter(Boolean);
+  // Cada frase vira um balão, sempre (ninguém manda um bloco de várias frases no WhatsApp)
   return baloes.flatMap((b) =>
     b
       .split("\n")

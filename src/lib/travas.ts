@@ -1,7 +1,6 @@
 import "server-only";
 
-import { configConversa, salvarConversa } from "@/lib/config";
-import { db } from "@/lib/db";
+import { configConversa, gravarConfig, lerConfig, salvarConversa } from "@/lib/config";
 import { lerAgente, salvarAgente } from "@/lib/ia/config";
 
 /**
@@ -45,19 +44,11 @@ const EXTRAS_PADRAO: Extras = {
 };
 
 async function lerExtras(): Promise<Extras> {
-  const v = (await db.config.findUnique({ where: { chave: "travas" } }))?.valor;
-  if (!v) return EXTRAS_PADRAO;
-  try {
-    const x = JSON.parse(v) as Partial<Extras>;
-    return { ...EXTRAS_PADRAO, ...x, horario: { ...EXTRAS_PADRAO.horario, ...x.horario }, teto: { ...EXTRAS_PADRAO.teto, ...x.teto } };
-  } catch {
-    return EXTRAS_PADRAO;
-  }
+  const x = await lerConfig("travas", EXTRAS_PADRAO);
+  return { ...x, horario: { ...EXTRAS_PADRAO.horario, ...x.horario }, teto: { ...EXTRAS_PADRAO.teto, ...x.teto } };
 }
 
-async function gravarExtras(x: Extras) {
-  await db.config.upsert({ where: { chave: "travas" }, update: { valor: JSON.stringify(x) }, create: { chave: "travas", valor: JSON.stringify(x) } });
-}
+const gravarExtras = (x: Extras) => gravarConfig("travas", JSON.stringify(x));
 
 export async function lerTravas(): Promise<Travas> {
   const [c, a, x] = await Promise.all([configConversa(), lerAgente(), lerExtras()]);

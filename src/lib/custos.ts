@@ -158,17 +158,15 @@ export async function gastoDeHojeUsd() {
   return (r._sum.custoMicro ?? 0) / 1_000_000;
 }
 
-export class TetoAtingido extends Error {}
-
-/** Trava "Teto de gasto por dia": sem folga, IA, transcrição e voz param até amanhã. */
-export async function conferirTeto() {
+/** Trava "Teto de gasto por dia": sem folga, IA, transcrição e voz param até amanhã. `Erro`: a classe de erro de quem chama. */
+export async function conferirTeto(Erro: new (mensagem: string) => Error = Error) {
   const { lerTravas } = await import("@/lib/travas");
   const t = await lerTravas();
   if (!t.teto.ligado) return;
   const p = await lerPrecos();
   const gastoReais = (await gastoDeHojeUsd()) * p.dolar;
   const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  if (gastoReais >= t.teto.reaisDia) throw new TetoAtingido(`Teto de gasto do dia atingido (${brl(gastoReais)} de ${brl(t.teto.reaisDia)}). Mude em Travas.`);
+  if (gastoReais >= t.teto.reaisDia) throw new Erro(`Teto de gasto do dia atingido (${brl(gastoReais)} de ${brl(t.teto.reaisDia)}). Mude em Travas.`);
 }
 
 /** Duração de um áudio: WAV pelo cabeçalho; o resto pelo tamanho (nota de voz ≈ 16 kbit/s). */

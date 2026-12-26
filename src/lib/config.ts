@@ -19,11 +19,12 @@ async function lerBruto(chave: string): Promise<string | null> {
   return (await db.config.findUnique({ where: { chave } }))?.valor ?? null;
 }
 
-async function gravar(chave: string, valor: string) {
+export async function gravarConfig(chave: string, valor: string) {
   await db.config.upsert({ where: { chave }, update: { valor }, create: { chave, valor } });
 }
 
-async function lerJson<T>(chave: string, padrao: T): Promise<T> {
+/** Uma configuração em JSON, com o que faltar vindo do padrão. */
+export async function lerConfig<T>(chave: string, padrao: T): Promise<T> {
   const v = await lerBruto(chave);
   if (!v) return padrao;
   try {
@@ -71,7 +72,7 @@ export async function ativo(g: GrupoId): Promise<{ id: string; valores: Valores 
 
 export async function definirAtivo(g: GrupoId, p: string | null) {
   if (p === null) await db.config.deleteMany({ where: { chave: `ativo.${g}` } });
-  else await gravar(`ativo.${g}`, p);
+  else await gravarConfig(`ativo.${g}`, p);
 }
 
 /**
@@ -92,7 +93,7 @@ export async function salvarIntegracao(g: GrupoId, p: string, entrada: Valores) 
       saida[c.id] = valor ? await cifrar(valor) : "";
     } else saida[c.id] = v ?? "";
   }
-  await gravar(`integracao.${g}.${p}`, JSON.stringify(saida));
+  await gravarConfig(`integracao.${g}.${p}`, JSON.stringify(saida));
 }
 
 export async function apagarIntegracao(g: GrupoId, p: string) {
@@ -160,20 +161,20 @@ export const CONVERSA_PADRAO: ConfigConversa = {
   proximoEnvioEm: null,
 };
 
-export const configConversa = () => lerJson("conversa", CONVERSA_PADRAO);
+export const configConversa = () => lerConfig("conversa", CONVERSA_PADRAO);
 export async function salvarConversa(c: Partial<ConfigConversa>) {
-  await gravar("conversa", JSON.stringify({ ...(await configConversa()), ...c }));
+  await gravarConfig("conversa", JSON.stringify({ ...(await configConversa()), ...c }));
 }
 
 // ---------------------------------------------------------------- geral
 
 export type ConfigGeral = { nomeSistema: string; appUrl: string; validadePreviaDias: number };
 export const GERAL_PADRAO: ConfigGeral = { nomeSistema: "Garimpo", appUrl: "", validadePreviaDias: 30 };
-export const configGeral = () => lerJson("geral", GERAL_PADRAO);
-export const configOferta = async () => ({ ...OFERTA_PADRAO, ...(await lerJson("oferta", OFERTA_PADRAO)) });
-export const salvarOferta = (o: Oferta) => gravar("oferta", JSON.stringify(o));
+export const configGeral = () => lerConfig("geral", GERAL_PADRAO);
+export const configOferta = () => lerConfig("oferta", OFERTA_PADRAO);
+export const salvarOferta = (o: Oferta) => gravarConfig("oferta", JSON.stringify(o));
 export async function salvarGeral(c: Partial<ConfigGeral>) {
-  await gravar("geral", JSON.stringify({ ...(await configGeral()), ...c }));
+  await gravarConfig("geral", JSON.stringify({ ...(await configGeral()), ...c }));
 }
 
 /** Endereço público: o que foi salvo, APP_URL, ou o da própria requisição. */

@@ -1,7 +1,9 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 
 const SOURCE_URL = "https://tiles.openfreemap.org/planet";
 const GLYPHS_URL = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
+
+const BASE = { version: 8, glyphs: GLYPHS_URL, sources: { openmaptiles: { type: "vector", url: SOURCE_URL } } } satisfies Partial<StyleSpecification>;
 
 export type TemaMapa = "noturno" | "claro";
 
@@ -10,18 +12,73 @@ export function criarEstiloMapa(tema: TemaMapa): StyleSpecification {
   return estiloNoturno();
 }
 
+const predios = (cor: { chao: string; contorno: string; torre: string }): LayerSpecification[] => [
+  {
+    id: "building-2d",
+    type: "fill",
+    source: "openmaptiles",
+    "source-layer": "building",
+    minzoom: 13,
+    paint: { "fill-color": cor.chao, "fill-outline-color": cor.contorno },
+  },
+  {
+    id: "building-3d",
+    type: "fill-extrusion",
+    source: "openmaptiles",
+    "source-layer": "building",
+    minzoom: 14,
+    paint: {
+      "fill-extrusion-color": cor.torre,
+      "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
+      "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+      "fill-extrusion-opacity": 0.85,
+    },
+  },
+];
+
+const divisasENomes = (cor: { divisa: string; rua: string; lugar: string; halo: string; haloLugar: number }): LayerSpecification[] => [
+  {
+    id: "boundary",
+    type: "line",
+    source: "openmaptiles",
+    "source-layer": "boundary",
+    filter: ["<=", "admin_level", 4],
+    paint: { "line-color": cor.divisa, "line-width": 1, "line-dasharray": [3, 2] },
+  },
+  {
+    id: "road-label",
+    type: "symbol",
+    source: "openmaptiles",
+    "source-layer": "transportation_name",
+    minzoom: 13,
+    layout: {
+      "symbol-placement": "line",
+      "text-field": ["coalesce", ["get", "name:pt"], ["get", "name"]],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 11,
+    },
+    paint: { "text-color": cor.rua, "text-halo-color": cor.halo, "text-halo-width": 1.6 },
+  },
+  {
+    id: "place-label",
+    type: "symbol",
+    source: "openmaptiles",
+    "source-layer": "place",
+    filter: ["in", "class", "city", "town", "suburb", "neighbourhood", "state"],
+    layout: {
+      "text-field": ["coalesce", ["get", "name:pt"], ["get", "name"]],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": ["match", ["get", "class"], "city", 14, "state", 13, "town", 12, 11],
+    },
+    paint: { "text-color": cor.lugar, "text-halo-color": cor.halo, "text-halo-width": cor.haloLugar },
+  },
+];
+
 /** Noturno do Garimpo: fundo grafite e ruas em cinza, para o que salta aos olhos serem os lugares. */
 function estiloNoturno(): StyleSpecification {
   return {
-    version: 8,
+    ...BASE,
     name: "Garimpo Noturno",
-    glyphs: GLYPHS_URL,
-    sources: {
-      openmaptiles: {
-        type: "vector",
-        url: SOURCE_URL,
-      },
-    },
     layers: [
       {
         id: "bg",
@@ -74,30 +131,7 @@ function estiloNoturno(): StyleSpecification {
         "source-layer": "aeroway",
         paint: { "fill-color": "#1a1e24" },
       },
-      {
-        id: "building-2d",
-        type: "fill",
-        source: "openmaptiles",
-        "source-layer": "building",
-        minzoom: 13,
-        paint: {
-          "fill-color": "#1a1e24",
-          "fill-outline-color": "#262c35",
-        },
-      },
-      {
-        id: "building-3d",
-        type: "fill-extrusion",
-        source: "openmaptiles",
-        "source-layer": "building",
-        minzoom: 14,
-        paint: {
-          "fill-extrusion-color": "#232932",
-          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
-          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.85,
-        },
-      },
+      ...predios({ chao: "#1a1e24", contorno: "#262c35", torre: "#232932" }),
       {
         id: "road-service",
         type: "line",
@@ -174,53 +208,7 @@ function estiloNoturno(): StyleSpecification {
           "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.8, 10, 2.4, 14, 5.2, 17, 10],
         },
       },
-      {
-        id: "boundary",
-        type: "line",
-        source: "openmaptiles",
-        "source-layer": "boundary",
-        filter: ["<=", "admin_level", 4],
-        paint: {
-          "line-color": "#3a424d",
-          "line-width": 1,
-          "line-dasharray": [3, 2],
-        },
-      },
-      {
-        id: "road-label",
-        type: "symbol",
-        source: "openmaptiles",
-        "source-layer": "transportation_name",
-        minzoom: 13,
-        layout: {
-          "symbol-placement": "line",
-          "text-field": ["coalesce", ["get", "name:pt"], ["get", "name"]],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 11,
-        },
-        paint: {
-          "text-color": "#939dab",
-          "text-halo-color": "#12151a",
-          "text-halo-width": 1.6,
-        },
-      },
-      {
-        id: "place-label",
-        type: "symbol",
-        source: "openmaptiles",
-        "source-layer": "place",
-        filter: ["in", "class", "city", "town", "suburb", "neighbourhood", "state"],
-        layout: {
-          "text-field": ["coalesce", ["get", "name:pt"], ["get", "name"]],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": ["match", ["get", "class"], "city", 14, "state", 13, "town", 12, 11],
-        },
-        paint: {
-          "text-color": "#b7c0cc",
-          "text-halo-color": "#12151a",
-          "text-halo-width": 2,
-        },
-      },
+      ...divisasENomes({ divisa: "#3a424d", rua: "#939dab", lugar: "#b7c0cc", halo: "#12151a", haloLugar: 2 }),
     ],
   };
 }
@@ -228,15 +216,8 @@ function estiloNoturno(): StyleSpecification {
 /** Claro: fundo cinza-papel e ruas brancas, para o que salta aos olhos serem os lugares. */
 function estiloClean(): StyleSpecification {
   return {
-    version: 8,
+    ...BASE,
     name: "Garimpo Clean",
-    glyphs: GLYPHS_URL,
-    sources: {
-      openmaptiles: {
-        type: "vector",
-        url: SOURCE_URL,
-      },
-    },
     layers: [
       { id: "bg", type: "background", paint: { "background-color": "#eff1f5" } },
       { id: "park", type: "fill", source: "openmaptiles", "source-layer": "park", paint: { "fill-color": "#e2ece2" } },
@@ -256,27 +237,7 @@ function estiloClean(): StyleSpecification {
         "source-layer": "waterway",
         paint: { "line-color": "#c6daf0", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.8, 15, 3] },
       },
-      {
-        id: "building-2d",
-        type: "fill",
-        source: "openmaptiles",
-        "source-layer": "building",
-        minzoom: 13,
-        paint: { "fill-color": "#e2e6ec", "fill-outline-color": "#d6dce5" },
-      },
-      {
-        id: "building-3d",
-        type: "fill-extrusion",
-        source: "openmaptiles",
-        "source-layer": "building",
-        minzoom: 14,
-        paint: {
-          "fill-extrusion-color": "#dce1e8",
-          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 10],
-          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.85,
-        },
-      },
+      ...predios({ chao: "#e2e6ec", contorno: "#d6dce5", torre: "#dce1e8" }),
       {
         id: "road-minor",
         type: "line",
@@ -315,41 +276,7 @@ function estiloClean(): StyleSpecification {
         layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.9, 10, 2.8, 14, 5.6, 17, 10] },
       },
-      {
-        id: "boundary",
-        type: "line",
-        source: "openmaptiles",
-        "source-layer": "boundary",
-        filter: ["<=", "admin_level", 4],
-        paint: { "line-color": "#c7ced9", "line-width": 1, "line-dasharray": [3, 2] },
-      },
-      {
-        id: "road-label",
-        type: "symbol",
-        source: "openmaptiles",
-        "source-layer": "transportation_name",
-        minzoom: 13,
-        layout: {
-          "symbol-placement": "line",
-          "text-field": ["coalesce", ["get", "name:pt"], ["get", "name"]],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 11,
-        },
-        paint: { "text-color": "#5b6472", "text-halo-color": "#ffffff", "text-halo-width": 1.6 },
-      },
-      {
-        id: "place-label",
-        type: "symbol",
-        source: "openmaptiles",
-        "source-layer": "place",
-        filter: ["in", "class", "city", "town", "suburb", "neighbourhood", "state"],
-        layout: {
-          "text-field": ["coalesce", ["get", "name:pt"], ["get", "name"]],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": ["match", ["get", "class"], "city", 14, "state", 13, "town", 12, 11],
-        },
-        paint: { "text-color": "#374151", "text-halo-color": "#ffffff", "text-halo-width": 1.8 },
-      },
+      ...divisasENomes({ divisa: "#c7ced9", rua: "#5b6472", lugar: "#374151", halo: "#ffffff", haloLugar: 1.8 }),
     ],
   };
 }

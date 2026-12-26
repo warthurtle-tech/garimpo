@@ -1,7 +1,7 @@
 import "server-only";
 
-import { ativo, integracao, salvarIntegracao, type Valores } from "@/lib/config";
-import { conferirTeto, duracaoAudio, registrarGasto, TetoAtingido, type Uso } from "@/lib/custos";
+import { ativo, definirAtivo, integracao, salvarIntegracao, type Valores } from "@/lib/config";
+import { conferirTeto, duracaoAudio, registrarGasto, type Uso } from "@/lib/custos";
 import { mimeBase } from "@/lib/midia";
 
 /**
@@ -81,12 +81,7 @@ export async function transcreverCom(p: string, v: Valores, audio: Buffer, mime?
 export async function transcrever(audio: Buffer, mime?: string | null, uso: Uso = { tipo: "transcricao" }): Promise<string | null> {
   const a = await ativo("transcricao");
   if (!a) return transcreverComGemini(audio, mime, uso);
-  try {
-    await conferirTeto();
-  } catch (e) {
-    if (e instanceof TetoAtingido) throw new ErroVoz(e.message);
-    throw e;
-  }
+  await conferirTeto(ErroVoz);
   const r = await transcreverCom(a.id, a.valores, audio, mime);
   const medido = r.segundos && r.segundos > 0 ? { segundos: r.segundos, estimado: false } : duracaoAudio(audio, mime);
   await registrarGasto({ tipo: uso.tipo, grupo: "transcricao", provedor: a.id, modelo: t(a.valores.modelo) || null, segundos: medido.segundos, estimado: medido.estimado, negocioId: uso.negocioId });
@@ -100,12 +95,7 @@ export async function transcrever(audio: Buffer, mime?: string | null, uso: Uso 
 async function transcreverComGemini(audio: Buffer, mime: string | null | undefined, uso: Uso): Promise<string | null> {
   const ia = await ativo("ia");
   if (ia?.id !== "google") return null;
-  try {
-    await conferirTeto();
-  } catch (e) {
-    if (e instanceof TetoAtingido) throw new ErroVoz(e.message);
-    throw e;
-  }
+  await conferirTeto(ErroVoz);
   const modelo = t(ia.valores.modelo) || "gemini-flash-latest";
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
     method: "POST",
@@ -168,14 +158,7 @@ export async function falarCom(p: string, v: Valores, texto: string): Promise<Fa
 export async function falar(texto: string, uso: Uso = { tipo: "voz" }): Promise<Fala> {
   const a = await ativo("voz");
   if (!a) throw new ErroVoz("Nenhuma voz ligada. Conecte uma em Conexões → Voz (a grátis não pede chave).");
-  if (a.id !== "local") {
-    try {
-      await conferirTeto();
-    } catch (e) {
-      if (e instanceof TetoAtingido) throw new ErroVoz(e.message);
-      throw e;
-    }
-  }
+  if (a.id !== "local") await conferirTeto(ErroVoz);
   const f = await falarCom(a.id, a.valores, texto);
   const modelo = a.id === "elevenlabs" ? t(a.valores.modelo) || "eleven_v3" : a.id === "openai" ? t(a.valores.modelo) || "gpt-4o-mini-tts" : t(a.valores.voz) || "dii";
   await registrarGasto({ tipo: uso.tipo, grupo: "voz", provedor: a.id, modelo, caracteres: texto.length, negocioId: uso.negocioId, ...(a.id === "local" ? { custoUsd: 0 } : {}) });
@@ -208,7 +191,6 @@ export async function clonarVoz(nome: string, amostras: { dados: Buffer; mime: s
   if (!d.voice_id) throw new ErroVoz("A ElevenLabs não devolveu o id da voz.");
   const atual = (await integracao("voz", "elevenlabs")) ?? {};
   await salvarIntegracao("voz", "elevenlabs", { ...atual, chave: t(v.chave), modelo: t(atual.modelo) || "eleven_v3", voz: d.voice_id });
-  const { definirAtivo } = await import("@/lib/config");
   await definirAtivo("voz", "elevenlabs");
   await registrarGasto({ tipo: "clone", grupo: "voz", provedor: "elevenlabs", modelo: "clone", custoUsd: 0, descricao: `Voz "${nome}" clonada` });
   return { id: d.voice_id };
@@ -221,7 +203,6 @@ export async function vozGratisNoAr(): Promise<boolean> {
   if (!url) return false;
   return fetch(`${url}/saude`, { signal: AbortSignal.timeout(2500), cache: "no-store" }).then((r) => r.ok, () => false);
 }
-export const transcricaoLigada = async () => (await ativo("transcricao"))?.id ?? null;
 
 // ------------------------------------------------------------------ testes de Conexões
 

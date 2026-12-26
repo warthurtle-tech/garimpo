@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import { gravarConfig, lerConfig } from "@/lib/config";
 import { db } from "@/lib/db";
 import { emUso, IDS_IA, nomeIa, parada, SITES_PADRAO, type ConfigSites, type EstadoIa, type IdIa, type Montador, type Raciocinio } from "@/lib/sites/assinaturas";
 import { entregarSite, prepararSite, SISTEMA, type DadosSite } from "@/lib/sites/gerar";
@@ -16,26 +17,17 @@ type Visto = { visto: string; id: string; computador: string; aviso: string | nu
 
 const SUMIU_MS = 90_000;
 
-async function ler<T>(chave: string): Promise<Partial<T>> {
-  try {
-    return JSON.parse((await db.config.findUnique({ where: { chave } }))?.valor ?? "{}") as Partial<T>;
-  } catch {
-    return {};
-  }
-}
-const gravar = (chave: string, v: unknown) => db.config.upsert({ where: { chave }, update: { valor: JSON.stringify(v) }, create: { chave, valor: JSON.stringify(v) } });
-
 export async function configSites(): Promise<ConfigSites> {
-  const c = { ...SITES_PADRAO, ...(await ler<ConfigSites>("sites")) };
+  const c = await lerConfig("sites", SITES_PADRAO);
   // A ordem sempre tem as três, mesmo se o que foi salvo for de uma versão antiga.
   return { ...c, ordem: [...new Set([...c.ordem.filter((i) => IDS_IA.includes(i)), ...IDS_IA])] };
 }
 export async function salvarSites(c: Partial<ConfigSites>) {
-  await gravar("sites", { ...(await configSites()), ...c });
+  await gravarConfig("sites", JSON.stringify({ ...(await configSites()), ...c }));
 }
 
 export async function lerMontador(): Promise<Montador> {
-  const v = await ler<Visto>("montador");
+  const v = await lerConfig<Partial<Visto>>("montador", {});
   return { ligado: !!v.visto && Date.now() - new Date(v.visto).getTime() < SUMIU_MS, visto: v.visto ?? null, computador: v.computador ?? null, aviso: v.aviso ?? null, ias: v.ias ?? [] };
 }
 
@@ -56,10 +48,10 @@ const tentou = (b: { siteTentou: string }) => b.siteTentou.split(",").filter(Boo
 
 /** O montador conta como estão as IAs e leva, se houver, um site para fazer. */
 export async function pegarTrabalho(p: { id: string; computador: string; aviso: string | null; ias: EstadoIa[]; fazendo: string[] }): Promise<Trabalho | null> {
-  const antes = await ler<Visto>("montador");
+  const antes = await lerConfig<Partial<Visto>>("montador", {});
   if (antes.id && antes.id !== p.id && antes.visto && Date.now() - new Date(antes.visto).getTime() < 45_000) throw new MontadorOcupado(`O montador já está aberto em ${antes.computador}. Feche um dos dois.`);
   const ultimas = { ...antes.ultimas };
-  const salvar = () => gravar("montador", { visto: new Date().toISOString(), id: p.id, computador: p.computador, aviso: p.aviso, ias: p.ias, ultimas } satisfies Visto);
+  const salvar = () => gravarConfig("montador", JSON.stringify({ visto: new Date().toISOString(), id: p.id, computador: p.computador, aviso: p.aviso, ias: p.ias, ultimas } satisfies Visto));
   await salvar();
 
   // O que ele diz que está fazendo continua com ele; o que ficou para trás (foi fechado no meio) volta para a fila.

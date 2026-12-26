@@ -10,6 +10,7 @@ import { chamarIa, ErroIa, iaLigada } from "@/lib/ia/modelo";
 import { checarTexto } from "@/lib/lista-negra";
 import { registrarEvento } from "@/lib/negocios";
 import { inicioDoDia } from "@/lib/regras";
+import { lerTravas } from "@/lib/travas";
 import { vozLigada } from "@/lib/voz";
 import { lerAgente } from "@/lib/ia/config";
 
@@ -36,7 +37,6 @@ export function agendarResposta(negocioId: string, eventoId: string, veioDeAudio
   const tarefa = async () => {
     const cfg = await lerAgente();
     if (cfg.modo === "desligado" || !(await iaLigada())) return;
-    const { lerTravas } = await import("@/lib/travas");
     const seg = (await lerTravas()).iaAtraso.ligado ? cfg.atrasoMinSeg + Math.random() * Math.max(0, cfg.atrasoMaxSeg - cfg.atrasoMinSeg) : 3;
     await dorme(seg * 1000);
     await responderAgora(negocioId, { eventoId, veioDeAudio }).catch((e) => console.error("[ia]", e instanceof Error ? e.message : e));
@@ -98,7 +98,6 @@ async function responder(negocioId: string, o: OpcoesResposta): Promise<Resultad
       db.evento.count({ where: { negocioId, porIa: true, tipo: "MENSAGEM_ENVIADA", criadoEm: { gte: inicioDoDia() } } }),
       db.evento.count({ where: { porIa: true, tipo: "MENSAGEM_ENVIADA", criadoEm: { gte: inicioDoDia() } } }),
     ]);
-    const { lerTravas } = await import("@/lib/travas");
     const tv = await lerTravas();
     if (tv.iaPorConversa.ligado && hojeConversa >= cfg.limitePorConversa) return nota(negocioId, `IA parou: ${cfg.limitePorConversa} mensagens hoje nesta conversa. Assuma daqui.`);
     if (tv.iaPorDia.ligado && hojeTotal >= cfg.limiteDia) return nota(negocioId, `IA parou: limite de ${cfg.limiteDia} mensagens por dia.`);
@@ -154,10 +153,7 @@ async function responder(negocioId: string, o: OpcoesResposta): Promise<Resultad
       await db.negocio.update({ where: { id: negocioId }, data: { conversaPausada: true } });
       return nota(negocioId, `IA passou para você: ${d.nota ?? "melhor uma pessoa responder."} Conversa parada.`, "humano");
     }
-    if (d.acao === "aguardar" || !d.mensagem?.trim()) {
-      if (o.forcarRascunho) return { feito: "aguardar", mensagem: d.nota ?? "A IA acha melhor esperar o lead." };
-      return { feito: "aguardar", mensagem: d.nota ?? "IA decidiu esperar." };
-    }
+    if (d.acao === "aguardar" || !d.mensagem?.trim()) return { feito: "aguardar", mensagem: d.nota ?? "A IA acha melhor esperar o lead." };
     const texto = d.mensagem.trim().slice(0, 1500);
     const lista = await checarTexto(texto);
     if (!lista.ok) {

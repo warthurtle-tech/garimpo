@@ -2,6 +2,7 @@ import "server-only";
 
 import { resumirHorario } from "@/lib/briefing";
 import { integracao } from "@/lib/config";
+import { semAcento } from "@/lib/texto";
 
 /** Lugar normalizado retornado por qualquer provedor do Rastro. */
 export type Lugar = {
@@ -42,22 +43,6 @@ const EXPLICA: Record<string, string> = {
   nao_autorizado: "A chave de acesso do buscador do Google Maps está errada. Confira em Conexões.",
 };
 
-function extrairCoordenadas(linkMaps: string | null | undefined): { latitude: number | null; longitude: number | null } {
-  if (!linkMaps) return { latitude: null, longitude: null };
-  const m = linkMaps.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) || linkMaps.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
-  if (!m) return { latitude: null, longitude: null };
-  const latitude = Number(m[1]);
-  const longitude = Number(m[2]);
-  return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : { latitude: null, longitude: null };
-}
-
-function comCoordenadas(lugares: Lugar[]): Lugar[] {
-  return lugares.map((l) => {
-    if (typeof l.latitude === "number" && typeof l.longitude === "number") return l;
-    return { ...l, ...extrairCoordenadas(l.linkMaps) };
-  });
-}
-
 // ------------------------------------------------------------ Provedor 1: Rastro (Chromium local/VPS)
 
 async function chamarChromium(caminho: string, corpo: unknown, valores: Record<string, unknown>): Promise<{ lugares: Lugar[]; parcial: boolean }> {
@@ -81,7 +66,7 @@ async function chamarChromium(caminho: string, corpo: unknown, valores: Record<s
     const motivo = dados.motivo ?? `http_${r.status}`;
     throw new RastroErro(motivo, EXPLICA[motivo] ?? dados.detalhe ?? `O Google Maps deu erro (${r.status}). Tente de novo.`, r.status === 429 ? 429 : 502);
   }
-  return { lugares: comCoordenadas(dados.lugares ?? []), parcial: !!dados.parcial };
+  return { lugares: dados.lugares ?? [], parcial: !!dados.parcial };
 }
 
 // ------------------------------------------------------------ Provedor 2: Google Places API (New)
@@ -112,7 +97,7 @@ async function buscarGooglePlaces(consulta: string, limite: number, apiKey: stri
     lugares.push(...r.lugares.filter((l) => !(l.placeId && excl.has(l.placeId))));
     pagina = r.proxima;
   }
-  return comCoordenadas(lugares).slice(0, limite);
+  return lugares.slice(0, limite);
 }
 
 async function paginaGooglePlaces(consulta: string, tamanho: number, apiKey: string, perto?: Perto, pagina?: string): Promise<{ lugares: Lugar[]; proxima?: string }> {
@@ -212,7 +197,7 @@ async function buscarSerper(consulta: string, limite: number, apiKey: string, ex
       };
     })
     .filter((l) => !(l.placeId && excl.has(l.placeId)));
-  return comCoordenadas(lugares).slice(0, limite);
+  return lugares.slice(0, limite);
 }
 
 // ------------------------------------------------------------ Provedor 4: OpenStreetMap (Nominatim + Overpass grátis)
@@ -357,11 +342,8 @@ export type ResultadoRastro = {
 
 /** Fontes ligadas em Conexões → Rastro (o Rastro do .env conta). */
 export async function fontesLigadas(): Promise<{ id: ProvedorRastroId; valores: Record<string, unknown> }[]> {
-  const ligadas = await Promise.all(FONTES_RASTRO.map(async (id) => ({ id, valores: (await integracao("rastro", id)) as Record<string, unknown> | null })));
-  const r: { id: ProvedorRastroId; valores: Record<string, unknown> }[] = [];
-  for (const x of ligadas) if (x.valores) r.push({ id: x.id, valores: x.valores });
-  if (!r.length && process.env.RASTRO_URL) r.push({ id: "rastro", valores: { url: process.env.RASTRO_URL, token: process.env.RASTRO_TOKEN } });
-  return r;
+  const valores = await Promise.all(FONTES_RASTRO.map((id) => integracao("rastro", id)));
+  return FONTES_RASTRO.flatMap((id, i) => (valores[i] ? [{ id, valores: valores[i] }] : []));
 }
 
 async function rodarFonte(id: ProvedorRastroId, valores: Record<string, unknown>, q: { modo: "tipo" | "nome"; termo: string; cidade: string; limite: number; excluir: string[]; semSite: boolean; perto?: Perto }) {
@@ -405,16 +387,13 @@ async function buscarEmTodas(q: { modo: "tipo" | "nome"; termo: string; cidade: 
   // Em volta de um ponto: fica só quem cai dentro do raio (as fontes às vezes trazem gente de fora).
   if (q.perto) {
     const { lat, lng, raioKm } = q.perto;
-    lugares = lugares.filter((l) => l.latitude != null && l.longitude != null && distanciaKm(lat, lng, l.latitude, l.longitude) <= raioKm * 1.05);
+    lugares = lugares.filter((l) => (distanciaM({ latitude: lat, longitude: lng }, l) ?? Infinity) <= raioKm * 1050);
   }
   return { lugares, fontes, erros, parcial };
 }
 
 // ---- Juntar o mesmo lugar vindo de fontes diferentes
 
-function semAcento(s: string) {
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-}
 export function nomeNormalizado(s: string) {
   return semAcento(s).replace(/[^a-z0-9]+/g, " ").trim();
 }
@@ -422,7 +401,8 @@ export function digitosTelefone(t: string | null | undefined) {
   const d = (t ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").replace(/^0(?=\d{10,11}$)/, "");
   return d.length >= 10 ? d : null;
 }
-function distanciaM(a: Lugar, b: Lugar) {
+type Ponto = Pick<Lugar, "latitude" | "longitude">;
+function distanciaM(a: Ponto, b: Ponto) {
   if (a.latitude == null || a.longitude == null || b.latitude == null || b.longitude == null) return null;
   const rad = Math.PI / 180;
   const dLat = (b.latitude - a.latitude) * rad;
@@ -492,13 +472,6 @@ export function zoomDoRaio(raioKm: number) {
   return Math.max(8, Math.min(15, Math.round(14.5 - Math.log2(Math.max(1, raioKm) / 1.5))));
 }
 
-function distanciaKm(lat1: number, lng1: number, lat2: number, lng2: number) {
-  const r = Math.PI / 180;
-  const x = (lng2 - lng1) * r * Math.cos(((lat1 + lat2) / 2) * r);
-  const y = (lat2 - lat1) * r;
-  return Math.sqrt(x * x + y * y) * 6371;
-}
-
 /** Um negócio pelo nome (ex.: "Marcenaria Tavares", "Campinas"), em todas as fontes ligadas. */
 export function buscarPorNome(nome: string, cidade: string, opcoes: OpcoesBusca = {}): Promise<ResultadoRastro> {
   return buscarEmTodas({ modo: "nome", termo: nome, cidade, limite: 5, excluir: [], semSite: false, fontes: opcoes.fontes });
@@ -522,17 +495,12 @@ export async function testarRastro(url: string, token: string) {
 }
 
 export async function testarProvedorRastro(provedor: string, valores: Record<string, unknown>): Promise<{ ok: boolean; mensagem: string }> {
-  if (provedor === "google_places") {
-    const key = String(valores.apiKey ?? "").trim();
-    if (!key) return { ok: false, mensagem: "Informe a API key do Google Places." };
-    const lugares = await buscarGooglePlaces("padaria em São Paulo", 1, key);
-    return { ok: true, mensagem: `Google Places conectado (${lugares.length} teste encontrado).` };
-  }
-  if (provedor === "serper") {
-    const key = String(valores.apiKey ?? "").trim();
-    if (!key) return { ok: false, mensagem: "Informe a API key do Serper." };
-    const lugares = await buscarSerper("padaria em São Paulo", 1, key);
-    return { ok: true, mensagem: `Serper conectado (${lugares.length} teste encontrado).` };
+  if (provedor === "google_places" || provedor === "serper") {
+    const nome = NOME_FONTE[provedor];
+    const chave = String(valores.apiKey ?? "").trim();
+    if (!chave) return { ok: false, mensagem: `Informe a API key do ${nome}.` };
+    const lugares = await (provedor === "serper" ? buscarSerper : buscarGooglePlaces)("padaria em São Paulo", 1, chave);
+    return { ok: true, mensagem: `${nome} conectado (${lugares.length} teste encontrado).` };
   }
   if (provedor === "osm") {
     const endpoint = String(valores.servidor ?? "").trim() || "https://overpass-api.de/api/interpreter";

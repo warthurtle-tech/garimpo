@@ -20,7 +20,7 @@ export const cobrancaAberta = (c: CobrancaCrua, agora = new Date()) => (c.status
 export function situacaoCobranca(c: CobrancaCrua, agora = new Date()): Situacao {
   if (c.status === "PAGA") return { texto: "Paga", tom: "success" };
   if (c.status === "CANCELADA") return { texto: "Cancelada", tom: "secondary" };
-  if (c.status === "EXPIRADA" || c.expiraEm <= agora) return { texto: "Vencida", tom: "destructive" };
+  if (c.expiraEm <= agora) return { texto: "Vencida", tom: "destructive" };
   if (c.status === "PENDENTE") return { texto: "Em análise", tom: "info" };
   return { texto: "Aberta", tom: "secondary" };
 }

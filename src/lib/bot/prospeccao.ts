@@ -2,7 +2,7 @@ import "server-only";
 
 import { configBot } from "@/lib/bot/config";
 import { configConversa } from "@/lib/config";
-import { EnvioBloqueado, enviarMensagem, situacaoEnvio, type Bloqueio } from "@/lib/conversa";
+import { EnvioBloqueado, enviarMensagem, type Bloqueio } from "@/lib/conversa";
 import { db } from "@/lib/db";
 import { registrarEvento } from "@/lib/negocios";
 import { mesmoNumero } from "@/lib/telefone";
@@ -59,8 +59,6 @@ export async function rodarProspeccao(): Promise<string> {
   const autor = { agente: "BOT", agenteNome: cfg.nomeAssistente || "Bot" };
   let barrado = "";
   for (const n of fila) {
-    const s = await situacaoEnvio(n.id);
-    if (!s.pode) return `aguardando: ${s.mensagem}`;
     const { texto, tipo } = abertura(n.nome.trim(), n.categoria, g.__botUltimaAbertura ?? null);
     try {
       await enviarMensagem(n.id, texto, autor, { porIa: false, digitandoMs: Math.min(7000, 2500 + texto.length * 40) });

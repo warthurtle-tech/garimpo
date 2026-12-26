@@ -140,10 +140,8 @@ const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e));
 // ------------------------------------------------------------------ Google
 
 type Detalhes = {
-  id?: string;
   displayName?: { text?: string };
   nationalPhoneNumber?: string;
-  location?: { latitude?: number; longitude?: number };
   photos?: { name?: string; authorAttributions?: { displayName?: string }[] }[];
   regularOpeningHours?: { weekdayDescriptions?: string[] };
 };
@@ -154,7 +152,7 @@ async function doGoogle(n: Lead, quantas: number): Promise<{ fotos: Foto[]; falh
   const chave = String((await integracao("rastro", "google_places"))?.apiKey ?? "").trim();
   if (!chave) throw new Error("ligue o Google Places em Conexões → Rastro");
   const base = "https://places.googleapis.com/v1";
-  const campos = ["id", "displayName", "nationalPhoneNumber", "photos", "regularOpeningHours.weekdayDescriptions"];
+  const campos = ["displayName", "nationalPhoneNumber", "photos", "regularOpeningHours.weekdayDescriptions"];
   const pedir = async <T,>(url: string, init: RequestInit = {}) => {
     const r = await fetch(url, { ...init, headers: { "x-goog-api-key": chave, ...(init.headers ?? {}) }, signal: AbortSignal.timeout(25_000), cache: "no-store" });
     const d = (await r.json().catch(() => ({}))) as T & { error?: { message?: string } };

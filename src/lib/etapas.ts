@@ -35,7 +35,6 @@ export const ehMotivo = (v: unknown): v is Motivo => typeof v === "string" && MO
 
 export const AGENTES: Record<string, string> = {
   RASTRO: "Rastro",
-  PREVIAS: "Prévias",
   CONVERSA: "Conversa",
   CHECKOUT: "Checkout",
   VOCE: "Você",

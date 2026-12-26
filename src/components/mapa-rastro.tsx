@@ -125,7 +125,7 @@ const CAMADAS: [keyof Camadas, string][] = [
 ];
 const GUARDA = "garimpo:mapa";
 
-/** Nome da imagem do ícone no mapa ("ic|ícone|cor"); a imagem é desenhada na hora em que o mapa pede. */
+/** Nome da imagem do ícone no mapa ("ic|ícone|cor"). */
 const imagemDoPonto = (l: Lugar, tema: TemaMapa) => `ic|${tipoDoNegocio(l.categoria, l.nome).icone}|${tema === "noturno" ? "#e2e8f0" : "#334155"}`;
 
 const imagensProntas = new Map<string, Promise<HTMLImageElement>>();
@@ -145,18 +145,9 @@ async function prepararImagens(map: maplibregl.Map, d: DadosMapa) {
   await Promise.all(
     [...nomes].map(async (nome) => {
       const img = await desenharImagem(nome).catch(() => null);
-      if (!img) return;
-      if (map.hasImage(nome)) map.updateImage(nome, img);
-      else map.addImage(nome, img, { pixelRatio: 2 });
+      if (img && !map.hasImage(nome)) map.addImage(nome, img, { pixelRatio: 2 });
     }),
   );
-}
-
-/** Pedido de ícone que ainda não chegou: responde já com um vazio (o mapa exige na hora) e troca pelo real quando ficar pronto. */
-function imagemQueFalta(map: maplibregl.Map, nome: string) {
-  if (!nome.startsWith("ic|") || map.hasImage(nome)) return;
-  map.addImage(nome, { width: 1, height: 1, data: new Uint8Array(4) });
-  void desenharImagem(nome).then((img) => map.hasImage(nome) && map.updateImage(nome, img)).catch(() => undefined);
 }
 
 /** Círculo (polígono de 64 lados) em volta de um centro, raio em metros. */
@@ -492,8 +483,6 @@ export function MapaRastro({ lugares, selecionadoId, destacadoId, adicionados, s
       setTimeout(() => {
         if (!cancelado && !map.loaded()) setErroMapa("O mapa não carregou. Confira a internet e recarregue a página.");
       }, 12_000);
-      // Ícones dos tipos de negócio: desenhados na primeira vez que o mapa pede (e de novo depois de trocar o tema).
-      map.on("styleimagemissing", (e) => imagemQueFalta(map, e.id));
       // Grupo: aproxima até ele se abrir.
       map.on("click", LYR_GRUPO, async (e) => {
         const f = e.features?.[0];

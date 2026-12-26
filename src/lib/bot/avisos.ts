@@ -24,18 +24,16 @@ export const foiDoBot = (id: string) => enviadas.has(id);
 export async function avisarDono(texto: string) {
   const cfg = await configBot();
   const numero = normalizarNumero(cfg.numeroAlerta);
-  if (!numero) return false;
+  if (!numero) return;
   const cliente = await whatsapp();
-  if (!cliente) return false;
+  if (!cliente) return;
   try {
     // O Baileys só envia para o endereço completo (JID); sem ele o aviso é recusado
     const destino = (await cliente.verificar(numero)) ?? numero;
     const r = await cliente.enviar(destino, texto, { primeira: false, digitandoMs: 500 });
     marcarComoDoBot(r.id);
-    return true;
   } catch (e) {
     console.error("[bot] aviso ao dono falhou:", e instanceof Error ? e.message : e);
-    return false;
   }
 }
 

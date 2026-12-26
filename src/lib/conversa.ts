@@ -3,13 +3,15 @@ import "server-only";
 import { configConversa, salvarConversa, type ConfigConversa } from "@/lib/config";
 import { db } from "@/lib/db";
 import { checarTexto, type Violacao } from "@/lib/lista-negra";
-import { avancarEtapa, registrarEvento, type Autor } from "@/lib/negocios";
-import { salvarMidia } from "@/lib/midia";
+import { avancarEtapa, criarNegocio, registrarEvento, type Autor } from "@/lib/negocios";
+import { lerMidia, salvarMidia } from "@/lib/midia";
 import { inicioDoDia, pareceAutomatica, pedidoExplicito, respostaAutomatica } from "@/lib/regras";
 import { mesmoNumero, variantes } from "@/lib/telefone";
+import { dentroDoHorario, lerTravas } from "@/lib/travas";
 import { ErroVoz, falar, transcrever } from "@/lib/voz";
 import { whatsapp, type Recebida } from "@/lib/whatsapp";
 import { foiDoBot, marcarComoDoBot } from "@/lib/bot/avisos";
+import { configBot } from "@/lib/bot/config";
 
 /**
  * Conversa: o único caminho de envio. Toda mensagem passa pelas travas, na
@@ -47,7 +49,6 @@ export const enviosDeHoje = () => db.evento.count({ where: { tipo: "MENSAGEM_ENV
 type Alvo = { whatsapp: string | null; whatsappJid?: string | null; semWhatsapp: boolean; conversaPausada: boolean; etapa: string };
 
 async function travas(c: ConfigConversa, n: Alvo, primeira: boolean, manual: boolean): Promise<EnvioBloqueado | null> {
-  const { lerTravas, dentroDoHorario } = await import("@/lib/travas");
   const t = await lerTravas();
   if (c.pausado && !manual) return new EnvioBloqueado("pausado", "A conversa automática está pausada. Ligue em Conversas → Travas.");
   if (n.conversaPausada) return new EnvioBloqueado("conversa_parada", "A conversa com este negócio está parada (pediu para parar, pediu uma pessoa ou foi parada à mão).");
@@ -93,10 +94,23 @@ export type OpcoesEnvio = {
   porIa?: boolean;
   tokens?: number | null;
   /** Áudio gravado no navegador (já em ogg/opus): vai como nota de voz, sem gerar voz. */
-  audioPronto?: { audio: Buffer; mime: string; ptt?: boolean; transcricao?: string | null } | null;
+  audioPronto?: { audio: Buffer; mime: string; transcricao?: string | null } | null;
   /** Quanto tempo mostrar "digitando" antes da mensagem (o bot calcula pelo tamanho). */
   digitandoMs?: number;
 };
+
+/** O áudio da mensagem, já guardado: o gravado no navegador ou o texto falado pela Voz ligada. null = vai como texto. */
+async function prepararFala(texto: string, opcoes: Pick<OpcoesEnvio, "audioPronto" | "emAudio">, negocioId?: string) {
+  const pronto = opcoes.audioPronto;
+  if (pronto) return { ...pronto, arquivo: await salvarMidia(pronto.audio, pronto.mime) };
+  if (!opcoes.emAudio) return null;
+  try {
+    const f = await falar(texto, { tipo: "voz", negocioId });
+    return { ...f, arquivo: await salvarMidia(f.audio, f.mime) };
+  } catch (e) {
+    throw new EnvioBloqueado("sem_voz", e instanceof ErroVoz ? e.message : `Não deu para gerar a voz: ${e instanceof Error ? e.message : e}`);
+  }
+}
 
 export async function enviarMensagem(negocioId: string, texto: string, autor: Autor, opcoes: OpcoesEnvio = {}) {
   const manual = !!opcoes.manual;
@@ -128,19 +142,10 @@ export async function enviarMensagem(negocioId: string, texto: string, autor: Au
   }
 
   // A voz é gerada antes de reservar a vaga: se a voz falhar, nada foi gasto.
-  let fala: { audio: Buffer; mime: string; arquivo: string } | null = null;
-  if (opcoes.audioPronto) fala = { ...opcoes.audioPronto, arquivo: await salvarMidia(opcoes.audioPronto.audio, opcoes.audioPronto.mime) };
-  else if (opcoes.emAudio) {
-    try {
-      const f = await falar(texto, { tipo: "voz", negocioId });
-      fala = { ...f, arquivo: await salvarMidia(f.audio, f.mime) };
-    } catch (e) {
-      throw new EnvioBloqueado("sem_voz", e instanceof ErroVoz ? e.message : `Não deu para gerar a voz: ${e instanceof Error ? e.message : e}`);
-    }
-  }
+  const fala = await prepararFala(texto, opcoes, negocioId);
 
   // Reserva a vaga da primeira mensagem antes de enviar.
-  if (primeira && !manual && (await import("@/lib/travas").then((m) => m.lerTravas())).espacamento.ligado) {
+  if (primeira && !manual && (await lerTravas()).espacamento.ligado) {
     const min = Math.max(30, c.intervaloMinSeg);
     const max = Math.max(min, c.intervaloMaxSeg);
     await salvarConversa({ proximoEnvioEm: new Date(Date.now() + (min + Math.random() * (max - min)) * 1000).toISOString() });
@@ -171,7 +176,6 @@ export async function enviarMensagem(negocioId: string, texto: string, autor: Au
   });
   // Você respondeu pelo painel: o bot sai da conversa (o eco do webhook não chega a pausar, porque o envio já está registrado)
   if (autor.agente === "VOCE") {
-    const { configBot } = await import("@/lib/bot/config");
     if ((await configBot()).ligado) {
       const { donoEscreveu } = await import("@/lib/bot/fila");
       const jaRespondeu = await db.evento.count({ where: { negocioId: n.id, tipo: "RESPOSTA_RECEBIDA" } });
@@ -219,7 +223,6 @@ async function processarAudio(a: NonNullable<Recebida["audio"]>, negocioId: stri
 
 /** Transcreve de novo um áudio já guardado (botão "Transcrever" e API). */
 export async function retranscrever(eventoId: string) {
-  const { lerMidia } = await import("@/lib/midia");
   const e = await db.evento.findUnique({ where: { id: eventoId }, select: { midiaArquivo: true, negocioId: true } });
   const m = e?.midiaArquivo ? await lerMidia(e.midiaArquivo) : null;
   if (!m) throw new Error("Este evento não tem áudio guardado.");
@@ -255,9 +258,8 @@ async function gravarAvulsa(m: Recebida, conteudo: { texto: string; midia: strin
 }
 
 /** Grava a mensagem que chegou no negócio certo e move a etapa. Número novo vira card (com o bot ligado) ou conversa avulsa. */
-export async function receberMensagem(m: Recebida): Promise<"gravada" | "repetida" | "sem_negocio" | "avulsa" | "ignorada"> {
+export async function receberMensagem(m: Recebida): Promise<"gravada" | "repetida" | "avulsa" | "ignorada"> {
   if (await db.evento.findUnique({ where: { externoId: m.id }, select: { id: true } })) return "repetida";
-  const { configBot } = await import("@/lib/bot/config");
   const bot = await configBot();
   const numero = m.telefone ?? (m.destino.endsWith("@s.whatsapp.net") ? m.destino.split("@")[0] : null);
   if (bot.ignorarNumeros.length && mesmoNumero(numero, bot.ignorarNumeros)) return "ignorada";
@@ -284,7 +286,6 @@ export async function receberMensagem(m: Recebida): Promise<"gravada" | "repetid
 
   // Quem chamou e não está na esteira vira card em "Novo contato" (com o histórico da conversa avulsa, se houver).
   if (!n && !m.deMim && bot.ligado) {
-    const { criarNegocio } = await import("@/lib/negocios");
     const avulsa = await db.conversaAvulsa.findUnique({ where: { jid: m.destino }, select: { id: true } });
     if (avulsa) {
       await gravarAvulsa(m, { texto: audio ? "[áudio]" : m.texto, midia: audio ? "audio" : null, arquivo: audio?.arquivo ?? null, transcricao: audio?.transcricao ?? null }, quando);
@@ -373,16 +374,7 @@ export async function enviarAvulsa(conversaId: string, texto: string, opcoes: { 
   const cliente = await whatsapp();
   if (!cliente) throw new EnvioBloqueado("sem_provedor", "Nenhum WhatsApp ligado. Escolha um em Conexões.");
   if ((await cliente.situacao()).estado !== "conectado") throw new EnvioBloqueado("desconectado", "O WhatsApp não está conectado.");
-  let fala: { audio: Buffer; mime: string; arquivo: string } | null = null;
-  if (opcoes.audioPronto) fala = { ...opcoes.audioPronto, arquivo: await salvarMidia(opcoes.audioPronto.audio, opcoes.audioPronto.mime) };
-  else if (opcoes.emAudio) {
-    try {
-      const f = await falar(texto, { tipo: "voz" });
-      fala = { ...f, arquivo: await salvarMidia(f.audio, f.mime) };
-    } catch (e) {
-      throw new EnvioBloqueado("sem_voz", e instanceof Error ? e.message : String(e));
-    }
-  }
+  const fala = await prepararFala(texto, opcoes);
   const r = fala ? await cliente.enviarAudio(conv.jid, fala.audio, fala.mime) : await cliente.enviar(conv.jid, texto, { primeira: false });
   const [mensagem] = await db.$transaction([
     db.mensagemAvulsa.create({ data: { conversaId: conv.id, externoId: r.id, deMim: true, texto: fala ? "[áudio]" : texto, ...(fala ? { midia: "audio", midiaArquivo: fala.arquivo, transcricao: opcoes.audioPronto ? (opcoes.audioPronto.transcricao ?? null) : texto } : {}), criadoEm: r.em } }),
@@ -395,7 +387,6 @@ export async function enviarAvulsa(conversaId: string, texto: string, opcoes: { 
 export async function avulsaParaNegocio(conversaId: string, nome: string | null, autor: Autor) {
   const conv = await db.conversaAvulsa.findUnique({ where: { id: conversaId }, include: { mensagens: { orderBy: { criadoEm: "asc" } } } });
   if (!conv) throw new Error("Conversa não encontrada.");
-  const { criarNegocio } = await import("@/lib/negocios");
   const numero = conv.telefone?.replace(/^55(?=\d{10,11}$)/, "") ?? null;
   const r = await criarNegocio({ nome: (nome || conv.nome || numero || "Contato do WhatsApp").slice(0, 120), whatsapp: numero, origem: "whatsapp" }, autor);
   const ids = conv.mensagens.flatMap((x) => x.externoId ?? []);

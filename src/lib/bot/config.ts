@@ -1,5 +1,6 @@
 import "server-only";
 
+import { gravarConfig, lerConfig } from "@/lib/config";
 import { db } from "@/lib/db";
 
 /**
@@ -12,7 +13,6 @@ export type ConfigBot = {
   ligado: boolean;
   nomeAssistente: string;
   nomeEmpresa: string;
-  nomeDono: string;
   horarioDono: string;
   /** Número que recebe os avisos ("Atendimento precisa de você"), com DDI e DDD. */
   numeroAlerta: string;
@@ -33,7 +33,6 @@ export const BOT_PADRAO: ConfigBot = {
   ligado: false,
   nomeAssistente: "",
   nomeEmpresa: "",
-  nomeDono: "",
   horarioDono: "segunda a sexta, das 9h às 18h",
   numeroAlerta: "",
   esperaSeg: 15,
@@ -49,20 +48,12 @@ export const CHAVE_PROMPT = { sites: "bot.prompt.sites", encarte: "bot.prompt.en
 export type Roteiro = keyof typeof CHAVE_PROMPT;
 
 export async function configBot(): Promise<ConfigBot> {
-  const r = await db.config.findUnique({ where: { chave: CHAVE } });
-  if (!r) return BOT_PADRAO;
-  try {
-    const v = JSON.parse(r.valor) as Partial<ConfigBot>;
-    return { ...BOT_PADRAO, ...v, followup: { ...BOT_PADRAO.followup, ...v.followup }, prospeccao: { ...BOT_PADRAO.prospeccao, ...v.prospeccao } };
-  } catch {
-    return BOT_PADRAO;
-  }
+  const v = await lerConfig(CHAVE, BOT_PADRAO);
+  return { ...v, followup: { ...BOT_PADRAO.followup, ...v.followup }, prospeccao: { ...BOT_PADRAO.prospeccao, ...v.prospeccao } };
 }
 
 export async function salvarConfigBot(c: Partial<ConfigBot>) {
-  const atual = await configBot();
-  const valor = JSON.stringify({ ...atual, ...c });
-  await db.config.upsert({ where: { chave: CHAVE }, update: { valor }, create: { chave: CHAVE, valor } });
+  await gravarConfig(CHAVE, JSON.stringify({ ...(await configBot()), ...c }));
 }
 
 export async function promptDo(roteiro: Roteiro): Promise<string> {
@@ -74,5 +65,5 @@ export async function promptDo(roteiro: Roteiro): Promise<string> {
 }
 
 export async function salvarPrompt(roteiro: Roteiro, texto: string) {
-  await db.config.upsert({ where: { chave: CHAVE_PROMPT[roteiro] }, update: { valor: texto }, create: { chave: CHAVE_PROMPT[roteiro], valor: texto } });
+  await gravarConfig(CHAVE_PROMPT[roteiro], texto);
 }

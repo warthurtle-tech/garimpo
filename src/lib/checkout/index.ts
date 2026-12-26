@@ -54,7 +54,6 @@ async function criarMercadoPago(v: Valores, c: NovaCobranca, token: string, base
       back_urls: { success: `${base}/pagar/${token}`, pending: `${base}/pagar/${token}`, failure: `${base}/pagar/${token}` },
       auto_return: base.startsWith("https://") ? "approved" : undefined,
       payer: c.email ? { email: c.email } : undefined,
-      statement_descriptor: undefined,
     }),
   });
   const p = await json<{ id: string; init_point: string }>(r, "Mercado Pago");

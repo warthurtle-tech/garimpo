@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db } from "@/lib/db";
+import { gravarConfig, lerConfig } from "@/lib/config";
 
 /**
  * Como a IA conversa (Conversas → IA). Guardado em Config "agenteIa".
@@ -27,15 +27,7 @@ export const AGENTE_PADRAO: ConfigAgente = {
   atrasoMaxSeg: 90,
 };
 
-export async function lerAgente(): Promise<ConfigAgente> {
-  const v = (await db.config.findUnique({ where: { chave: "agenteIa" } }))?.valor;
-  if (!v) return AGENTE_PADRAO;
-  try {
-    return { ...AGENTE_PADRAO, ...JSON.parse(v) };
-  } catch {
-    return AGENTE_PADRAO;
-  }
-}
+export const lerAgente = () => lerConfig("agenteIa", AGENTE_PADRAO);
 
 export async function salvarAgente(c: Partial<ConfigAgente>) {
   const novo = { ...(await lerAgente()), ...c };
@@ -44,6 +36,6 @@ export async function salvarAgente(c: Partial<ConfigAgente>) {
   novo.limitePorConversa = Math.max(1, Math.min(50, Math.round(novo.limitePorConversa)));
   novo.limiteDia = Math.max(1, Math.min(1000, Math.round(novo.limiteDia)));
   novo.instrucoes = String(novo.instrucoes ?? "").slice(0, 6000);
-  await db.config.upsert({ where: { chave: "agenteIa" }, update: { valor: JSON.stringify(novo) }, create: { chave: "agenteIa", valor: JSON.stringify(novo) } });
+  await gravarConfig("agenteIa", JSON.stringify(novo));
   return novo;
 }
