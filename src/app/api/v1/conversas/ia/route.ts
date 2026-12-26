@@ -1,13 +1,14 @@
 import { z } from "zod";
 
 import { corpo, ok, rota } from "@/lib/api";
+import { configBot } from "@/lib/bot/config";
 import { lerAgente, salvarAgente } from "@/lib/ia/config";
 import { iaLigada } from "@/lib/ia/modelo";
 import { vozLigada } from "@/lib/voz";
 
 export const dynamic = "force-dynamic";
 
-export const GET = rota(async () => ok({ ia: await lerAgente(), provedorIa: await iaLigada(), provedorVoz: await vozLigada() }));
+export const GET = rota(async () => ok({ ia: await lerAgente(), bot: { ligado: (await configBot()).ligado }, provedorIa: await iaLigada(), provedorVoz: await vozLigada() }));
 
 export const PUT = rota(async (req) => {
   const d = await corpo(

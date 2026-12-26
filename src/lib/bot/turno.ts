@@ -22,7 +22,7 @@ import { whatsapp, WhatsappIndisponivel } from "@/lib/whatsapp";
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const BOT = (cfg: ConfigBot) => ({ agente: "BOT", agenteNome: cfg.nomeAssistente || "Bot" });
 
-type EventoConversa = { id: string; tipo: string; texto: string; transcricao: string | null; midia: string | null; automatica: boolean; externoId: string | null; criadoEm: Date };
+type EventoConversa = { id: string; tipo: string; texto: string; transcricao: string | null; midia: string | null; automatica: boolean; externoId: string | null; criadoEm: Date; agente: string };
 
 /** Texto que entra no atendimento: a mensagem escrita ou a transcrição do áudio. */
 function textoDe(e: EventoConversa) {
@@ -38,7 +38,7 @@ export async function historicoDe(negocioId: string) {
     where: { negocioId, tipo: { in: ["MENSAGEM_ENVIADA", "RESPOSTA_RECEBIDA"] } },
     orderBy: { criadoEm: "desc" },
     take: 120,
-    select: { id: true, tipo: true, texto: true, transcricao: true, midia: true, automatica: true, externoId: true, criadoEm: true },
+    select: { id: true, tipo: true, texto: true, transcricao: true, midia: true, automatica: true, externoId: true, criadoEm: true, agente: true },
   });
   return eventos.reverse();
 }
@@ -94,8 +94,9 @@ async function salvarLead(negocioId: string, leads: string[]) {
       for (const [k, v] of Object.entries(j)) {
         const s = String(v ?? "").trim();
         if (!s || s === "..." || /^(cpf ou cnpj|\.\.\.)$/i.test(s)) continue;
-        // Briefing vai somando (cada resposta do briefing vem num marcador)
-        ficha[k] = k === "briefing" && ficha[k] && !ficha[k].includes(s) ? `${ficha[k]} | ${s}` : s;
+        // Briefing vai somando (cada resposta do briefing vem num marcador); o que já está lá não entra de novo
+        if (k === "briefing" && ficha[k]?.includes(s)) continue;
+        ficha[k] = k === "briefing" && ficha[k] ? `${ficha[k]} | ${s}` : s;
       }
     } catch {
       ficha.anotacao = [ficha.anotacao, l].filter(Boolean).join(" | ");
@@ -240,6 +241,8 @@ export async function processarConversa(conversaId: string): Promise<string> {
     const limite = brutas[brutas.length - 1].criadoEm.getTime() - 6 * 3_600_000;
     const pendentes = brutas.filter((e) => e.criadoEm.getTime() >= limite);
     const ultima = pendentes[pendentes.length - 1];
+    // Um agente (API) ou você já respondeu depois da última mensagem: não responde por cima
+    if (todos.some((e) => e.tipo === "MENSAGEM_ENVIADA" && e.agente !== "BOT" && e.criadoEm > ultima.criadoEm)) return fim("já respondida", { respondidoAte: ultima.criadoEm });
     // Tudo o que já foi dito (inclusive as respostas do próprio bot, que saem depois do corte), menos as mensagens novas
     const novas = new Set(pendentes.map((e) => e.id));
     const anteriores = todos.filter((e) => !novas.has(e.id));

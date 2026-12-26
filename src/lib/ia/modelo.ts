@@ -44,6 +44,9 @@ function erroHttp(p: string, status: number, corpo: string, chave: string): Erro
   return new ErroIa(`${n} respondeu ${status}: ${mascarar(corpo, chave).slice(0, 240)}`);
 }
 
+/** GPT-5 e os Claude novos só aceitam a temperatura padrão: refaz o pedido sem ela. */
+const semTemperatura = (p: Pedido, status: number, corpo: string) => p.temperatura !== undefined && status === 400 && /temperature/i.test(corpo);
+
 async function buscar(p: string, url: string, init: RequestInit, timeoutMs: number) {
   try {
     return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs), cache: "no-store" });
@@ -70,7 +73,11 @@ export async function chamarCom(p: Pedido): Promise<RespostaIa> {
       headers: { "content-type": "application/json", "x-api-key": chave, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({ model: modelo, max_tokens: max, ...(p.temperatura !== undefined ? { temperature: p.temperatura } : {}), system: p.sistema, messages: p.mensagens.map((m) => ({ role: m.papel === "usuario" ? "user" : "assistant", content: m.imagens?.length ? [...m.imagens.map((i) => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.base64 } })), { type: "text", text: m.texto }] : m.texto })) }),
     }, t);
-    if (!r.ok) throw erroHttp(p.provedor, r.status, await r.text(), chave);
+    if (!r.ok) {
+      const corpo = await r.text();
+      if (semTemperatura(p, r.status, corpo)) return chamarCom({ ...p, temperatura: undefined });
+      throw erroHttp(p.provedor, r.status, corpo, chave);
+    }
     const d = (await r.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
     if (d.stop_reason === "refusal") throw new ErroIa("Claude se recusou a responder.");
     return { ...base, texto: (d.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim(), tokensEntrada: d.usage?.input_tokens ?? 0, tokensSaida: d.usage?.output_tokens ?? 0, cortada: d.stop_reason === "max_tokens" };
@@ -108,7 +115,11 @@ export async function chamarCom(p: Pedido): Promise<RespostaIa> {
       ...(p.provedor === "openrouter" ? { usage: { include: true } } : {}),
     }),
   }, t);
-  if (!r.ok) throw erroHttp(p.provedor, r.status, await r.text(), chave);
+  if (!r.ok) {
+    const corpo = await r.text();
+    if (semTemperatura(p, r.status, corpo)) return chamarCom({ ...p, temperatura: undefined });
+    throw erroHttp(p.provedor, r.status, corpo, chave);
+  }
   const d = (await r.json()) as { choices?: { message?: { content?: string | null; refusal?: string | null }; finish_reason?: string }[]; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number } };
   const e = d.choices?.[0];
   if (e?.message?.refusal) throw new ErroIa("A IA se recusou a responder.");

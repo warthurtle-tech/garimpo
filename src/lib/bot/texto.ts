@@ -202,25 +202,22 @@ const VAZAMENTO =
 const ingles = (l: string) => (l.toLowerCase().match(/\b(the|i|she|he|should|wrote|said|which|first|fine|message|acknowledge|reply|it's|that|this|is|was|with|so)\b/g) || []).length >= 3;
 const ehMarcador = (l: string) => /^\s*\[\[[\s\S]*\]\s*\]\s*$/.test(l);
 
-/** Corta anotação interna vazada e repetição depois do [[LEAD]]; os marcadores válidos ficam. */
+const LEAD = /^\s*\[\[\s*LEAD\b/i;
+
+/** Corta anotação interna vazada e repetição depois do [[LEAD]]; os marcadores válidos ficam (LEAD, só o primeiro). */
 export function limparSaida(t: string) {
   const linhas = String(t || "").split("\n");
   const iVaz = linhas.findIndex((l) => !ehMarcador(l) && (VAZAMENTO.test(l) || ingles(l)));
-  const iLead = linhas.findIndex((l) => /^\s*\[\[\s*LEAD\b/i.test(l));
+  const iLead = linhas.findIndex((l) => LEAD.test(l));
   const corte = Math.min(iVaz < 0 ? Infinity : iVaz, iLead < 0 ? Infinity : iLead + 1);
-  if (corte === Infinity) return linhas.join("\n");
-  const resto = linhas.slice(corte);
-  const iVazResto = resto.findIndex((l) => !ehMarcador(l) && (VAZAMENTO.test(l) || ingles(l)));
-  const validos = (iVazResto < 0 ? resto : resto.slice(0, iVazResto))
-    .filter(ehMarcador)
-    .filter((l) => !/^\s*\[\[\s*LEAD\b/i.test(l) || !linhas.slice(0, corte).some((x) => /\[\[\s*LEAD\b/i.test(x)));
-  const leadDepois = linhas
-    .slice(0, corte)
-    .concat(validos)
-    .some((l) => /\[\[\s*LEAD\b/i.test(l))
-    ? []
-    : resto.filter((l) => /^\s*\[\[\s*LEAD\b[\s\S]*\]\s*\]\s*$/i.test(l)).slice(0, 1);
-  return linhas.slice(0, corte).concat(validos, leadDepois).join("\n");
+  const antes = linhas.slice(0, corte);
+  let temLead = antes.some((l) => LEAD.test(l));
+  const marcadores = linhas.slice(corte).filter((l) => {
+    if (!ehMarcador(l) || (LEAD.test(l) && temLead)) return false;
+    temLead ||= LEAD.test(l);
+    return true;
+  });
+  return antes.concat(marcadores).join("\n");
 }
 
 export type Cobranca = { ok: true; link: string } | { ok: false; erro: string } | null;
@@ -236,7 +233,6 @@ export type Marcadores = {
   roteiro: "sites" | "encarte" | null;
 };
 
-/** Lê [[CHAMAR_DONO]], [[LEAD]], [[COBRAR]], [[ENCERRAR]], [[IGNORAR]] e [[ROTEIRO]] da resposta. */
 /** Extrai preços como R$ 997, R$ 2.997 e R$ 1.234,50 e devolve os valores em centavos. */
 export function precosDoTexto(texto: string): Set<number> {
   const s = new Set<number>();
@@ -244,6 +240,7 @@ export function precosDoTexto(texto: string): Set<number> {
   return s;
 }
 
+/** Lê [[CHAMAR_DONO]], [[LEAD]], [[COBRAR]], [[ENCERRAR]], [[IGNORAR]] e [[ROTEIRO]] da resposta. */
 export function lerMarcadores(output: string, cobranca: Cobranca = null): Marcadores {
   const out = limparSaida(output);
   const m = out.match(/\[\[\s*CHAMAR_DONO\s*:?\s*([\s\S]*?)\]\]/i);

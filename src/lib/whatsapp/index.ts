@@ -198,10 +198,11 @@ function meta(v: Valores): ClienteWhatsapp {
     // A Cloud API não diz antes se o número tem WhatsApp: o erro aparece no envio.
     verificar: async (numero) => variantes(numero)[0] ?? null,
     async enviar(destino, texto, { primeira }) {
+      // A Meta recusa quebra de linha, tab e muitos espaços seguidos dentro do modelo.
       const template = String(v.template || "");
       const corpo =
         primeira && template
-          ? { messaging_product: "whatsapp", to: destino, type: "template", template: { name: template, language: { code: "pt_BR" }, components: [{ type: "body", parameters: [{ type: "text", text: texto }] }] } }
+          ? { messaging_product: "whatsapp", to: destino, type: "template", template: { name: template, language: { code: "pt_BR" }, components: [{ type: "body", parameters: [{ type: "text", text: texto.replace(/\s+/g, " ").trim() }] }] } }
           : { messaging_product: "whatsapp", to: destino, type: "text", text: { body: texto, preview_url: true } };
       const r = await http<{ messages?: { id: string }[] }>(`${GRAPH}/${pid}/messages`, { method: "POST", headers: h, body: JSON.stringify(corpo) });
       const id = r.messages?.[0]?.id;

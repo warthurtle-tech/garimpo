@@ -82,8 +82,10 @@ export async function rodarFollowups(): Promise<string> {
     // Reserva a conversa (ninguém responde ao mesmo tempo)
     const r = await db.conversaBot.updateMany({ where: { id: c.id, OR: [{ ocupadoAte: null }, { ocupadoAte: { lt: new Date() } }], responderEm: null }, data: { ocupadoAte: new Date(Date.now() + 5 * 60_000) } });
     if (!r.count) continue;
+    const tentativa = c.followups + 1;
+    // Conta a tentativa assim que algo sai (ou pode ter saído): senão a próxima rodada mandaria de novo
+    const contar = () => db.conversaBot.update({ where: { id: c.id }, data: { followups: tentativa, ultimaBotEm: new Date() } });
     try {
-      const tentativa = c.followups + 1;
       const eventos = await historicoDe(c.negocioId);
       const historico = eventos
         .filter((e) => !e.automatica)
@@ -120,15 +122,17 @@ export async function rodarFollowups(): Promise<string> {
       for (const b of baloes) {
         const digitando = tempoDigitando(b);
         await enviarMensagem(c.negocioId, b, { agente: "BOT", agenteNome: cfg.nomeAssistente || "Bot" }, { manual: true, ignorarListaNegra: true, porIa: true, digitandoMs: digitando });
+        await contar();
         // O "digitando" já acontece na Evolution (delay): aqui só um respiro
         await new Promise((ok) => setTimeout(ok, 600 + Math.random() * 900));
       }
-      await db.conversaBot.update({ where: { id: c.id }, data: { followups: tentativa, ultimaBotEm: new Date() } });
       enviados++;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      if (e instanceof WhatsappIndisponivel) await avisarDono(`Retomada (follow-up) com envio incerto para ${c.negocio.nome}: confira no WhatsApp se saiu. ${msg}`);
-      else if (!(e instanceof EnvioBloqueado)) console.error("[bot] follow-up falhou:", msg);
+      if (e instanceof WhatsappIndisponivel) {
+        await contar();
+        await avisarDono(`Retomada (follow-up) com envio incerto para ${c.negocio.nome}: confira no WhatsApp se saiu. ${msg}`);
+      } else if (!(e instanceof EnvioBloqueado)) console.error("[bot] follow-up falhou:", msg);
     } finally {
       await db.conversaBot.update({ where: { id: c.id }, data: { ocupadoAte: null } });
     }

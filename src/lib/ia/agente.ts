@@ -25,6 +25,10 @@ import { lerAgente } from "@/lib/ia/config";
 type Decisao = { acao: "responder" | "aguardar" | "humano"; mensagem?: string; nota?: string };
 
 const pendentes = new Set<string>();
+/** Mensagem que chegou enquanto a IA escrevia: responde assim que ela terminar. */
+const depois = new Map<string, OpcoesResposta>();
+/** Até qual mensagem do lead a última resposta da IA leu. */
+const lidaAte = new Map<string, string>();
 const dorme = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Chamado por receberMensagem. Não bloqueia o webhook. */
@@ -44,23 +48,32 @@ export function agendarResposta(negocioId: string, eventoId: string, veioDeAudio
   }
 }
 
+type OpcoesResposta = { eventoId?: string; veioDeAudio?: boolean; forcarRascunho?: boolean; instrucao?: string };
 export type ResultadoIa = { feito: "enviada" | "rascunho" | "aguardar" | "humano" | "ignorado"; mensagem: string; texto?: string; eventoId?: string };
 
 /**
  * Gera (e, no modo automático, envia) a resposta para um negócio.
  * `forcarRascunho`: só sugere (botão "Sugerir com IA" no painel), qualquer que seja o modo.
  */
-export async function responderAgora(negocioId: string, opcoes: { eventoId?: string; veioDeAudio?: boolean; forcarRascunho?: boolean; instrucao?: string } = {}): Promise<ResultadoIa> {
-  if (pendentes.has(negocioId)) return { feito: "ignorado", mensagem: "A IA já está escrevendo para este negócio." };
+export async function responderAgora(negocioId: string, opcoes: OpcoesResposta = {}): Promise<ResultadoIa> {
+  if (pendentes.has(negocioId)) {
+    if (opcoes.eventoId) depois.set(negocioId, opcoes);
+    return { feito: "ignorado", mensagem: "A IA já está escrevendo para este negócio." };
+  }
   pendentes.add(negocioId);
   try {
     return await responder(negocioId, opcoes);
   } finally {
     pendentes.delete(negocioId);
+    const proxima = depois.get(negocioId);
+    if (proxima) {
+      depois.delete(negocioId);
+      void responderAgora(negocioId, proxima).catch((e) => console.error("[ia]", e instanceof Error ? e.message : e));
+    }
   }
 }
 
-async function responder(negocioId: string, o: { eventoId?: string; veioDeAudio?: boolean; forcarRascunho?: boolean; instrucao?: string }): Promise<ResultadoIa> {
+async function responder(negocioId: string, o: OpcoesResposta): Promise<ResultadoIa> {
   const cfg = await lerAgente();
   const n = await db.negocio.findUnique({
     where: { id: negocioId },
@@ -70,10 +83,14 @@ async function responder(negocioId: string, o: { eventoId?: string; veioDeAudio?
   });
   if (!n) return { feito: "ignorado", mensagem: "Negócio não encontrado." };
 
+  const doLead = n.eventos.find((e) => e.tipo === "RESPOSTA_RECEBIDA");
   if (!o.forcarRascunho) {
     if (n.conversaPausada) return { feito: "ignorado", mensagem: "Conversa parada." };
     if (n.etapa === "DESCARTADO" || n.etapa === "FECHADO") return { feito: "ignorado", mensagem: "Negócio fora da conversa." };
-    const ultima = n.eventos.find((e) => e.tipo !== "NOTA");
+    const fala = n.eventos.find((e) => e.tipo !== "NOTA");
+    // A resposta da IA que saiu por último não leu esta mensagem (chegou durante o envio): ela ainda espera a vez.
+    const lida = lidaAte.get(negocioId);
+    const ultima = fala?.agente === "IA" && lida && doLead && lida !== doLead.id ? doLead : fala;
     // Chegou outra mensagem (ou alguém respondeu) durante a espera: a vez é de outro job.
     if (o.eventoId && ultima?.id !== o.eventoId) return { feito: "ignorado", mensagem: "A conversa andou durante a espera." };
     if (ultima?.tipo !== "RESPOSTA_RECEBIDA" || ultima.automatica) return { feito: "ignorado", mensagem: "Nada humano para responder." };
@@ -149,6 +166,11 @@ async function responder(negocioId: string, o: { eventoId?: string; veioDeAudio?
       continue;
     }
     if (o.forcarRascunho) return { feito: "rascunho", mensagem: "Sugestão pronta.", texto };
+
+    // Chegou mensagem enquanto a IA escrevia: quem responde é o job dela, com a conversa inteira.
+    const agora = await db.evento.findFirst({ where: { negocioId, tipo: "RESPOSTA_RECEBIDA" }, orderBy: { criadoEm: "desc" }, select: { id: true } });
+    if (agora?.id !== doLead?.id) return { feito: "ignorado", mensagem: "A conversa andou enquanto a IA escrevia." };
+    if (agora) lidaAte.set(negocioId, agora.id);
 
     const emAudio = (cfg.voz === "sempre" || (cfg.voz === "espelhar" && !!o.veioDeAudio)) && !!(await vozLigada());
     if (cfg.modo === "rascunho") return rascunho(negocioId, texto, tokens, "Modo rascunho: aprove para enviar.");

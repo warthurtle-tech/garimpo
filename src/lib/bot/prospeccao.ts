@@ -1,10 +1,10 @@
 import "server-only";
 
 import { configBot } from "@/lib/bot/config";
-import { tempoDigitando } from "@/lib/bot/texto";
 import { configConversa } from "@/lib/config";
-import { EnvioBloqueado, enviarMensagem, situacaoEnvio } from "@/lib/conversa";
+import { EnvioBloqueado, enviarMensagem, situacaoEnvio, type Bloqueio } from "@/lib/conversa";
 import { db } from "@/lib/db";
+import { registrarEvento } from "@/lib/negocios";
 import { mesmoNumero } from "@/lib/telefone";
 
 /**
@@ -40,6 +40,10 @@ export function abertura(empresa: string, tipo: string | null, ultimoTipo: numbe
 
 const g = globalThis as unknown as { __botUltimaAbertura?: number };
 
+/** Bloqueios que são deste contato, e não do sistema: a fila passa para o próximo. */
+const SO_DESTE = new Set<Bloqueio>(["lista_negra", "sem_whatsapp", "conversa_parada", "descartado"]);
+const PULOU = "A prospecção pulou este contato: ";
+
 export async function rodarProspeccao(): Promise<string> {
   const cfg = await configBot();
   if (!cfg.ligado || !cfg.prospeccao.ligada) return "desligada";
@@ -50,22 +54,31 @@ export async function rodarProspeccao(): Promise<string> {
     take: 30,
     select: { id: true, nome: true, categoria: true, whatsapp: true },
   });
-  const n = candidatos.find((c) => !cc.somenteTeste || mesmoNumero(c.whatsapp, cc.numerosTeste));
-  if (!n) return "ninguém na fila";
-  const s = await situacaoEnvio(n.id);
-  if (!s.pode) return `aguardando: ${s.mensagem}`;
-  const { texto, tipo } = abertura(n.nome.trim(), n.categoria, g.__botUltimaAbertura ?? null);
-  try {
-    await enviarMensagem(n.id, texto, { agente: "BOT", agenteNome: cfg.nomeAssistente || "Bot" }, { porIa: false, digitandoMs: Math.min(7000, 2500 + texto.length * 40) || tempoDigitando(texto) });
-  } catch (e) {
-    if (e instanceof EnvioBloqueado) return `bloqueado: ${e.message}`;
-    throw e;
+  const fila = candidatos.filter((c) => !cc.somenteTeste || mesmoNumero(c.whatsapp, cc.numerosTeste));
+  if (!fila.length) return "ninguém na fila";
+  const autor = { agente: "BOT", agenteNome: cfg.nomeAssistente || "Bot" };
+  let barrado = "";
+  for (const n of fila) {
+    const s = await situacaoEnvio(n.id);
+    if (!s.pode) return `aguardando: ${s.mensagem}`;
+    const { texto, tipo } = abertura(n.nome.trim(), n.categoria, g.__botUltimaAbertura ?? null);
+    try {
+      await enviarMensagem(n.id, texto, autor, { porIa: false, digitandoMs: Math.min(7000, 2500 + texto.length * 40) });
+    } catch (e) {
+      if (!(e instanceof EnvioBloqueado)) throw e;
+      barrado = `bloqueado: ${e.message}`;
+      if (!SO_DESTE.has(e.motivo)) return barrado;
+      // Uma nota só, para o card não encher a cada rodada
+      if (!(await db.evento.count({ where: { negocioId: n.id, tipo: "NOTA", texto: { startsWith: PULOU } } }))) await registrarEvento({ negocioId: n.id, ...autor, tipo: "NOTA", texto: PULOU + e.message });
+      continue;
+    }
+    g.__botUltimaAbertura = tipo;
+    await db.conversaBot.upsert({
+      where: { negocioId: n.id },
+      create: { negocioId: n.id, tipo: "prospeccao", ultimaBotEm: new Date(), respondidoAte: new Date() },
+      update: { tipo: "prospeccao", ultimaBotEm: new Date() },
+    });
+    return `abordou ${n.nome}`;
   }
-  g.__botUltimaAbertura = tipo;
-  await db.conversaBot.upsert({
-    where: { negocioId: n.id },
-    create: { negocioId: n.id, tipo: "prospeccao", ultimaBotEm: new Date(), respondidoAte: new Date() },
-    update: { tipo: "prospeccao", ultimaBotEm: new Date() },
-  });
-  return `abordou ${n.nome}`;
+  return barrado;
 }
