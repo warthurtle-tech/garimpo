@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { db } from "@/lib/db";
 import { candidatos, marcacoes, VARIAVEIS, type Troca } from "@/lib/modelos";
 import { exigirUsuario } from "@/lib/sessao";
+import { lerJson } from "@/lib/texto";
 
 export const metadata = { title: "Modelo" };
 
@@ -23,12 +24,7 @@ export default async function Modelo({ params }: { params: Promise<{ id: string 
   const { id } = await params;
   const m = await db.modelo.findUnique({ where: { id }, include: { _count: { select: { previas: true } } } });
   if (!m) notFound();
-  let trocas: Troca[] = [];
-  try {
-    trocas = JSON.parse(m.trocas);
-  } catch {
-    /* sem trocas */
-  }
+  const trocas = lerJson<Troca[]>(m.trocas, []);
   const lista = candidatos(m.html);
   for (const t of trocas) if (!lista.some((c) => c.texto === t.de)) lista.unshift({ texto: t.de, onde: "troca salva", sugestao: t.para });
   const padrao = new Set<string>(VARIAVEIS.map((v) => v.id));

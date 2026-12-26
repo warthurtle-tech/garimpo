@@ -47,3 +47,8 @@ export async function exigirUsuario() {
   if (!(await instalado())) redirect("/instalar");
   redirect("/entrar");
 }
+
+/** Quem está no painel, como autor do que fica registrado. */
+export async function autorDoPainel() {
+  return { agente: "VOCE", agenteNome: (await exigirUsuario()).nome };
+}

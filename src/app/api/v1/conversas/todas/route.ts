@@ -2,8 +2,6 @@ import { ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 import { urlMidia } from "@/lib/midia";
 
-export const dynamic = "force-dynamic";
-
 /**
  * Todas as conversas do WhatsApp ligado, inclusive de quem não está na esteira.
  * Com ?id= de uma conversa avulsa, traz as mensagens dela.

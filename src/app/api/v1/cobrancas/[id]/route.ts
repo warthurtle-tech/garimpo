@@ -5,8 +5,6 @@ import { cancelar, confirmarPagamento, conferirPagamento } from "@/lib/checkout"
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota<{ id: string }>(async (req, _, { id }) => {
   await conferirPagamento(id);
   const c = await db.cobranca.findUnique({ where: { id } });

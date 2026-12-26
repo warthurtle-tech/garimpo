@@ -4,8 +4,6 @@ import { corpo, ErroApi, ok, rota } from "@/lib/api";
 import { conferirSenha, hashSenha } from "@/lib/cripto";
 import { db } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
-
 /** Troca a senha de um usuário do painel. Sempre exige a senha atual. */
 export const POST = rota(async (req) => {
   const d = await corpo(req, z.object({ email: z.string().email(), senhaAtual: z.string().min(1), novaSenha: z.string().min(8).max(200) }));

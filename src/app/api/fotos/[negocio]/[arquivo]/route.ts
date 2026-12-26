@@ -1,8 +1,6 @@
 import { erro, rota } from "@/lib/api";
 import { lerFoto } from "@/lib/sites/fotos";
 
-export const dynamic = "force-dynamic";
-
 /** Miniaturas do briefing no painel. Login do painel ou Authorization: Bearer gar_… */
 export const GET = rota<{ negocio: string; arquivo: string }>(async (_req, _q, { negocio, arquivo }) => {
   const dados = await lerFoto(negocio, arquivo);

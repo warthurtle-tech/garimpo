@@ -2,8 +2,6 @@ import { ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 import { urlMidia } from "@/lib/midia";
 
-export const dynamic = "force-dynamic";
-
 /** Respostas que chegaram desde `desde`. Para o agente saber a quem responder. */
 export const GET = rota(async (req) => {
   const u = new URL(req.url).searchParams;

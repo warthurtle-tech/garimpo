@@ -5,6 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { db } from "@/lib/db";
+import { slugificar } from "@/lib/texto";
 
 export type Referencia = { nome: string; conteudo: string };
 
@@ -19,14 +20,7 @@ export function lerFrontmatter(md: string): { nome: string | null; descricao: st
   return { nome: campo("name"), descricao: campo("description") };
 }
 
-export const slugSkill = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 80);
+export const slugSkill = (s: string) => slugificar(s, 80);
 
 export async function salvarSkill(s: { slug: string; conteudo: string; referencias?: Referencia[]; origem: string; fonte?: string | null; nome?: string; descricao?: string }) {
   const fm = lerFrontmatter(s.conteudo);

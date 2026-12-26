@@ -1,7 +1,6 @@
 import { erro, ok, rota } from "@/lib/api";
 import { clonarVoz } from "@/lib/voz";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 180;
 
 /** Clona a sua voz na ElevenLabs. multipart/form-data: nome + amostras (1 a 5 arquivos de áudio). */

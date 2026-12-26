@@ -1,7 +1,5 @@
 import { guardarEvento } from "@/lib/rastreamento";
 
-export const dynamic = "force-dynamic";
-
 // A prévia roda isolada (origem "null") ou no Cloudflare Pages: qualquer origem pode mandar.
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type", "cache-control": "no-store" };
 

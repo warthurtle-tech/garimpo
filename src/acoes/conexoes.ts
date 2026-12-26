@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import type { Resultado } from "@/components/cliente";
 import { GRUPOS, provedor, type GrupoId } from "@/lib/catalogo";
-import { apagarIntegracao, definirAtivo, marcarPasso, salvarIntegracao, type Valores } from "@/lib/config";
+import { apagarIntegracao, definirAtivo, salvarIntegracao, type Valores } from "@/lib/config";
 import { exigirUsuario } from "@/lib/sessao";
 import { testarIntegracao } from "@/lib/testes";
 
@@ -22,7 +22,6 @@ export async function salvarConexao(g: string, p: string, _: Resultado, f: FormD
   if (faltando.length) return { ok: false, mensagem: `Falta preencher: ${faltando.map((c) => c.rotulo).join(", ")}.` };
   await salvarIntegracao(g, p, valores);
   await definirAtivo(g, p);
-  await marcarPasso(g);
   revalidatePath("/", "layout");
   const teste = await testarIntegracao(g, p, u.email);
   const proximo = f.get("proximo");
@@ -33,13 +32,6 @@ export async function testarConexao(g: string, p: string): Promise<Resultado> {
   const u = await exigirUsuario();
   validar(g, p);
   return testarIntegracao(g, p, u.email);
-}
-
-export async function ativarConexao(g: string, p: string) {
-  await exigirUsuario();
-  validar(g, p);
-  await definirAtivo(g, p);
-  revalidatePath("/", "layout");
 }
 
 export async function removerConexao(g: string, p: string) {

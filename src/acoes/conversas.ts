@@ -10,14 +10,10 @@ import { db } from "@/lib/db";
 import { responderAgora } from "@/lib/ia/agente";
 import { salvarAgente, type ConfigAgente } from "@/lib/ia/config";
 import { ehOgg, ehWebm, webmParaOgg } from "@/lib/ogg";
-import { exigirUsuario } from "@/lib/sessao";
+import { autorDoPainel, exigirUsuario } from "@/lib/sessao";
 import { doCampo } from "@/lib/texto";
 import { clonarVoz, falar, transcrever } from "@/lib/voz";
 
-const eu = async () => {
-  const u = await exigirUsuario();
-  return { agente: "VOCE", agenteNome: u.nome };
-};
 const falha = (e: unknown): Resultado => ({ ok: false, mensagem: e instanceof Error ? e.message : String(e) });
 
 /** "Sugerir com IA": escreve a próxima mensagem, sem enviar. */
@@ -33,7 +29,7 @@ export async function sugerirComIa(negocioId: string): Promise<Resultado> {
 
 /** Rascunho da IA: enviar (com o texto que ficou, talvez editado) ou descartar. */
 export async function decidirRascunho(eventoId: string, acao: "enviar" | "descartar", _: Resultado, f: FormData): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   if (acao === "descartar") {
     await db.evento.deleteMany({ where: { id: eventoId, tipo: "RASCUNHO_IA" } });
     revalidatePath("/conversas");
@@ -72,11 +68,9 @@ export async function ouvirPrevia(texto: string): Promise<Resultado> {
 
 export async function salvarIa(_: Resultado, f: FormData): Promise<Resultado> {
   await exigirUsuario();
-  const n = (k: string) => Number(f.get(k));
   const modo = String(f.get("modo")) as ConfigAgente["modo"];
   const bot = await configBot();
   const voz = String(f.get("voz")) as ConfigAgente["voz"];
-  void n;
   await salvarAgente({
     modo: ["desligado", "rascunho", "automatico"].includes(modo) ? modo : "desligado",
     voz: ["nunca", "espelhar", "sempre"].includes(voz) ? voz : "nunca",
@@ -103,7 +97,7 @@ export async function enviarNaAvulsa(conversaId: string, _: Resultado, f: FormDa
 }
 
 export async function virarNegocio(conversaId: string, _: Resultado, f: FormData): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   let id: string;
   try {
     id = await avulsaParaNegocio(conversaId, String(f.get("nome") ?? "").trim() || null, autor);
@@ -135,7 +129,7 @@ async function lerGravacao(f: FormData) {
 }
 
 export async function enviarGravacao(alvo: { negocioId?: string; conversaId?: string }, _: Resultado, f: FormData): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   try {
     const g = await lerGravacao(f);
     // O que você falou também vira texto (se houver Transcrição): a IA e o histórico entendem.
@@ -152,7 +146,7 @@ export async function enviarGravacao(alvo: { negocioId?: string; conversaId?: st
 
 /** "Pede para a IA": você diz o que quer, ela escreve no tom da conversa e já manda (texto ou voz). */
 export async function iaEscreveEManda(negocioId: string, _: Resultado, f: FormData): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   const instrucao = doCampo(f, "instrucao");
   const emAudio = f.get("audio") === "1";
   if (instrucao.length < 3) return { ok: false, mensagem: "Diga para a IA o que ela deve falar." };

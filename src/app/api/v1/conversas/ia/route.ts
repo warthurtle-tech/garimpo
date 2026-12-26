@@ -6,8 +6,6 @@ import { lerAgente, salvarAgente } from "@/lib/ia/config";
 import { iaLigada } from "@/lib/ia/modelo";
 import { vozLigada } from "@/lib/voz";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async () => ok({ ia: await lerAgente(), bot: { ligado: (await configBot()).ligado }, provedorIa: await iaLigada(), provedorVoz: await vozLigada() }));
 
 export const PUT = rota(async (req) => {

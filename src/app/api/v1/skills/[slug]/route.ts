@@ -4,8 +4,6 @@ import { corpo, ErroApi, ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 import { lerFrontmatter } from "@/lib/skills";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota<{ slug: string }>(async (_, __, { slug }) => {
   const s = await db.skill.findUnique({ where: { slug } });
   if (!s) throw new ErroApi(404, "nao_encontrado", "Skill não encontrada.");

@@ -10,8 +10,6 @@ import { NOVIDADES } from "@/lib/novidades";
 import { exigirUsuario } from "@/lib/sessao";
 
 export const metadata = { title: "Obrigado e novidades" };
-export const dynamic = "force-dynamic";
-
 const POR_QUE = "Cada uma faz mais gente achar o projeto.";
 const TOPICOS = "flex list-disc flex-col gap-1.5 pl-4 marker:text-muted-foreground";
 

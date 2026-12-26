@@ -5,8 +5,6 @@ import { db } from "@/lib/db";
 import { ehEtapa } from "@/lib/etapas";
 import { criarNegocio, idsDaBusca } from "@/lib/negocios";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async (req) => {
   const u = new URL(req.url).searchParams;
   const etapa = u.get("etapa");

@@ -1,8 +1,6 @@
 import { erro, rota } from "@/lib/api";
 import { lerMidia } from "@/lib/midia";
 
-export const dynamic = "force-dynamic";
-
 /** Áudio das conversas. Login do painel ou Authorization: Bearer gar_… */
 export const GET = rota<{ arquivo: string }>(async (req, _q, { arquivo }) => {
   const m = await lerMidia(arquivo);

@@ -195,10 +195,3 @@ export const soLocal = (url: string) => /^https?:\/\/(localhost|127\.|0\.0\.0\.0
 export async function instalado() {
   return (await db.usuario.count()) > 0;
 }
-
-export async function marcarPasso(passo: string) {
-  const feitos = await lerJson<{ passos: string[] }>("instalacao", { passos: [] });
-  if (!feitos.passos.includes(passo)) feitos.passos.push(passo);
-  await gravar("instalacao", JSON.stringify(feitos));
-}
-export const passosFeitos = async () => (await lerJson<{ passos: string[] }>("instalacao", { passos: [] })).passos;

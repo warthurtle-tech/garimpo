@@ -4,7 +4,6 @@ import { integracao } from "@/lib/config";
 import { receberMensagem } from "@/lib/conversa";
 import { marcaValida } from "@/lib/webhooks";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 type Ctx = { conversionSource?: string; entryPointConversionSource?: string; externalAdReply?: { title?: string; body?: string; sourceType?: string } };

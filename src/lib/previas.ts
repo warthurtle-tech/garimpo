@@ -5,15 +5,7 @@ import { configGeral } from "@/lib/config";
 import { db } from "@/lib/db";
 import { aplicarTrocas, preencher, valoresDoNegocio, type Troca } from "@/lib/modelos";
 import { avancarEtapa, registrarEvento, type Autor } from "@/lib/negocios";
-
-const slugDe = (nome: string) =>
-  nome
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 40) || "previa";
+import { lerJson, slugificar } from "@/lib/texto";
 
 /** Cloudflare Pages com "publicar sozinho": a prévia já vai para o ar lá (falha não impede a prévia local). */
 async function publicarSozinho(previaId: string, negocioId: string, autor: Autor): Promise<string | null> {
@@ -40,7 +32,7 @@ export async function gerarPrevia(negocioId: string, modeloId: string, valores: 
   ]);
   if (!n) throw new Error("Negócio não encontrado.");
   if (!m) throw new Error("Modelo não encontrado.");
-  const slug = `${slugDe(n.nome)}-${aleatorio(4).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "x"}`;
+  const slug = `${slugificar(n.nome, 40) || "previa"}-${aleatorio(4).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "x"}`;
   const previa = await db.previa.create({
     data: {
       slug,
@@ -81,11 +73,7 @@ export async function aprovarSite(previaId: string, autor: Autor): Promise<{ neg
 /** Variáveis de foto de um site da IA: {{logo}}, {{foto_1}}… (o valor guardado é o nome do arquivo). */
 const RE_FOTO = /^(logo|foto_\d+)$/;
 export function arquivosDaPrevia(valores: string): string[] {
-  try {
-    return Object.entries(JSON.parse(valores) as Record<string, string>).filter(([k]) => RE_FOTO.test(k)).map(([, v]) => v);
-  } catch {
-    return [];
-  }
+  return Object.entries(lerJson<Record<string, string>>(valores, {})).filter(([k]) => RE_FOTO.test(k)).map(([, v]) => v);
 }
 
 /**
@@ -98,20 +86,9 @@ export async function renderizarPrevia(slug: string, contarVisita = false, baseF
   // Esperando aprovação não vence: a validade conta a partir do "Aprovar".
   if (!p.aConferir && p.expiraEm < new Date()) return "expirada";
   if (contarVisita) await db.previa.update({ where: { id: p.id }, data: { visitas: { increment: 1 }, vistaEm: new Date() } }).catch(() => null);
-  let extra: Record<string, string> = {};
-  try {
-    extra = JSON.parse(p.valores);
-  } catch {
-    /* valores inválidos: só os do negócio */
-  }
+  const extra = lerJson<Record<string, string>>(p.valores, {});
   if (p.html) for (const k of Object.keys(extra)) if (RE_FOTO.test(k)) extra[k] = `${baseFotos}${extra[k]}`;
-  let trocas: Troca[] = [];
-  try {
-    trocas = JSON.parse(p.modelo.trocas);
-  } catch {
-    /* sem trocas */
-  }
   const base = valoresDoNegocio(p.negocio);
   const valores = { ...base, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== "")) };
-  return p.html ? preencher(p.html, valores) : preencher(aplicarTrocas(p.modelo.html, trocas), valores);
+  return p.html ? preencher(p.html, valores) : preencher(aplicarTrocas(p.modelo.html, lerJson<Troca[]>(p.modelo.trocas, [])), valores);
 }

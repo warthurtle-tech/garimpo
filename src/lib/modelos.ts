@@ -6,8 +6,6 @@
  *    e sugere trocar cada um por uma variável.
  * 3. Ela confirma as trocas (ou escreve {{nome}} direto no HTML).
  * 4. Para cada negócio, a prévia sai com os dados dele.
- *
- * Sem "server-only": a tela de importação usa as mesmas funções.
  */
 
 import { usuarioInstagram } from "@/lib/briefing";

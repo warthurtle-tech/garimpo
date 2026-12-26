@@ -5,8 +5,6 @@ import { tirarPreviasDoAr } from "@/lib/cloudflare-pages";
 import { db } from "@/lib/db";
 import { candidatos, marcacoes } from "@/lib/modelos";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota<{ id: string }>(async (_, __, { id }) => {
   const m = await db.modelo.findUnique({ where: { id } });
   if (!m) throw new ErroApi(404, "nao_encontrado", "Modelo não encontrado.");

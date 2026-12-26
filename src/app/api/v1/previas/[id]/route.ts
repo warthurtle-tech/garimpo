@@ -4,8 +4,6 @@ import { corpo, ErroApi, ok, rota } from "@/lib/api";
 import { CloudflareErro, publicarPrevia, tirarPreviaDoAr } from "@/lib/cloudflare-pages";
 import { db } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
-
 export const PATCH = rota<{ id: string }>(async (req, _, { id }) => {
   const { status, publicar } = await corpo(req, z.object({ status: z.enum(["RASCUNHO", "ENVIADA", "APROVADA", "DESCARTADA"]).optional(), publicar: z.boolean().optional() }));
   if (!status && publicar === undefined) throw new ErroApi(400, "parametros_invalidos", "Mande status e/ou publicar.");

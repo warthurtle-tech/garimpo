@@ -6,27 +6,22 @@ import { z } from "zod";
 
 import type { Resultado } from "@/components/cliente";
 import { cancelar, confirmarPagamento, criarCobranca } from "@/lib/checkout";
-import { salvarConversa } from "@/lib/config";
 import { EnvioBloqueado, enviarMensagem } from "@/lib/conversa";
 import { db } from "@/lib/db";
 import { lerCentavos } from "@/lib/dinheiro";
 import { ehEtapa, ehMotivo } from "@/lib/etapas";
 import { criarNegocio, EtapaTravada, moverEtapa, registrarEvento } from "@/lib/negocios";
 import { gerarPrevia } from "@/lib/previas";
-import { apagarBuscaDaMemoria, guardarBusca, ligarAchado } from "@/lib/achados";
+import { apagarBuscaDaMemoria, doLugar, guardarBusca, ligarAchado } from "@/lib/achados";
 import { buscarPorNome, buscarPorTipo, FONTES_RASTRO, type Lugar, type ProvedorRastroId, type ResultadoRastro } from "@/lib/rastro";
 import { temSiteProprio } from "@/lib/site";
 import { apagarFotosDo } from "@/lib/sites/fotos";
-import { exigirUsuario } from "@/lib/sessao";
+import { autorDoPainel, exigirUsuario } from "@/lib/sessao";
 import { normalizarNumero } from "@/lib/telefone";
 import { doCampo as texto } from "@/lib/texto";
 import { whatsapp } from "@/lib/whatsapp";
 import { publicarPrevia, tirarPreviaDoAr, tirarPreviasDoAr } from "@/lib/cloudflare-pages";
 
-const eu = async () => {
-  const u = await exigirUsuario();
-  return { agente: "VOCE", agenteNome: u.nome };
-};
 const falha = (e: unknown): Resultado => ({ ok: false, mensagem: e instanceof Error ? e.message : String(e) });
 
 // ------------------------------------------------------------ Rastro
@@ -39,9 +34,6 @@ export type ResultadoBusca = {
   lugares?: (Lugar & {
     jaTem: boolean;
     negocioId?: string;
-    etapa?: string | null;
-    contatadoEm?: string | null;
-    etapaEm?: string | null;
   })[];
   /** Busca guardada em Oportunidades. */
   buscaId?: string;
@@ -98,11 +90,10 @@ export async function buscarNoRastro(_: ResultadoBusca, f: FormData): Promise<Re
     const existentesRows = ids.length
       ? await db.negocio.findMany({
           where: { placeId: { in: ids } },
-          select: { id: true, placeId: true, etapa: true, contatadoEm: true, etapaEm: true },
+          select: { id: true, placeId: true },
         })
       : [];
     const existentesMap = new Map(existentesRows.map((x) => [x.placeId!, x]));
-    revalidatePath("/oportunidades");
     return {
       ok: true,
       ...base,
@@ -112,9 +103,6 @@ export async function buscarNoRastro(_: ResultadoBusca, f: FormData): Promise<Re
           ...l,
           jaTem: Boolean(ex),
           negocioId: ex?.id,
-          etapa: ex?.etapa ?? null,
-          contatadoEm: ex?.contatadoEm ? ex.contatadoEm.toISOString() : null,
-          etapaEm: ex?.etapaEm ? ex.etapaEm.toISOString() : null,
         };
       }),
     };
@@ -163,26 +151,8 @@ export async function apagarBusca(id: string): Promise<Resultado> {
 }
 
 export async function adicionarLugar(lugar: Lugar, cidade: string): Promise<Resultado> {
-  await exigirUsuario();
-  const u = await eu();
-  const r = await criarNegocio(
-    {
-      nome: lugar.nome,
-      telefone: lugar.telefone,
-      whatsapp: normalizarNumero(lugar.telefone),
-      cidade,
-      categoria: lugar.categoria,
-      endereco: lugar.endereco,
-      site: lugar.site,
-      nota: lugar.nota,
-      avaliacoes: lugar.totalAvaliacoes,
-      linkMaps: lugar.linkMaps,
-      placeId: lugar.placeId,
-      horario: lugar.horario,
-      origem: "rastro",
-    },
-    { agente: "RASTRO", agenteNome: u.agenteNome },
-  );
+  const u = await autorDoPainel();
+  const r = await criarNegocio(doLugar(lugar, cidade), { ...u, agente: "RASTRO" });
   await ligarAchado(lugar, cidade, r.negocio.id);
   revalidatePath("/esteira");
   revalidatePath("/oportunidades");
@@ -195,46 +165,18 @@ export async function marcarStatusNoMapa(
   etapa: "ENCONTRADO" | "CONTATADO" | "RESPONDEU" | "FECHADO" | "DESCARTADO",
   negocioIdExistente?: string,
 ): Promise<Resultado> {
-  await exigirUsuario();
-  const autor = await eu();
+  const autor = await autorDoPainel();
   if (!ehEtapa(etapa)) return { ok: false, mensagem: "Etapa inválida." };
 
-  let id = negocioIdExistente;
-  let etapaAtual: string | null = null;
-
-  if (id) {
-    const ex = await db.negocio.findUnique({ where: { id }, select: { id: true, etapa: true } });
-    if (ex) {
-      id = ex.id;
-      etapaAtual = ex.etapa;
-    } else {
-      id = undefined;
-    }
-  }
+  const ex = negocioIdExistente ? await db.negocio.findUnique({ where: { id: negocioIdExistente }, select: { id: true, etapa: true } }) : null;
+  let id = ex?.id;
+  let etapaAtual = ex?.etapa ?? null;
 
   if (!id) {
-    const r = await criarNegocio(
-      {
-        nome: lugar.nome,
-        telefone: lugar.telefone,
-        whatsapp: normalizarNumero(lugar.telefone),
-        cidade,
-        categoria: lugar.categoria,
-        endereco: lugar.endereco,
-        site: lugar.site,
-        nota: lugar.nota,
-        avaliacoes: lugar.totalAvaliacoes,
-        linkMaps: lugar.linkMaps,
-        placeId: lugar.placeId,
-        horario: lugar.horario,
-        origem: "rastro",
-      },
-      { agente: "RASTRO", agenteNome: autor.agenteNome },
-    );
+    const r = await criarNegocio(doLugar(lugar, cidade), { ...autor, agente: "RASTRO" });
     id = r.negocio.id;
     await ligarAchado(lugar, cidade, id);
-    const recem = await db.negocio.findUnique({ where: { id }, select: { etapa: true } });
-    etapaAtual = recem?.etapa ?? "ENCONTRADO";
+    etapaAtual = r.negocio.etapa;
   }
 
   const agora = new Date();
@@ -281,7 +223,7 @@ const esquemaNegocio = z.object({
 });
 
 export async function novoNegocio(_: Resultado, f: FormData): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   const r = esquemaNegocio.safeParse(Object.fromEntries(f));
   if (!r.success) return { ok: false, mensagem: r.error.issues[0].message };
   // Sem avisar, o número errado seria jogado fora em silêncio.
@@ -317,7 +259,7 @@ export async function editarNegocio(id: string, _: Resultado, f: FormData): Prom
 }
 
 export async function mudarEtapa(id: string, _: Resultado, f: FormData): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   const etapa = texto(f, "etapa");
   if (!ehEtapa(etapa)) return { ok: false, mensagem: "Etapa inválida." };
   const motivo = texto(f, "motivo");
@@ -337,7 +279,7 @@ export async function mudarEtapa(id: string, _: Resultado, f: FormData): Promise
 
 /** Arrastar na esteira. */
 export async function moverCartao(id: string, etapa: string): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   if (!ehEtapa(etapa)) return { ok: false, mensagem: "Etapa inválida." };
   try {
     await moverEtapa(id, etapa, autor, etapa === "DESCARTADO" ? { motivo: "outro" } : {});
@@ -350,7 +292,7 @@ export async function moverCartao(id: string, etapa: string): Promise<Resultado>
 }
 
 export async function anotar(id: string, _: Resultado, f: FormData): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   const t = texto(f, "texto");
   if (!t) return { ok: false, mensagem: "Escreva a nota." };
   await registrarEvento({ negocioId: id, ...autor, tipo: "NOTA", texto: t });
@@ -359,7 +301,7 @@ export async function anotar(id: string, _: Resultado, f: FormData): Promise<Res
 }
 
 export async function pausarConversa(id: string, pausar: boolean) {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   await db.negocio.update({ where: { id }, data: { conversaPausada: pausar } });
   await registrarEvento({ negocioId: id, ...autor, tipo: "NOTA", texto: pausar ? "Conversa parada à mão." : "Conversa liberada." });
   revalidatePath(`/negocios/${id}`);
@@ -377,7 +319,7 @@ export async function apagarNegocio(id: string) {
 // ------------------------------------------------------------ Conversa
 
 export async function enviarDoPainel(id: string, _: Resultado, f: FormData): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   const t = texto(f, "texto");
   if (!t) return { ok: false, mensagem: "Escreva a mensagem." };
   try {
@@ -388,26 +330,6 @@ export async function enviarDoPainel(id: string, _: Resultado, f: FormData): Pro
     if (e instanceof EnvioBloqueado && e.motivo === "lista_negra") return { ok: false, mensagem: `${e.message} Reescreva ou envie mesmo assim.`, dados: { listaNegra: true } };
     return falha(e);
   }
-}
-
-export async function salvarTravas(_: Resultado, f: FormData): Promise<Resultado> {
-  await exigirUsuario();
-  const n = (k: string, min: number, max: number, padrao: number) => Math.min(max, Math.max(min, Number(texto(f, k)) || padrao));
-  const numeros = texto(f, "numerosTeste")
-    .split(/[\s,;]+/)
-    .map((x) => normalizarNumero(x))
-    .filter(Boolean) as string[];
-  const minS = n("intervaloMinSeg", 30, 7200, 180);
-  await salvarConversa({
-    pausado: f.get("pausado") === "on",
-    somenteTeste: f.get("somenteTeste") === "on",
-    numerosTeste: [...new Set(numeros)],
-    limiteDia: n("limiteDia", 1, 500, 20),
-    intervaloMinSeg: minS,
-    intervaloMaxSeg: Math.max(minS, n("intervaloMaxSeg", 30, 14400, 480)),
-  });
-  revalidatePath("/conversas");
-  return { ok: true, mensagem: "Travas salvas." };
 }
 
 export async function conectarWhatsapp(): Promise<Resultado> {
@@ -434,7 +356,7 @@ export async function desconectarWhatsapp() {
 // ------------------------------------------------------------ Prévias
 
 export async function criarPrevia(negocioId: string, _: Resultado, f: FormData): Promise<Resultado> {
-  const autor = await eu();
+  const autor = await autorDoPainel();
   const modeloId = texto(f, "modeloId");
   const valores: Record<string, string> = {};
   for (const [k, v] of f.entries()) if (k.startsWith("v_") && String(v).trim()) valores[k.slice(2)] = String(v).trim();

@@ -1,7 +1,9 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import type { NovoNegocio } from "@/lib/negocios";
 import { digitosTelefone, nomeNormalizado, type Lugar, type ResultadoRastro } from "@/lib/rastro";
+import { normalizarNumero } from "@/lib/telefone";
 
 /**
  * Memória do Rastro: toda busca fica guardada com todos os lugares que trouxe,
@@ -48,6 +50,23 @@ export function cidadeDoEndereco(endereco: string | null | undefined): string | 
   const ultimo = achados.at(-1);
   return ultimo ? `${ultimo[1].trim()}, ${ultimo[2]}` : null;
 }
+
+/** O lugar do Rastro como negócio novo da esteira. */
+export const doLugar = (l: Lugar, cidade: string): NovoNegocio => ({
+  nome: l.nome,
+  telefone: l.telefone,
+  whatsapp: normalizarNumero(l.telefone),
+  cidade,
+  categoria: l.categoria,
+  endereco: l.endereco,
+  site: l.site,
+  nota: l.nota,
+  avaliacoes: l.totalAvaliacoes,
+  linkMaps: l.linkMaps,
+  placeId: l.placeId,
+  horario: l.horario,
+  origem: "rastro",
+});
 
 /** Grava a busca e todos os lugares dela. Devolve o id da busca e quantos eram novos. */
 export async function guardarBusca(entrada: { termo: string; cidade: string; modo: "tipo" | "nome" | "raio"; autor?: string; resultado: ResultadoRastro }) {

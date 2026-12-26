@@ -5,8 +5,6 @@ import { configConversa, salvarConversa } from "@/lib/config";
 import { enviosDeHoje } from "@/lib/conversa";
 import { normalizarNumero } from "@/lib/telefone";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async () => ok({ travas: await configConversa(), enviosHoje: await enviosDeHoje() }));
 
 export const PUT = rota(async (req) => {

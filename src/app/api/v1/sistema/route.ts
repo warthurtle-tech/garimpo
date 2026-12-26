@@ -4,8 +4,6 @@ import { corpo, ok, rota } from "@/lib/api";
 import { configGeral, salvarGeral } from "@/lib/config";
 import { numerosDaSemana } from "@/lib/negocios";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async () => ok({ sistema: await configGeral(), semana: await numerosDaSemana() }));
 
 export const PUT = rota(async (req) => {

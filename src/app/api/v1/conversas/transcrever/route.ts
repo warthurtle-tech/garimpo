@@ -3,7 +3,6 @@ import { z } from "zod";
 import { corpo, erro, ok, rota } from "@/lib/api";
 import { retranscrever } from "@/lib/conversa";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /** Transcreve de novo um áudio recebido (ex.: depois de ligar a Transcrição). */

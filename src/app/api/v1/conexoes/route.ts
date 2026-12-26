@@ -3,8 +3,6 @@ import { GRUPOS } from "@/lib/catalogo";
 import { resumoIntegracoes } from "@/lib/config";
 import { enderecosWebhook } from "@/lib/webhooks";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async () => {
   const [r, w] = await Promise.all([resumoIntegracoes(), enderecosWebhook()]);
   return ok({

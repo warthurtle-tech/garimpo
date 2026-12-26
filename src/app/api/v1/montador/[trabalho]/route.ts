@@ -3,8 +3,6 @@ import { z } from "zod";
 import { corpo, ok, rota } from "@/lib/api";
 import { naoSaiu, receberSite } from "@/lib/sites/montador";
 
-export const dynamic = "force-dynamic";
-
 const entrega = z.union([z.object({ resposta: z.string().max(600_000), modelo: z.string().trim().max(80) }), z.object({ falhou: z.enum(["espera", "erro"]), motivo: z.string().trim().max(400) })]);
 
 /** Programa do computador: entrega a página que a IA escreveu, ou conta por que não saiu. */

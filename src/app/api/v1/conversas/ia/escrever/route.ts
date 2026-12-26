@@ -4,7 +4,6 @@ import { autorDe, corpo, erro, ok, rota } from "@/lib/api";
 import { EnvioBloqueado, enviarMensagem } from "@/lib/conversa";
 import { responderAgora } from "@/lib/ia/agente";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 180;
 
 /** "Pedir para a IA": diga o que falar, a IA escreve no tom da conversa e já envia (texto ou áudio). */

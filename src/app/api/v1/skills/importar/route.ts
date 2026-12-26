@@ -3,7 +3,6 @@ import { z } from "zod";
 import { corpo, ErroApi, ok, rota } from "@/lib/api";
 import { importarGithub } from "@/lib/skills";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 export const POST = rota(async (req) => {

@@ -3,8 +3,6 @@ import { z } from "zod";
 import { corpo, ok, rota } from "@/lib/api";
 import { lerPrecos, salvarPrecos } from "@/lib/custos";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async () => ok({ precos: await lerPrecos() }));
 
 /** Troca a tabela (manda só o que mudar). IA em US$/1M tokens, transcrição US$/hora, voz US$/1.000 caracteres. */

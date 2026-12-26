@@ -2,8 +2,6 @@ import { AREAS, ROTAS } from "@/lib/catalogo-api";
 import { configGeral, enderecoPublico } from "@/lib/config";
 import { ok, rota } from "@/lib/api";
 
-export const dynamic = "force-dynamic";
-
 /** Mapa da API: a primeira chamada de qualquer agente. */
 export const GET = rota(async (req, quem) => {
   const base = await enderecoPublico(req);

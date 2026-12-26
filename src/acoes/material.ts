@@ -11,22 +11,13 @@ import { salvarGeral, salvarOferta } from "@/lib/config";
 import { TIPOS_OFERTA, type TipoOferta } from "@/lib/oferta";
 import { conferirSenha, hashSenha } from "@/lib/cripto";
 import { db } from "@/lib/db";
-import { checarTexto, limparTexto } from "@/lib/lista-negra";
 import type { Troca } from "@/lib/modelos";
 import { abrirSessao, exigirUsuario } from "@/lib/sessao";
 import { importarGithub, salvarSkill, sincronizarPasta, slugSkill } from "@/lib/skills";
+import { slugificar } from "@/lib/texto";
 
 const t = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const falha = (e: unknown): Resultado => ({ ok: false, mensagem: e instanceof Error ? e.message : String(e) });
-
-const slug = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 50) || "modelo";
 
 // ------------------------------------------------------------ modelos
 
@@ -35,16 +26,11 @@ const LIMITE_HTML = 2_000_000;
 export async function criarModelo(_: Resultado, f: FormData): Promise<Resultado> {
   await exigirUsuario();
   const nome = t(f, "nome");
-  let html = String(f.get("html") ?? "");
-  const arquivo = f.get("arquivo");
-  if (arquivo instanceof File && arquivo.size > 0) {
-    if (arquivo.size > LIMITE_HTML) return { ok: false, mensagem: "O arquivo passa de 2 MB. Tire as imagens de dentro dele e use links." };
-    html = await arquivo.text();
-  }
+  const html = String(f.get("html") ?? "");
   if (!nome) return { ok: false, mensagem: "Dê um nome ao modelo." };
   if (!/<html|<body|<div|<section|<main/i.test(html)) return { ok: false, mensagem: "Escolha o arquivo .html de uma página, ou cole o código dela." };
   if (html.length > LIMITE_HTML) return { ok: false, mensagem: "A página passa de 2 MB. Tire as imagens de dentro dela e use links." };
-  let s = slug(nome);
+  let s = slugificar(nome, 50) || "modelo";
   if (await db.modelo.findUnique({ where: { slug: s } })) s = `${s}-${Date.now().toString(36).slice(-4)}`;
   const m = await db.modelo.create({ data: { nome, slug: s, html } });
   return { ok: true, ir: `/previas/modelos/${m.id}` };
@@ -68,9 +54,9 @@ export async function salvarTrocas(id: string, _: Resultado, f: FormData): Promi
   for (const [k, v] of f.entries()) {
     if (!k.startsWith("de_")) continue;
     const para = t(f, `para_${k.slice(3)}`);
-    if (para) trocas.push({ de: String(v), para: para === "_outra" ? t(f, `outra_${k.slice(3)}`).replace(/[^\w]/g, "") : para });
+    if (para) trocas.push({ de: String(v), para });
   }
-  await db.modelo.update({ where: { id }, data: { trocas: JSON.stringify(trocas.filter((x) => x.para)) } });
+  await db.modelo.update({ where: { id }, data: { trocas: JSON.stringify(trocas) } });
   revalidatePath(`/previas/modelos/${id}`);
   return { ok: true, mensagem: trocas.length ? `Salvo. ${trocas.length === 1 ? "1 texto muda" : `${trocas.length} textos mudam`} para cada cliente.` : "Salvo. Nenhum texto muda." };
 }
@@ -125,19 +111,6 @@ export async function apagarItemLista(id: string) {
   await exigirUsuario();
   await db.itemListaNegra.delete({ where: { id } });
   revalidatePath("/lista-negra");
-}
-
-export async function testarTexto(_: Resultado, f: FormData): Promise<Resultado> {
-  await exigirUsuario();
-  const texto = String(f.get("texto") ?? "");
-  if (!texto.trim()) return { ok: false, mensagem: "Cole um texto para testar." };
-  const r = await checarTexto(texto);
-  const limpo = await limparTexto(texto);
-  if (r.ok) return { ok: true, mensagem: "Limpo: nenhum termo da lista." };
-  return {
-    ok: false,
-    mensagem: `Achei: ${r.violacoes.map((v) => `"${v.trecho}"${v.substituicao !== null ? ` → "${v.substituicao}"` : ""}`).join(", ")}.${limpo.texto !== texto ? ` Versão com as trocas: ${limpo.texto}` : ""}`,
-  };
 }
 
 // ------------------------------------------------------------ skills

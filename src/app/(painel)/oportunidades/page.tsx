@@ -6,8 +6,6 @@ import { carregarOportunidades } from "@/lib/oportunidades";
 import { exigirUsuario } from "@/lib/sessao";
 
 export const metadata = { title: "Oportunidades" };
-export const dynamic = "force-dynamic";
-
 export default async function Oportunidades() {
   await exigirUsuario();
   const [{ pistas, buscas, total, cortado }, oferta] = await Promise.all([carregarOportunidades(), configOferta()]);

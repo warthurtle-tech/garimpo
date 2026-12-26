@@ -3,8 +3,6 @@ import { iguais } from "@/lib/cripto";
 import { db } from "@/lib/db";
 import { conferirNoWebhook } from "@/lib/webhooks";
 
-export const dynamic = "force-dynamic";
-
 export async function POST(req: Request) {
   const v = await integracao("checkout", "asaas");
   if (!v) return Response.json({ ok: false }, { status: 404 });

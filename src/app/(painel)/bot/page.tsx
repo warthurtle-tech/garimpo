@@ -24,8 +24,6 @@ import { numeroLegivel } from "@/lib/telefone";
 import { situacaoWhatsapp } from "@/lib/whatsapp";
 
 export const metadata = { title: "Bot" };
-export const dynamic = "force-dynamic";
-
 const ABAS = [
   { id: "ajustes", rotulo: "Ajustes", href: "/bot" },
   { id: "roteiros", rotulo: "Roteiros", href: "/bot?ver=roteiros" },

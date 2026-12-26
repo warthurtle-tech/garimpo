@@ -4,8 +4,6 @@ import { corpo, ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 import { salvarSkill } from "@/lib/skills";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async (req) => {
   const u = new URL(req.url).searchParams;
   const comConteudo = u.get("conteudo") === "1";

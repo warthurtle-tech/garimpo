@@ -3,12 +3,10 @@ import { z } from "zod";
 import { autorDe, corpo, ErroApi, ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 import { criarNegocio, registrarEvento } from "@/lib/negocios";
-import { cidadeDoEndereco, guardarBusca, ligarAchado } from "@/lib/achados";
+import { cidadeDoEndereco, doLugar, guardarBusca, ligarAchado } from "@/lib/achados";
 import { buscarPorNome, buscarPorTipo, FONTES_RASTRO, RastroErro, type ResultadoRastro } from "@/lib/rastro";
 import { temSiteProprio } from "@/lib/site";
-import { normalizarNumero } from "@/lib/telefone";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export const POST = rota(async (req, quem) => {
@@ -42,9 +40,10 @@ export const POST = rota(async (req, quem) => {
       saida.push({ ...l, negocioId: (await db.negocio.findFirst({ where: { placeId: l.placeId ?? "-" }, select: { id: true } }))?.id ?? null });
       continue;
     }
-    const r = await criarNegocio({ nome: l.nome, telefone: l.telefone, whatsapp: normalizarNumero(l.telefone), cidade: d.perto ? cidadeDoEndereco(l.endereco) ?? cidade : cidade, categoria: l.categoria, endereco: l.endereco, site: l.site, nota: l.nota, avaliacoes: l.totalAvaliacoes, linkMaps: l.linkMaps, placeId: l.placeId, horario: l.horario, origem: "rastro" }, autor);
+    const daqui = (d.perto && cidadeDoEndereco(l.endereco)) || cidade;
+    const r = await criarNegocio(doLugar(l, daqui), autor);
     if (r.novo) await registrarEvento({ negocioId: r.negocio.id, ...autor, tipo: "BUSCA", texto: `Achado no Maps buscando "${d.tipo ?? d.nome}" em ${cidade}` });
-    await ligarAchado(l, d.perto ? cidadeDoEndereco(l.endereco) ?? cidade : cidade, r.negocio.id);
+    await ligarAchado(l, daqui, r.negocio.id);
     saida.push({ ...l, negocioId: r.negocio.id, novo: r.novo });
   }
   return ok({ lugares: saida, total: res.lugares.length, fontes: res.fontes, erros: res.erros, parcial: res.parcial, buscaId: memoria?.buscaId ?? null });

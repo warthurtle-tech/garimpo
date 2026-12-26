@@ -3,7 +3,6 @@ import { z } from "zod";
 import { corpo, erro, ok, rota } from "@/lib/api";
 import { responderAgora } from "@/lib/ia/agente";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /** A IA conectada escreve a próxima mensagem para um negócio (não envia). */

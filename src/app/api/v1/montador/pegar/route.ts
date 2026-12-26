@@ -4,7 +4,6 @@ import { corpo, ErroApi, ok, rota } from "@/lib/api";
 import { IDS_IA, IDS_RACIOCINIO } from "@/lib/sites/assinaturas";
 import { MontadorOcupado, pegarTrabalho } from "@/lib/sites/montador";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const texto = (n: number) => z.string().trim().max(n);

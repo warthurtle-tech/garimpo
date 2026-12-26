@@ -4,8 +4,6 @@ import { corpo, ok, rota } from "@/lib/api";
 import { configOferta, salvarOferta } from "@/lib/config";
 import { TIPOS_OFERTA, type TipoOferta } from "@/lib/oferta";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async () => ok({ oferta: await configOferta(), tipos: TIPOS_OFERTA.map((t) => ({ id: t.id, nome: t.nome })) }));
 
 export const PUT = rota(async (req) => {

@@ -4,8 +4,6 @@ import { autorDe, corpo, ErroApi, ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 import { registrarEvento } from "@/lib/negocios";
 
-export const dynamic = "force-dynamic";
-
 export const POST = rota<{ id: string }>(async (req, quem, { id }) => {
   const { texto } = await corpo(req, z.object({ texto: z.string().trim().min(1).max(4000) }));
   if (!(await db.negocio.findUnique({ where: { id }, select: { id: true } }))) throw new ErroApi(404, "nao_encontrado", "Negócio não encontrado.");

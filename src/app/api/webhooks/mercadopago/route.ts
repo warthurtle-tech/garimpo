@@ -3,8 +3,6 @@ import { integracao } from "@/lib/config";
 import { db } from "@/lib/db";
 import { conferirNoWebhook } from "@/lib/webhooks";
 
-export const dynamic = "force-dynamic";
-
 /** Mercado Pago avisa: busca o pagamento na API e confirma a cobrança. */
 export async function POST(req: Request) {
   const url = new URL(req.url);

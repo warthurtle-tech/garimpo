@@ -7,8 +7,6 @@ import { db } from "@/lib/db";
 import { apagarFotosDo } from "@/lib/sites/fotos";
 import { normalizarNumero } from "@/lib/telefone";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota<{ id: string }>(async (req, _, { id }) => {
   const n = await db.negocio.findUnique({
     where: { id },

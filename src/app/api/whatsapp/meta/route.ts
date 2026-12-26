@@ -4,7 +4,6 @@ import { integracao } from "@/lib/config";
 import { receberMensagem } from "@/lib/conversa";
 import { iguais } from "@/lib/cripto";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /** Verificação do webhook (a Meta chama com hub.challenge). */

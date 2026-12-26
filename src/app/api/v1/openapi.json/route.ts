@@ -1,8 +1,6 @@
 import { ROTAS } from "@/lib/catalogo-api";
 import { configGeral, enderecoPublico } from "@/lib/config";
 
-export const dynamic = "force-dynamic";
-
 /** OpenAPI 3.1 gerado do mapa (público: não expõe dados, só o formato). */
 export async function GET(req: Request) {
   const base = await enderecoPublico(req);

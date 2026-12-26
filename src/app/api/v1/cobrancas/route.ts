@@ -5,8 +5,6 @@ import { criarCobranca } from "@/lib/checkout";
 import { enderecoPublico } from "@/lib/config";
 import { db } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async (req) => {
   const u = new URL(req.url).searchParams;
   const base = await enderecoPublico(req);

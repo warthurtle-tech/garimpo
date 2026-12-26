@@ -1,7 +1,6 @@
 import { receberMensagem } from "@/lib/conversa";
 import { marcaValida } from "@/lib/webhooks";
 
-export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 type Msg = {

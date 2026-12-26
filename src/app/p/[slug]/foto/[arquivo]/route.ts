@@ -2,8 +2,6 @@ import { db } from "@/lib/db";
 import { arquivosDaPrevia } from "@/lib/previas";
 import { lerFoto } from "@/lib/sites/fotos";
 
-export const dynamic = "force-dynamic";
-
 /** Foto de um site montado pela IA: pública, mas só as que esta prévia usa. */
 export async function GET(_: Request, { params }: { params: Promise<{ slug: string; arquivo: string }> }) {
   const { slug, arquivo } = await params;

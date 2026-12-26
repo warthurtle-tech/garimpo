@@ -3,8 +3,6 @@ import { z } from "zod";
 import { corpo, ErroApi, ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
-
 export const GET = rota(async (req) => {
   const todos = new URL(req.url).searchParams.get("todos") === "1";
   const itens = await db.itemListaNegra.findMany({ where: todos ? {} : { ativo: true }, orderBy: { criadoEm: "asc" } });

@@ -2,8 +2,7 @@ import { db } from "@/lib/db";
 import { paginaSimples, respostaHtmlIsolada } from "@/lib/html-seguro";
 import { aplicarTrocas, preencher, VARIAVEIS, type Troca } from "@/lib/modelos";
 import { usuarioAtual } from "@/lib/sessao";
-
-export const dynamic = "force-dynamic";
+import { lerJson } from "@/lib/texto";
 
 /** Modelo preenchido com os valores de exemplo (só para quem está no painel). */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -11,19 +10,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const { id } = await params;
   const m = await db.modelo.findUnique({ where: { id } });
   if (!m) return respostaHtmlIsolada(paginaSimples("Modelo não encontrado", ""), 404);
-  let trocas: Troca[] = [];
-  try {
-    trocas = JSON.parse(m.trocas);
-  } catch {
-    /* sem trocas */
-  }
-  let proprio: Record<string, string> = {};
-  try {
-    proprio = JSON.parse(m.exemplo);
-  } catch {
-    /* sem exemplo próprio */
-  }
-  const exemplo = { ...Object.fromEntries(VARIAVEIS.map((v) => [v.id, v.exemplo])), ...proprio };
-  const html = preencher(aplicarTrocas(m.html, trocas), new Proxy(exemplo as Record<string, string>, { get: (o, k: string) => o[k] ?? `[${k}]` }));
+  const exemplo = { ...Object.fromEntries(VARIAVEIS.map((v) => [v.id, v.exemplo])), ...lerJson<Record<string, string>>(m.exemplo, {}) };
+  const html = preencher(aplicarTrocas(m.html, lerJson<Troca[]>(m.trocas, [])), new Proxy(exemplo as Record<string, string>, { get: (o, k: string) => o[k] ?? `[${k}]` }));
   return respostaHtmlIsolada(html);
 }

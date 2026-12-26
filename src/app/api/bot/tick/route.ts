@@ -5,8 +5,6 @@ import { processarConversa } from "@/lib/bot/turno";
 import { configBot } from "@/lib/bot/config";
 import { tirarPreviasDoAr } from "@/lib/cloudflare-pages";
 
-export const dynamic = "force-dynamic";
-
 /**
  * Relógio do bot: chamado a cada poucos segundos pelo próprio servidor
  * (src/instrumentation.ts), com um token que só existe na memória do processo.

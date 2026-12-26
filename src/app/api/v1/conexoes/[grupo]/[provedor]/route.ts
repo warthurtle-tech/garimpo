@@ -4,8 +4,6 @@ import { corpo, ErroApi, ok, rota } from "@/lib/api";
 import { GRUPOS, provedor as achar, type GrupoId } from "@/lib/catalogo";
 import { apagarIntegracao, definirAtivo, salvarIntegracao } from "@/lib/config";
 
-export const dynamic = "force-dynamic";
-
 function validar(g: string, p: string) {
   if (!GRUPOS.some((x) => x.id === g) || !achar(g as GrupoId, p)) throw new ErroApi(404, "nao_encontrado", "Grupo ou provedor desconhecido. Veja GET /api/v1/conexoes.");
   return g as GrupoId;

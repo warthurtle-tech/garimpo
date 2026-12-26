@@ -1,7 +1,5 @@
 import { db } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
-
 const GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 
 /** Visita de uma prévia publicada fora do painel (Cloudflare Pages): pixel de 1×1. */
