@@ -309,9 +309,10 @@ export async function receberMensagem(m: Recebida): Promise<"gravada" | "repetid
     db.evento.count({ where: { negocioId, tipo: "RESPOSTA_RECEBIDA" } }),
     db.evento.findFirst({ where: { negocioId, tipo: "MENSAGEM_ENVIADA" }, orderBy: { criadoEm: "desc" }, select: { criadoEm: true } }),
   ]);
-  const automatica = !audio && respostaAutomatica({ texto, primeiraResposta: anteriores === 0, recebidaEm: quando, nossaUltimaEm: nossa?.criadoEm ?? null });
   // Com o bot ligado, pedido de parar ou de falar com uma pessoa é com ele (encerra ou chama o dono com educação).
-  const pedido = automatica || bot.ligado ? null : pedidoExplicito(texto);
+  const pedido = bot.ligado || (!audio && pareceAutomatica(texto)) ? null : pedidoExplicito(texto);
+  // Um pedido desses vale mesmo que chegue em menos de 10 s: a pressa sozinha não o torna automático.
+  const automatica = !pedido && !audio && respostaAutomatica({ texto, primeiraResposta: anteriores === 0, recebidaEm: quando, nossaUltimaEm: nossa?.criadoEm ?? null });
   const pessoal = bot.ligado ? (await db.conversaBot.findUnique({ where: { negocioId }, select: { status: true } }))?.status === "pessoal" : false;
 
   const evento = await db.$transaction(async (tx) => {

@@ -28,10 +28,35 @@ export function respostaAutomatica(e: { texto: string; primeiraResposta: boolean
   return ms >= 0 && ms < 10_000;
 }
 
+// Pedidos para não receber mais mensagens, como se escreve no WhatsApp (o texto chega minúsculo e sem acento).
+// Cauteloso de propósito: um falso positivo para a conversa com um lead interessado.
+const SEM_MIDIA = String.raw`(?!\s+(?:o |os |a |as |mais )?(?:audio|foto|video|pdf|arquivo)s?\b)`;
+// "não quero" só é recusa quando a frase acaba ali: "não quero perder, manda o link" segue a conversa
+const SOBRA = String.raw`(?:,?\s+(?:mais|nao|isso|disso|nada|agora|contato|obrigad\w*|obg|(?:(?:de|o|um|esse|seu|o seu) )?(?:site|servico)s?))*`;
+const FIM = String.raw`(?=[^a-z0-9,?]*$|\s*[.!;\n]|,?\s*(?:obrigad|obg\b|vlw\b|valeu|agradec|ja tenho|ja temos))`;
+const PARAR = [
+  /^\W*(pare|parar|sair|stop|descadastrar)\W*$/,
+  /\b(nao (tenho|temos) interesse|sem interesse|remova meu (numero|contato))\b/,
+  new RegExp(String.raw`\bnao quero(?:\s+mais)?(?:\s+(?:saber|receber|contratar|comprar|ser incomodad[oa]))?${SOBRA}${FIM}`),
+  /\bnao quero (mais (receber )?|receber (mais )?)(suas? |essas? |nenhuma |as )?(mensage\w*|msgs?|contato)\b(?! de audio)/,
+  new RegExp(String.raw`\bnao quero que (?:voces? |vcs? )?me (?:mandem?|enviem?|chamem?|procurem?)\b${SEM_MIDIA}`),
+  new RegExp(String.raw`\b(?:para|pare|parem|(?:pode|podem|favor|quero que) parar) de (?:me )?(?:mandar|enviar)\b${SEM_MIDIA}`),
+  /\bparar de (me (mandar|enviar)|receber (suas |essas? |as )?(mensage\w*|msgs?))\b/,
+  new RegExp(String.raw`\bnao (?:me )?(?:mande|envie)\b${SEM_MIDIA}`),
+  /\bnao me (manda|mandem|envia|enviem) (mensage\w*|msgs?|nada|isso)\b/,
+  /\bnao (me )?(manda|mandem|envia|enviem) mais( (nada|isso|mensage\w*|msgs?))?( (nao|por favor|pfv?|obrigad[oa]))?\s*([.,!;\n]|$)/,
+  /\bnao me ((chama|chame|chamem|procure|procurem) mais|perturbem?|incomodem?)\b/,
+  /\b(para|pare|parem) de me (chamar|perturbar|incomodar)\b(?! de\b)/,
+  /\b(me (tira|tire|tirem|remove|remova|removam|exclui|exclua|excluam)( por favor)?|sair) (da|dessa|desta|da sua|dessa sua|de sua) (lista|base)\b(?! de\b)/,
+  /\bme descadastr\w+/,
+  // "tira meu telefone do site" é ajuste da prévia: só vale no fim da frase ou falando da lista
+  /\b(tira|tire|tirem|tirar|remove|remover|removam|exclui|exclua|excluam|excluir|apaga|apague|apaguem|apagar) (o )?meu (numero|contato|telefone)(?=\s*([.!\n]|$|d[ae] (sua )?(lista|base|agenda)|dess[ae] (lista|base)|dai\b|por favor|pfv?\b|de voces\b))/,
+];
+
 export function pedidoExplicito(corpo: string): "humano" | "parar" | null {
   const t = normalizar(corpo);
   if (/\b(quero|preciso|posso|gostaria de)\b.{0,35}\b(falar|conversar)\b.{0,25}\b(humano|pessoa|atendente)\b|\b(atendimento humano|falar com humano)\b/.test(t)) return "humano";
-  if (/\b(nao (tenho|temos) interesse|sem interesse|pare de (me )?(mandar|enviar)|nao (me )?(mande|envie)|remova meu (numero|contato)|nao quero)\b/.test(t)) return "parar";
+  if (PARAR.some((r) => r.test(t))) return "parar";
   return null;
 }
 
