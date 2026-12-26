@@ -29,6 +29,9 @@ function zoomDoRaio(raioKm: number) {
   return Math.max(8, Math.min(15, Math.round(14.5 - Math.log2(Math.max(1, raioKm) / 1.5))));
 }
 
+/** O Maps não mostrou nada a tempo: é falha, e não "nenhum lugar encontrado". */
+export class MapsTimeout extends Error {}
+
 const NOT_FOUND = /O Google Maps não encontrou|não encontrou resultados|Google Maps can't find|No results found/i;
 const END_OF_LIST = /Você chegou ao fim da lista|You've reached the end of the list/i;
 /** Link que não é site próprio: para "só sem site", esses continuam sendo oportunidade. */
@@ -47,7 +50,7 @@ async function checkBlocked(page: Page) {
 }
 
 /** Espera o Maps decidir: página de um lugar, lista de resultados ou "nada encontrado". */
-async function waitForOutcome(page: Page, timeout = 25_000): Promise<"place" | "list" | "empty"> {
+async function waitForOutcome(page: Page, timeout = 25_000): Promise<"place" | "list" | "empty" | "timeout"> {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     if (page.url().includes("/maps/place/") && await page.locator("h1").first().isVisible().catch(() => false)) return "place";
@@ -57,7 +60,7 @@ async function waitForOutcome(page: Page, timeout = 25_000): Promise<"place" | "
     if (NOT_FOUND.test(text)) return "empty";
     await page.waitForTimeout(500);
   }
-  return "empty";
+  return "timeout";
 }
 
 async function readPlace(page: Page, input: CollectInput, mapsUrl: string) {
@@ -118,6 +121,7 @@ export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
     const outcome = await waitForOutcome(page);
     await checkBlocked(page);
     log(`resultado: ${outcome}`);
+    if (outcome === "timeout") throw new MapsTimeout();
     if (outcome === "empty" || input.isCancelled()) return leads;
     if (outcome === "place") {
       const lead = await readPlace(page, input, page.url());

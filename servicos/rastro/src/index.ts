@@ -6,7 +6,7 @@
 import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { collectPlaces, type CollectInput } from "./collector";
+import { collectPlaces, MapsTimeout, type CollectInput } from "./collector";
 import { mapsBrowser } from "./maps/browser-manager";
 import { MapsActionRequired, type MapsLead } from "./maps/types";
 
@@ -29,7 +29,7 @@ const vizinhosSchema = z.object({
   tipo: z.string().trim().min(2).max(100),
   cidade: z.string().trim().min(2).max(150),
   excluir: z.union([z.string().trim().max(500), z.array(z.string().trim().max(500)).max(20)]).optional(),
-  limite: z.number().int().min(1).max(MAX_RESULTS).default(5),
+  limite: z.number().int().min(1).default(5).transform(n => Math.min(n, MAX_RESULTS)),
   semSite: z.boolean().default(false),
   /** Em volta de um ponto: abre o Maps centrado nele, no zoom que cobre o raio. */
   perto: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), raioKm: z.number().min(1).max(100) }).optional(),
@@ -90,6 +90,7 @@ async function runSearch(input: Omit<CollectInput, "sessionId">) {
   try { return await collectPlaces({ sessionId: SESSION_ID, ...input }); }
   catch (error) {
     if (error instanceof MapsActionRequired) throw new HttpError(503, { motivo: /verificação humana/i.test(error.reason) ? "captcha" : "acao_manual", detalhe: error.reason });
+    if (error instanceof MapsTimeout) throw new HttpError(504, { motivo: "timeout" });
     throw error;
   }
 }

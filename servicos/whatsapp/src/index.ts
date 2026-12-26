@@ -25,6 +25,7 @@ import makeWASocket, {
   isJidNewsletter,
   isJidStatusBroadcast,
   jidNormalizedUser,
+  normalizeMessageContent,
   useMultiFileAuthState,
   type WAMessage,
   type WASocket,
@@ -151,9 +152,8 @@ async function desconectar() {
 // ---------------------------------------------------------------------------
 
 function textoDa(m: WAMessage): { texto: string; tipo: string } | null {
-  const c = m.message;
-  if (!c) return null;
-  const msg = c.ephemeralMessage?.message ?? c.viewOnceMessage?.message ?? c.viewOnceMessageV2?.message ?? c;
+  const msg = normalizeMessageContent(m.message);
+  if (!msg) return null;
   if (msg.conversation) return { texto: msg.conversation, tipo: "texto" };
   if (msg.extendedTextMessage?.text) return { texto: msg.extendedTextMessage.text, tipo: "texto" };
   if (msg.imageMessage) return { texto: msg.imageMessage.caption || "[imagem]", tipo: "imagem" };
@@ -195,8 +195,7 @@ async function repassar(s: WASocket, m: WAMessage) {
   let audio: { base64: string; mimetype: string } | null = null;
   if (conteudo.tipo === "audio") {
     try {
-      const c = m.message!;
-      const am = (c.ephemeralMessage?.message ?? c.viewOnceMessage?.message ?? c).audioMessage;
+      const am = normalizeMessageContent(m.message)?.audioMessage;
       const buf = (await downloadMediaMessage(m, "buffer", {}, { logger: log, reuploadRequest: s.updateMediaMessage })) as Buffer;
       if (buf.length <= 10_000_000) audio = { base64: buf.toString("base64"), mimetype: am?.mimetype ?? "audio/ogg; codecs=opus" };
     } catch (e) {
@@ -238,11 +237,11 @@ async function avisarApp(caminho: string, corpo: unknown, tentativasMax = 6) {
 // Envio
 // ---------------------------------------------------------------------------
 
-/** Variantes de um número BR: com e sem o nono dígito do celular. */
+/** Variantes de um número BR: com e sem o nono dígito do celular. Número de fora do Brasil vai como veio. */
 function variantes(telefone: string): string[] {
   let d = digitos(telefone).replace(/^0+/, "");
   if (d.length === 10 || d.length === 11) d = `55${d}`;
-  if (!/^55\d{10,11}$/.test(d)) return [];
+  if (!/^\d{11,15}$/.test(d)) return [];
   const com9 = d.match(/^55(\d{2})9(\d{8})$/);
   if (com9) return [d, `55${com9[1]}${com9[2]}`];
   const sem9 = d.match(/^55(\d{2})([6-9]\d{7})$/);
@@ -252,11 +251,15 @@ function variantes(telefone: string): string[] {
 
 async function verificar(telefone: string): Promise<{ jid: string } | null> {
   if (!sock || estado !== "conectado") throw new HttpError(409, { motivo: "desconectado" });
+  let falhou = false;
   for (const v of variantes(telefone)) {
     const r = await sock.onWhatsApp(v).catch(() => undefined);
+    falhou ||= !r;
     const achado = r?.find((x) => x.exists);
     if (achado) return { jid: achado.jid };
   }
+  // Consulta que falhou não é "não tem WhatsApp": o painel marcaria o contato para sempre.
+  if (falhou) throw new HttpError(502, { motivo: "consulta_falhou" });
   return null;
 }
 

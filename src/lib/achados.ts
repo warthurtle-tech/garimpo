@@ -24,12 +24,19 @@ function coordsDoLink(link: string | null | undefined) {
 
 const juntarCsv = (a: string, b: string[] = []) => [...new Set([...a.split(",").filter(Boolean), ...b])].join(",");
 
+/** O telefone nos formatos em que as fontes escrevem: guardamos como veio, então é assim que dá para achar. */
+function formatosDoTelefone(bruto: string, d: string) {
+  const [ddd, inicio, resto] = [d.slice(0, 2), d.slice(2, -4), d.slice(-4)];
+  const n = `${inicio}-${resto}`;
+  return [...new Set([bruto, d, `55${d}`, `+55${d}`, `(${ddd}) ${n}`, `${ddd} ${n}`, `+55 ${ddd} ${n}`, `+55 (${ddd}) ${n}`, `+55 ${ddd} ${inicio} ${resto}`])];
+}
+
 /** Procura o mesmo lugar já guardado por qualquer uma das chaves (o Google pode ter trazido sem telefone antes). */
 async function achadoExistente(l: Lugar, cidade: string) {
   const ou: { chave?: string; placeId?: string; telefone?: { in: string[] } }[] = [{ chave: chaveDoLugar(l, cidade) }];
   if (l.placeId) ou.push({ placeId: l.placeId });
   const tel = digitosTelefone(l.telefone);
-  if (tel) ou.push({ chave: `t:${tel}` });
+  if (tel) ou.push({ chave: `t:${tel}` }, { telefone: { in: formatosDoTelefone(l.telefone!, tel) } });
   ou.push({ chave: `n:${nomeNormalizado(l.nome)}|${nomeNormalizado(cidade)}` });
   return db.achado.findFirst({ where: { OR: ou } });
 }

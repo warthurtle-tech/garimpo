@@ -50,11 +50,14 @@ class BrowserManager {
     const retained = this.sessions.get(sessionId); if (retained && !retained.isClosed()) { await retained.bringToFront(); return retained; }
     if (this.active >= 2) await new Promise<void>(resolve => this.waiters.push(resolve));
     this.active++;
-    const context = await this.getContext();
-    const existing = context.pages().find(p => p.url() === "about:blank");
-    const page = existing || await context.newPage(); this.sessions.set(sessionId, page); return page;
+    try {
+      const context = await this.getContext();
+      const existing = context.pages().find(p => p.url() === "about:blank");
+      const page = existing || await context.newPage(); this.sessions.set(sessionId, page); return page;
+    } catch (error) { this.freeSlot(); throw error; }
   }
-  async release(sessionId: string, page: Page, retain = false) { if (retain) { await page.bringToFront().catch(() => undefined); return; } this.sessions.delete(sessionId); await page.close().catch(() => undefined); this.active--; this.waiters.shift()?.(); this.closeWhenIdle(); }
+  private freeSlot() { this.active = Math.max(0, this.active - 1); this.waiters.shift()?.(); this.closeWhenIdle(); }
+  async release(sessionId: string, page: Page, retain = false) { if (retain) { await page.bringToFront().catch(() => undefined); return; } this.sessions.delete(sessionId); await page.close().catch(() => undefined); this.freeSlot(); }
   async focus(sessionId: string) { const page = this.sessions.get(sessionId); if (page && !page.isClosed()) { await page.bringToFront(); return true; } return false; }
   async close() { clearTimeout(this.idle); await this.closing; if (this.context) await (await this.context).close().catch(() => undefined); this.context = undefined; }
   async executablePath() { return chromium.executablePath(); }

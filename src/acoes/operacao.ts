@@ -34,6 +34,8 @@ const falha = (e: unknown): Resultado => ({ ok: false, mensagem: e instanceof Er
 export type ResultadoBusca = {
   ok: boolean;
   mensagem?: string;
+  /** A cidade buscada (o campo da tela pode já ter mudado). */
+  cidade?: string;
   lugares?: (Lugar & {
     jaTem: boolean;
     negocioId?: string;
@@ -87,7 +89,7 @@ export async function buscarNoRastro(_: ResultadoBusca, f: FormData): Promise<Re
     const avisos: string[] = [];
     avisos.push(...Object.values(res.erros));
     if (res.parcial) avisos.push("O Google Maps demorou demais e a busca parou. Veio o que deu para pegar.");
-    const base = { buscaId: memoria?.buscaId, total: res.lugares.length, novos: memoria?.novos ?? 0, fontes: res.fontes, avisos };
+    const base = { cidade, buscaId: memoria?.buscaId, total: res.lugares.length, novos: memoria?.novos ?? 0, fontes: res.fontes, avisos };
     if (!res.lugares.length) return { ok: true, mensagem: "Nada encontrado. Tente outro termo ou cidade.", ...base };
     if (!lugares.length) {
       return { ok: true, mensagem: `Achei ${res.lugares.length} lugares, mas nenhum passou no filtro. Eles ficaram guardados em Oportunidades.`, ...base };
@@ -184,7 +186,7 @@ export async function adicionarLugar(lugar: Lugar, cidade: string): Promise<Resu
   await ligarAchado(lugar, cidade, r.negocio.id);
   revalidatePath("/esteira");
   revalidatePath("/oportunidades");
-  return { ok: true, mensagem: r.novo ? "Entrou na esteira." : "Já estava na esteira.", dados: { id: r.negocio.id, etapa: "ENCONTRADO" } };
+  return { ok: true, mensagem: r.novo ? "Entrou na esteira." : "Já estava na esteira.", dados: { id: r.negocio.id, etapa: r.negocio.etapa } };
 }
 
 export async function marcarStatusNoMapa(

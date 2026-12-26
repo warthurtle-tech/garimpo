@@ -104,25 +104,38 @@ type GooglePlace = {
 async function buscarGooglePlaces(consulta: string, limite: number, apiKey: string, excluir: string[] = [], perto?: Perto): Promise<Lugar[]> {
   if (!apiKey) throw new RastroErro("sem_configuracao", "Falta a API key do Google Places em Conexões → Rastro.", 503);
   const excl = new Set(excluir);
+  const lugares: Lugar[] = [];
+  let pagina: string | undefined;
+  // O Google dá 20 por página: segue adiante só quando os já conhecidos ocuparam a primeira.
+  for (let i = 0; i < 3 && lugares.length < limite && (!i || pagina); i++) {
+    const r = await paginaGooglePlaces(consulta, Math.min(20, Math.max(1, limite + excl.size)), apiKey, perto, pagina);
+    lugares.push(...r.lugares.filter((l) => !(l.placeId && excl.has(l.placeId))));
+    pagina = r.proxima;
+  }
+  return comCoordenadas(lugares).slice(0, limite);
+}
+
+async function paginaGooglePlaces(consulta: string, tamanho: number, apiKey: string, perto?: Perto, pagina?: string): Promise<{ lugares: Lugar[]; proxima?: string }> {
   const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
     method: "POST",
     headers: {
       "content-type": "application/json",
       "x-goog-api-key": apiKey,
       "x-goog-fieldmask":
-        "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.websiteUri,places.nationalPhoneNumber,places.internationalPhoneNumber,places.googleMapsUri,places.primaryTypeDisplayName,places.location,places.regularOpeningHours.weekdayDescriptions",
+        "nextPageToken,places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.websiteUri,places.nationalPhoneNumber,places.internationalPhoneNumber,places.googleMapsUri,places.primaryTypeDisplayName,places.location,places.regularOpeningHours.weekdayDescriptions",
     },
     body: JSON.stringify({
       textQuery: consulta,
       languageCode: "pt-BR",
       regionCode: "BR",
-      pageSize: Math.min(20, Math.max(1, limite + excl.size)),
+      pageSize: tamanho,
+      ...(pagina ? { pageToken: pagina } : {}),
       ...(perto ? { locationBias: { circle: { center: { latitude: perto.lat, longitude: perto.lng }, radius: Math.min(50_000, perto.raioKm * 1000) } } } : {}),
     }),
     signal: AbortSignal.timeout(25_000),
     cache: "no-store",
   });
-  const dados = (await r.json().catch(() => ({}))) as { places?: GooglePlace[]; error?: { message?: string } };
+  const dados = (await r.json().catch(() => ({}))) as { places?: GooglePlace[]; nextPageToken?: string; error?: { message?: string } };
   if (!r.ok) {
     throw new RastroErro("google_places_erro", `O Google Places recusou a busca: ${dados.error?.message ?? `erro ${r.status}`}`, r.status === 429 ? 429 : 502);
   }
@@ -141,9 +154,8 @@ async function buscarGooglePlaces(consulta: string, limite: number, apiKey: stri
       latitude: typeof p.location?.latitude === "number" ? p.location.latitude : null,
       longitude: typeof p.location?.longitude === "number" ? p.location.longitude : null,
       horario: resumirHorario(p.regularOpeningHours?.weekdayDescriptions),
-    }))
-    .filter((l) => !(l.placeId && excl.has(l.placeId)));
-  return comCoordenadas(lugares).slice(0, limite);
+    }));
+  return { lugares, proxima: dados.nextPageToken };
 }
 
 // ------------------------------------------------------------ Provedor 3: Serper (Google Maps API)
@@ -234,7 +246,7 @@ type OverpassEl = {
   tags?: Record<string, string>;
 };
 
-async function buscarOsm(termo: string, cidade: string, limite: number, excluir: string[] = [], servidorCustom?: string, perto?: Perto): Promise<Lugar[]> {
+async function buscarOsm(modo: "tipo" | "nome", termo: string, cidade: string, limite: number, excluir: string[] = [], servidorCustom?: string, perto?: Perto): Promise<Lugar[]> {
   const excl = new Set(excluir);
   // Em volta de um ponto: o quadrado do raio, sem precisar achar a cidade.
   const boxPerto = perto
@@ -258,7 +270,8 @@ async function buscarOsm(termo: string, cidade: string, limite: number, excluir:
 
   const [south, north, west, east] = bbox;
   const box = `${south},${west},${north},${east}`;
-  const mapa = OSM_TAGS.find((t) => t.termo.test(termo));
+  // Pelo nome não entra a categoria: "Barbearia do Zé" traria todas as barbearias da cidade.
+  const mapa = modo === "tipo" ? OSM_TAGS.find((t) => t.termo.test(termo)) : undefined;
   const rx = escaparRegexOverpass(termo);
   const clausulas = mapa
     ? [
@@ -357,10 +370,10 @@ async function rodarFonte(id: ProvedorRastroId, valores: Record<string, unknown>
   const consulta = q.perto ? q.termo : q.modo === "nome" ? `${q.termo} ${q.cidade}` : `${q.termo} em ${q.cidade}`;
   if (id === "google_places") return { lugares: await buscarGooglePlaces(consulta, q.limite, chave, q.excluir, q.perto), parcial: false };
   if (id === "serper") return { lugares: await buscarSerper(consulta, q.limite, chave, q.excluir, q.perto), parcial: false };
-  if (id === "osm") return { lugares: await buscarOsm(q.termo, q.cidade, q.limite, q.excluir, String(valores.servidor ?? ""), q.perto), parcial: false };
+  if (id === "osm") return { lugares: await buscarOsm(q.modo, q.termo, q.cidade, q.limite, q.excluir, String(valores.servidor ?? ""), q.perto), parcial: false };
   return q.modo === "nome"
     ? chamarChromium("/buscar", { nome: q.termo, cidade: q.cidade }, valores)
-    : chamarChromium("/vizinhos", { tipo: q.termo, cidade: q.cidade.length >= 2 ? q.cidade.slice(0, 150) : "perto do ponto", limite: q.limite, excluir: q.excluir.slice(0, 20), semSite: q.semSite, ...(q.perto ? { perto: q.perto } : {}) }, valores);
+    : chamarChromium("/vizinhos", { tipo: q.termo, cidade: q.cidade.length >= 2 ? q.cidade.slice(0, 150) : "perto do ponto", limite: Math.min(20, q.limite), excluir: q.excluir.slice(0, 20), semSite: q.semSite, ...(q.perto ? { perto: q.perto } : {}) }, valores);
 }
 
 async function buscarEmTodas(q: { modo: "tipo" | "nome"; termo: string; cidade: string; limite: number; excluir: string[]; semSite: boolean; fontes?: ProvedorRastroId[]; perto?: Perto }): Promise<ResultadoRastro> {

@@ -91,7 +91,7 @@ export function BuscaRastro({ fontes }: { fontes: string[] }) {
         </Card>
       </form>
 
-      <div aria-live="polite">{buscando ? <Procurando termo={termo} cidade={cidade} demora={fontes.includes("rastro")} /> : estado && <Achados estado={estado} cidade={cidade} />}</div>
+      <div aria-live="polite">{buscando ? <Procurando termo={termo} cidade={cidade} demora={fontes.includes("rastro")} /> : estado && <Achados estado={estado} />}</div>
     </>
   );
 }
@@ -124,7 +124,7 @@ function Procurando({ termo, cidade, demora }: { termo: string; cidade: string; 
   );
 }
 
-function Achados({ estado, cidade }: { estado: NonNullable<ResultadoBusca>; cidade: string }) {
+function Achados({ estado }: { estado: NonNullable<ResultadoBusca> }) {
   const lugares = estado.lugares ?? [];
   const semSite = lugares.filter((l) => !temSiteProprio(l.site)).length;
   const emOportunidades = estado.buscaId ? `/oportunidades?busca=${estado.buscaId}` : "/oportunidades";
@@ -162,7 +162,7 @@ function Achados({ estado, cidade }: { estado: NonNullable<ResultadoBusca>; cida
         >
           <Linhas>
             {lugares.map((l) => (
-              <LinhaLugar key={l.placeId ?? l.nome} lugar={l} cidade={cidade} />
+              <LinhaLugar key={l.placeId ?? l.nome} lugar={l} cidade={estado.cidade ?? ""} />
             ))}
           </Linhas>
         </Caixa>

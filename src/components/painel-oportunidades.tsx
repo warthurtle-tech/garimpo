@@ -114,6 +114,13 @@ export function PainelOportunidades({ pistas, buscas: recebidas, total, cortado,
   const [adicionados, setAdicionados] = useState<Record<string, string>>({});
   const [statusOverrides, setStatusOverrides] = useState<Record<string, StatusOverride>>({});
   const [ocupadoId, setOcupadoId] = useState<string | null>(null);
+  // Chegou lista nova do servidor: ela já traz o que foi feito aqui (e o que mudou em outra aba).
+  const [pistasVistas, setPistasVistas] = useState(pistas);
+  if (pistasVistas !== pistas) {
+    setPistasVistas(pistas);
+    setAdicionados({});
+    setStatusOverrides({});
+  }
   const [, iniciar] = useTransition();
   const avisar = (texto: string, ficha: string) => toast.add({ title: texto, type: "success", actionProps: { children: "Abrir ficha", onClick: () => roteador.push(`/negocios/${ficha}`) } });
   const avisarErro = (texto: string) => toast.add({ title: texto, type: "error" });
