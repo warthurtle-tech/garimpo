@@ -181,6 +181,23 @@ export async function enviarMensagem(negocioId: string, texto: string, autor: Au
   return { eventoId: evento.id, externoId: r.id, enviadaEm: evento.criadoEm, primeira };
 }
 
+/**
+ * Aprova um rascunho da IA. Ele sai da lista antes do envio: dois cliques (ou o painel e um
+ * agente juntos) não mandam a mesma mensagem duas vezes. Se não sair, volta para a lista.
+ * null = o rascunho não existe mais.
+ */
+export async function enviarRascunho(id: string, editado: string | undefined, autor: Autor, opcoes: Pick<OpcoesEnvio, "manual" | "emAudio">) {
+  const r = await db.evento.findUnique({ where: { id } });
+  if (r?.tipo !== "RASCUNHO_IA" || !(await db.evento.deleteMany({ where: { id, tipo: "RASCUNHO_IA" } })).count) return null;
+  const texto = editado ?? r.texto.trim();
+  try {
+    return await enviarMensagem(r.negocioId, texto, autor, { ...opcoes, porIa: texto === r.texto.trim(), tokens: r.tokens });
+  } catch (e) {
+    if (!(await db.evento.count({ where: { negocioId: r.negocioId, tipo: "RASCUNHO_IA" } }))) await db.evento.create({ data: r });
+    throw e;
+  }
+}
+
 /** Áudio que chegou: guarda o arquivo e transcreve (se houver Transcrição ligada). */
 async function processarAudio(a: NonNullable<Recebida["audio"]>, negocioId: string | null = null): Promise<{ arquivo: string | null; transcricao: string | null }> {
   let dados: Buffer | null = null;
@@ -381,15 +398,18 @@ export async function avulsaParaNegocio(conversaId: string, nome: string | null,
   const { criarNegocio } = await import("@/lib/negocios");
   const numero = conv.telefone?.replace(/^55(?=\d{10,11}$)/, "") ?? null;
   const r = await criarNegocio({ nome: (nome || conv.nome || numero || "Contato do WhatsApp").slice(0, 120), whatsapp: numero, origem: "whatsapp" }, autor);
+  const ids = conv.mensagens.flatMap((x) => x.externoId ?? []);
+  const lidaEm = new Date();
   await db.$transaction(async (tx) => {
     await tx.negocio.update({ where: { id: r.negocio.id }, data: { whatsappJid: conv.jid, contatadoEm: conv.mensagens.find((x) => x.deMim)?.criadoEm ?? null } });
-    for (const x of conv.mensagens) {
-      if (x.externoId && (await tx.evento.findUnique({ where: { externoId: x.externoId }, select: { id: true } }))) continue;
-      await registrarEvento(
-        { negocioId: r.negocio.id, agente: x.deMim ? "VOCE" : "CONVERSA", tipo: x.deMim ? "MENSAGEM_ENVIADA" : "RESPOSTA_RECEBIDA", texto: x.texto, externoId: x.externoId, automatica: x.automatica, criadoEm: x.criadoEm, midia: x.midia, midiaArquivo: x.midiaArquivo, transcricao: x.transcricao, lidaEm: new Date() },
-        tx,
-      );
-    }
+    // Tudo de uma vez: uma consulta por mensagem estourava o tempo da transação em conversa longa
+    const ja = new Set<string | null>();
+    for (let i = 0; i < ids.length; i += 500) for (const e of await tx.evento.findMany({ where: { externoId: { in: ids.slice(i, i + 500) } }, select: { externoId: true } })) ja.add(e.externoId);
+    await tx.evento.createMany({
+      data: conv.mensagens
+        .filter((x) => !x.externoId || !ja.has(x.externoId))
+        .map((x) => ({ negocioId: r.negocio.id, agente: x.deMim ? "VOCE" : "CONVERSA", tipo: x.deMim ? "MENSAGEM_ENVIADA" : "RESPOSTA_RECEBIDA", texto: x.texto, externoId: x.externoId, automatica: x.automatica, criadoEm: x.criadoEm, gravadoEm: x.criadoEm, midia: x.midia, midiaArquivo: x.midiaArquivo, transcricao: x.transcricao, lidaEm })),
+    });
     if (conv.mensagens.some((x) => !x.deMim && !x.automatica)) await avancarEtapa(r.negocio.id, "RESPONDEU", { agente: "CONVERSA" }, tx);
     else if (conv.mensagens.some((x) => x.deMim)) await avancarEtapa(r.negocio.id, "CONTATADO", { agente: "CONVERSA" }, tx);
     await tx.conversaAvulsa.delete({ where: { id: conv.id } });

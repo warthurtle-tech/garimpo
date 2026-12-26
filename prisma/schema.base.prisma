@@ -115,7 +115,10 @@ model Evento {
   tokens       Int?
   /// Quando a resposta foi vista no painel (null = nova).
   lidaEm       DateTime?
+  /// Hora da mensagem (a do WhatsApp).
   criadoEm   DateTime @default(now())
+  /// Quando entrou aqui: uma mensagem pode chegar atrasada. É o que /conversas/novas usa para não pular nenhuma.
+  gravadoEm  DateTime?
 
   @@index([negocioId, criadoEm])
   @@index([tipo, lidaEm])

@@ -11,11 +11,11 @@ export const dynamic = "force-dynamic";
 export const GET = rota(async (req) => {
   const id = new URL(req.url).searchParams.get("id");
   if (id) {
-    const c = await db.conversaAvulsa.findUnique({ where: { id }, include: { mensagens: { orderBy: { criadoEm: "asc" }, take: 500 } } });
+    const c = await db.conversaAvulsa.findUnique({ where: { id }, include: { mensagens: { orderBy: { criadoEm: "desc" }, take: 500 } } });
     if (!c) return ok({ conversa: null });
     return ok({
       conversa: { id: c.id, jid: c.jid, telefone: c.telefone, nome: c.nome },
-      mensagens: c.mensagens.map((m) => ({ id: m.id, deMim: m.deMim, texto: m.texto, midia: m.midia, midiaUrl: urlMidia(m.midiaArquivo), transcricao: m.transcricao, automatica: m.automatica, em: m.criadoEm })),
+      mensagens: c.mensagens.reverse().map((m) => ({ id: m.id, deMim: m.deMim, texto: m.texto, midia: m.midia, midiaUrl: urlMidia(m.midiaArquivo), transcricao: m.transcricao, automatica: m.automatica, em: m.criadoEm })),
     });
   }
   const [avulsas, leads] = await Promise.all([

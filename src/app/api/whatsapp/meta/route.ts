@@ -23,10 +23,13 @@ export async function POST(req: Request) {
   const bruto = await req.text();
   const v = await integracao("whatsapp", "meta");
   if (!v) return Response.json({ ok: false }, { status: 404 });
-  if (v.appSecret) {
-    const esperado = `sha256=${createHmac("sha256", String(v.appSecret)).update(bruto).digest("hex")}`;
-    if (!iguais(req.headers.get("x-hub-signature-256") ?? "", esperado)) return Response.json({ ok: false }, { status: 401 });
+  // Sem o App secret não dá para saber se foi a Meta que mandou: recusa
+  if (!v.appSecret) {
+    console.error("[meta] mensagem recusada: preencha o App secret em Conexões → WhatsApp.");
+    return Response.json({ ok: false, erro: "falta_app_secret" }, { status: 401 });
   }
+  const esperado = `sha256=${createHmac("sha256", String(v.appSecret)).update(bruto).digest("hex")}`;
+  if (!iguais(req.headers.get("x-hub-signature-256") ?? "", esperado)) return Response.json({ ok: false }, { status: 401 });
   const c = JSON.parse(bruto || "{}") as Corpo;
   for (const e of c.entry ?? [])
     for (const ch of e.changes ?? [])

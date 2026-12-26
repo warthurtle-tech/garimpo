@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import type { Resultado } from "@/components/cliente";
 import { configBot } from "@/lib/bot/config";
-import { avulsaParaNegocio, EnvioBloqueado, enviarAvulsa, enviarMensagem, retranscrever } from "@/lib/conversa";
+import { avulsaParaNegocio, EnvioBloqueado, enviarAvulsa, enviarMensagem, enviarRascunho, retranscrever } from "@/lib/conversa";
 import { db } from "@/lib/db";
 import { responderAgora } from "@/lib/ia/agente";
 import { salvarAgente, type ConfigAgente } from "@/lib/ia/config";
@@ -34,19 +34,15 @@ export async function sugerirComIa(negocioId: string): Promise<Resultado> {
 /** Rascunho da IA: enviar (com o texto que ficou, talvez editado) ou descartar. */
 export async function decidirRascunho(eventoId: string, acao: "enviar" | "descartar", _: Resultado, f: FormData): Promise<Resultado> {
   const autor = await eu();
-  const r = await db.evento.findUnique({ where: { id: eventoId } });
-  if (!r || r.tipo !== "RASCUNHO_IA") return { ok: false, mensagem: "Rascunho não existe mais." };
   if (acao === "descartar") {
-    await db.evento.delete({ where: { id: eventoId } });
+    await db.evento.deleteMany({ where: { id: eventoId, tipo: "RASCUNHO_IA" } });
     revalidatePath("/conversas");
     return { ok: true };
   }
-  const texto = f.has("texto") ? doCampo(f, "texto") : r.texto.trim();
   try {
-    await enviarMensagem(r.negocioId, texto, { ...autor, agenteNome: `${autor.agenteNome} (rascunho da IA)` }, { manual: true, porIa: texto === r.texto, tokens: r.tokens, emAudio: f.get("audio") === "1" });
-    await db.evento.delete({ where: { id: eventoId } });
+    const r = await enviarRascunho(eventoId, f.has("texto") ? doCampo(f, "texto") : undefined, { ...autor, agenteNome: `${autor.agenteNome} (rascunho da IA)` }, { manual: true, emAudio: f.get("audio") === "1" });
     revalidatePath("/conversas");
-    return { ok: true, mensagem: "Enviada." };
+    return r ? { ok: true, mensagem: "Enviada." } : { ok: false, mensagem: "Rascunho não existe mais." };
   } catch (e) {
     return falha(e);
   }

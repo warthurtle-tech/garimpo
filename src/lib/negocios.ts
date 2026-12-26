@@ -6,6 +6,7 @@ import { NOME_ETAPA, NOME_MOTIVO, ordemEtapa, type Etapa, type Motivo } from "@/
 import { garantirBriefing } from "@/lib/sites/briefings";
 import { temSiteProprio } from "@/lib/site";
 import { normalizarNumero, variantes } from "@/lib/telefone";
+import { semAcento } from "@/lib/texto";
 
 type Cliente = Prisma.TransactionClient | typeof db;
 
@@ -45,6 +46,7 @@ export async function registrarEvento(
       porIa: e.porIa ?? false,
       tokens: e.tokens ?? null,
       lidaEm: e.lidaEm ?? null,
+      gravadoEm: new Date(),
       ...(e.criadoEm ? { criadoEm: e.criadoEm } : {}),
     },
   });
@@ -89,6 +91,13 @@ export async function moverEtapa(id: string, para: Etapa, autor: Autor, opcoes: 
   if (para !== "DESCARTADO" && ordemEtapa(para) >= ordemEtapa("CONTATADO") && !n.contatadoEm) extra.contatadoEm = new Date();
   await aplicar(c, id, n.etapa, para, autor, extra, opcoes.motivo);
   return true;
+}
+
+/** Ids de quem bate com a busca (nome, cidade ou ramo), sem ligar para acento nem maiúscula: o banco não sabe comparar assim. */
+export async function idsDaBusca(q: string, limite: number, where: Prisma.NegocioWhereInput = {}) {
+  const procura = semAcento(q.trim());
+  const todos = await db.negocio.findMany({ where, orderBy: { etapaEm: "desc" }, select: { id: true, nome: true, cidade: true, categoria: true } });
+  return todos.filter((n) => [n.nome, n.cidade, n.categoria].some((t) => t && semAcento(t).includes(procura))).slice(0, limite).map((n) => n.id);
 }
 
 export type NovoNegocio = {

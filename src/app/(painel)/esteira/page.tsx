@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import type { StatusSite } from "@/lib/briefing";
 import { brl, NOME_MOTIVO, type Motivo } from "@/lib/etapas";
 import { iaLigada } from "@/lib/ia/modelo";
+import { idsDaBusca } from "@/lib/negocios";
 import { exigirUsuario } from "@/lib/sessao";
 import { retomarFila } from "@/lib/sites/fila";
 import { situacaoSites } from "@/lib/sites/montador";
@@ -24,7 +25,7 @@ export default async function Esteira({ searchParams }: { searchParams: Promise<
   await retomarFila();
   const sites = await situacaoSites(!!(await iaLigada()));
   const negocios = await db.negocio.findMany({
-    where: q ? { OR: [{ nome: { contains: q } }, { cidade: { contains: q } }, { categoria: { contains: q } }] } : {},
+    where: q ? { id: { in: await idsDaBusca(q, 600) } } : {},
     orderBy: [{ etapaEm: "desc" }],
     take: 600,
     select: {

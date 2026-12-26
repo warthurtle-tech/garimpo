@@ -1,3 +1,5 @@
+import { after } from "next/server";
+
 import { integracao } from "@/lib/config";
 import { receberMensagem } from "@/lib/conversa";
 import { marcaValida } from "@/lib/webhooks";
@@ -75,6 +77,8 @@ export async function POST(req: Request) {
     const vez: Promise<void> = anterior.then(() => receberMensagem({ id, destino: jid, telefone: alt ? alt.split("@")[0] : null, deMim, texto, em: new Date(Number(m.messageTimestamp ?? 0) * 1000 || Date.now()), nome: m.pushName ?? null, audio: m.message?.audioMessage ? { buscar: buscarAudio(m), mime: m.message.audioMessage.mimetype ?? "audio/ogg" } : null })).catch((e: unknown) => console.error("[evolution] mensagem não gravada:", e instanceof Error ? e.message : e)).then(() => undefined);
     filas.set(jid, vez);
     void vez.finally(() => filas.get(jid) === vez && filas.delete(jid));
+    // Na Vercel a função para depois da resposta: o after segura até a mensagem ser gravada
+    after(() => vez);
   }
   return Response.json({ ok: true });
 }

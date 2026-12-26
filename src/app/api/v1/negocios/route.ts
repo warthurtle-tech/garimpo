@@ -3,7 +3,7 @@ import { z } from "zod";
 import { autorDe, corpo, ok, rota } from "@/lib/api";
 import { db } from "@/lib/db";
 import { ehEtapa } from "@/lib/etapas";
-import { criarNegocio } from "@/lib/negocios";
+import { criarNegocio, idsDaBusca } from "@/lib/negocios";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +12,9 @@ export const GET = rota(async (req) => {
   const etapa = u.get("etapa");
   const q = u.get("q");
   const limite = Math.min(200, Math.max(1, Number(u.get("limite")) || 50));
+  const daEtapa = etapa && ehEtapa(etapa) ? { etapa } : {};
   const negocios = await db.negocio.findMany({
-    where: { ...(etapa && ehEtapa(etapa) ? { etapa } : {}), ...(q ? { OR: [{ nome: { contains: q } }, { cidade: { contains: q } }] } : {}) },
+    where: q ? { id: { in: await idsDaBusca(q, limite, daEtapa) } } : daEtapa,
     orderBy: { etapaEm: "desc" },
     take: limite,
   });

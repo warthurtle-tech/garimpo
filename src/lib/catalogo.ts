@@ -126,7 +126,7 @@ export const GRUPOS: Grupo[] = [
           { id: "phoneNumberId", rotulo: "Phone number ID", exemplo: "1234567890" },
           { id: "token", rotulo: "Token de acesso permanente", secreto: true },
           { id: "verifyToken", rotulo: "Verify token do webhook", dica: "Qualquer texto. Use o mesmo ao cadastrar o webhook na Meta." },
-          { id: "appSecret", rotulo: "App secret", secreto: true, opcional: true, dica: "Confere a assinatura das mensagens que chegam." },
+          { id: "appSecret", rotulo: "App secret", secreto: true, dica: "Em Configurações → Básico do app na Meta. Sem ele, as mensagens que chegam são recusadas." },
           { id: "template", rotulo: "Modelo da primeira mensagem", opcional: true, dica: "O nome do modelo aprovado, com uma variável de texto. Vazio, manda texto livre." },
         ],
       },
