@@ -1,5 +1,8 @@
 import "server-only";
 
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
 import { blake3Hex } from "@/lib/blake3";
 import { enderecoPublico, integracao } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -101,16 +104,45 @@ async function publicar(cfg: Cfg, branch: string, arquivos: Arquivo[], mensagem:
   return d.corpo.result.aliases?.[0] || `https://${branchDoSlug(branch)}.${projeto.subdomain || `${cfg.projeto}.pages.dev`}`;
 }
 
+const limparBranch = (slug: string) =>
+  slug
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
 /** Nome de branch que vira subdomínio: minúsculas, números e hífen, até 28 caracteres. */
 function branchDoSlug(slug: string) {
-  return (
-    slug
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 28)
-      .replace(/-+$/g, "") || "previa"
-  );
+  const s = limparBranch(slug);
+  if (s.length <= 28) return s || "previa";
+  // Corta o nome, nunca o sufixo do fim: é ele que separa uma prévia da outra
+  const sufixo = s.slice(s.lastIndexOf("-"));
+  return s.slice(0, 28 - sufixo.length).replace(/-+$/g, "") + sufixo;
+}
+
+/**
+ * Onde esta prévia está ou vai ficar. As publicadas antes cortavam o sufixo: elas continuam
+ * no mesmo endereço (o link já foi mandado), a não ser que outra prévia use o mesmo.
+ */
+async function branchDa(p: { id: string; slug: string; linkPublico: string | null }) {
+  const novo = branchDoSlug(p.slug);
+  const antigo = limparBranch(p.slug).slice(0, 28).replace(/-+$/g, "");
+  const noAntigo = !!p.linkPublico && (p.linkPublico.includes(`//${antigo}.`) || p.linkPublico.endsWith(`/${antigo}/`));
+  if (antigo === novo || !noAntigo) return { branch: novo, dividido: false };
+  const outra = await db.previa.findFirst({ where: { id: { not: p.id }, linkPublico: p.linkPublico, status: { not: "DESCARTADA" } }, select: { id: true } });
+  return { branch: outra ? novo : antigo, dividido: !!outra };
+}
+
+const TIPOS: Record<string, string> = { webp: "image/webp", woff2: "font/woff2", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml", gif: "image/gif", avif: "image/avif" };
+
+/** Fotos e fontes dos modelos prontos (public/modelos) sobem junto: no Cloudflare não existe o painel para servi-las. */
+async function arquivosDosModelos(html: string) {
+  const arquivos: Arquivo[] = [];
+  const nomes = new Set([...html.matchAll(/\/modelos\/([\w-]+\/[\w-]+(?:\.[\w-]+)*\.(?:webp|woff2|png|jpe?g|svg|gif|avif))/g)].map((m) => m[1]));
+  for (const nome of nomes) {
+    const conteudo = await readFile(path.join(process.cwd(), "public", "modelos", nome)).catch(() => null);
+    if (conteudo) arquivos.push({ caminho: `modelos/${nome}`, conteudo, tipo: TIPOS[nome.slice(nome.lastIndexOf(".") + 1)] });
+  }
+  return arquivos;
 }
 
 /** Endereço público do painel (https), se houver: sem ele a prévia no Cloudflare não tem para onde avisar. */
@@ -130,7 +162,7 @@ async function pixelDeVisita(slug: string) {
 export async function publicarPrevia(previaId: string): Promise<{ link: string }> {
   const cfg = await configPages();
   if (!cfg) throw new CloudflareErro("Ligue o Cloudflare Pages em Conexões → Publicação.");
-  const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, html: true, aConferir: true, valores: true, negocioId: true, negocio: { select: { nome: true } } } });
+  const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, linkPublico: true, html: true, aConferir: true, valores: true, negocioId: true, negocio: { select: { nome: true } } } });
   if (!p) throw new CloudflareErro("Prévia não encontrada.");
   if (p.aConferir) throw new CloudflareErro("Aprove o site antes de publicar.");
   // Site da IA: as fotos sobem junto, numa pasta ao lado da página.
@@ -145,8 +177,8 @@ export async function publicarPrevia(previaId: string): Promise<{ link: string }
   const final = pixel ? comRastreio(html, pixel) : html;
   const link = await publicar(
     cfg,
-    branchDoSlug(p.slug),
-    [{ caminho: "index.html", conteudo: final, tipo: "text/html" }, ...fotos],
+    (await branchDa(p)).branch,
+    [{ caminho: "index.html", conteudo: final, tipo: "text/html" }, ...fotos, ...(await arquivosDosModelos(final))],
     `Prévia de ${p.negocio.nome}`,
     "/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: strict-origin-when-cross-origin\n",
   );
@@ -159,7 +191,9 @@ export async function tirarPreviaDoAr(previaId: string) {
   const cfg = await configPages();
   const p = await db.previa.findUnique({ where: { id: previaId }, select: { id: true, slug: true, linkPublico: true } });
   if (!cfg || !p?.linkPublico) return;
-  await publicar(cfg, branchDoSlug(p.slug), [{ caminho: "index.html", conteudo: paginaSimples("Prévia fora do ar", "Esta prévia ficou no ar pelo tempo combinado. Peça um link novo."), tipo: "text/html" }], "Prévia retirada");
+  const { branch, dividido } = await branchDa(p);
+  // Endereço antigo que outra prévia também usa: trocar a página tiraria a dela do ar
+  if (!dividido) await publicar(cfg, branch, [{ caminho: "index.html", conteudo: paginaSimples("Prévia fora do ar", "Esta prévia ficou no ar pelo tempo combinado. Peça um link novo."), tipo: "text/html" }], "Prévia retirada");
   await db.previa.update({ where: { id: p.id }, data: { publicadaEm: null } });
 }
 

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { db } from "@/lib/db";
 import { LISTA_INICIAL } from "@/lib/lista-negra";
 import { MODELO_EXEMPLO } from "@/lib/modelos";
@@ -22,6 +24,13 @@ export async function semear() {
   await sincronizarPasta().catch((e) => console.error("[semente] skills:", e));
 }
 
+// SHA-256 do HTML dos prontos que saíram com avaliações e horários inventados e, no bento, o nome de outra pessoa
+const HTML_ANTIGO: Record<string, string> = {
+  "korely-clinica": "7d1a0f3f691e3d323ed2300ea71fb374ef1b86473db17a6e81f0e84e4121672c",
+  "korely-editorial": "33495fc213d90506b904e5a9b8dff7332ee7648635ee17601ec2cba68bf9e0d5",
+  "korely-bento": "725a3f8b44f8924fbee3b570ed22aecaf4ae4b757f44471c0b284d81738668b9",
+};
+
 /**
  * Põe os modelos prontos (clínica, editorial, bento) uma vez só, inclusive em
  * quem atualizou. Se a pessoa apagar um, ele não volta.
@@ -31,6 +40,11 @@ export async function garantirModelosProntos() {
   const feitos: string[] = marca ? JSON.parse(marca.valor) : [];
   // Quem já tinha os prontos sem exemplo próprio ganha o nome do nicho e os dados de exemplo.
   for (const m of MODELOS_PRONTOS) await db.modelo.updateMany({ where: { slug: m.slug, exemplo: "{}" }, data: { exemplo: JSON.stringify(m.exemplo), nome: m.nome } });
+  // Conserta quem já tinha o HTML antigo. Modelo que a pessoa editou não é tocado.
+  for (const m of MODELOS_PRONTOS) {
+    const atual = await db.modelo.findUnique({ where: { slug: m.slug }, select: { html: true } });
+    if (atual && createHash("sha256").update(atual.html).digest("hex") === HTML_ANTIGO[m.slug]) await db.modelo.update({ where: { slug: m.slug }, data: { html: m.html } });
+  }
   const faltam = MODELOS_PRONTOS.filter((m) => !feitos.includes(m.slug));
   if (!faltam.length) return;
   for (const m of faltam) {
