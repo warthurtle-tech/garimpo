@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { GrupoId } from "@/lib/catalogo";
+import { chavePix } from "@/lib/checkout/pix";
 import { integracao } from "@/lib/config";
 import { enviarEmail } from "@/lib/email";
 import { testarProvedorRastro } from "@/lib/rastro";
@@ -37,15 +38,18 @@ export async function testarIntegracao(g: GrupoId, p: string, emailDoUsuario: st
       return r.ok ? { ok: true, mensagem: "Chave do Asaas válida." } : { ok: false, mensagem: `O Asaas recusou a chave (${r.status}).` };
     }
     if (g === "checkout" && p === "pix_manual") {
-      return v.chave && v.nome && v.cidade ? { ok: true, mensagem: "Pronto: o QR do Pix sai com a sua chave." } : { ok: false, mensagem: "Preencha chave, nome e cidade." };
+      if (!v.chave || !v.nome || !v.cidade) return { ok: false, mensagem: "Preencha chave, nome e cidade." };
+      const chave = chavePix(String(v.chave));
+      return chave ? { ok: true, mensagem: `Pronto: o QR do Pix sai com a chave ${chave}. Confira se é assim que ela está no seu banco.` } : { ok: false, mensagem: "Isso não parece uma chave Pix. Use CPF, CNPJ, celular com DDD, e-mail ou a chave aleatória." };
     }
     if (g === "whatsapp") {
+      if (p === "meta" && !v.appSecret) return { ok: false, mensagem: "Falta o App secret: sem ele as mensagens que chegam são recusadas." };
       const s = await clienteDe(p, v).situacao();
       if (s.estado === "conectado") return { ok: true, mensagem: `Conectado${s.numero ? ` (${s.numero})` : ""}.` };
       if (s.estado === "fora_do_ar") return { ok: false, mensagem: s.detalhe ?? "Não respondeu." };
       return { ok: true, mensagem: "Chegou ao serviço. Falta conectar o número (QR code em Conversas)." };
     }
-    if (g === "rastro") return testarProvedorRastro(p, v);
+    if (g === "rastro") return await testarProvedorRastro(p, v);
     if (g === "email") {
       await enviarEmail(emailDoUsuario, "Teste do Garimpo", "<p>Se você recebeu isto, o e-mail está funcionando.</p>");
       return { ok: true, mensagem: `E-mail de teste enviado para ${emailDoUsuario}.` };

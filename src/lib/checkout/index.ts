@@ -35,6 +35,12 @@ async function json<T>(r: Response, quem: string): Promise<T> {
   return JSON.parse(t) as T;
 }
 
+/** Consulta no provedor. null = não existe; provedor fora do ar ou chave recusada lança (não é "não pagou"). */
+async function consultar<T>(url: string, headers: Record<string, string>, quem: string): Promise<T | null> {
+  const r = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+  return r.status === 404 ? null : json<T>(r, quem);
+}
+
 // ------------------------------------------------------------ Mercado Pago
 
 async function criarMercadoPago(v: Valores, c: NovaCobranca, token: string, base: string): Promise<Criado> {
@@ -82,15 +88,12 @@ export async function pixMercadoPago(cobrancaId: string, email: string) {
 async function conferirMercadoPago(v: Valores, token: string, pagamentoId?: string): Promise<boolean> {
   const h = { authorization: `Bearer ${v.accessToken}` };
   if (pagamentoId) {
-    const r = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(pagamentoId)}`, { headers: h, cache: "no-store" });
-    if (!r.ok) return false;
-    const p = (await r.json()) as { status?: string; external_reference?: string };
-    return p.status === "approved" && p.external_reference === token;
+    const p = await consultar<{ status?: string; external_reference?: string }>(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(pagamentoId)}`, h, "Mercado Pago");
+    if (p?.status === "approved" && p.external_reference === token) return true;
   }
-  const r = await fetch(`https://api.mercadopago.com/v1/payments/search?external_reference=${encodeURIComponent(token)}&status=approved`, { headers: h, cache: "no-store" });
-  if (!r.ok) return false;
-  const d = (await r.json()) as { results?: unknown[] };
-  return (d.results?.length ?? 0) > 0;
+  // Este pagamento não valeu, mas outro da mesma cobrança pode ter valido (cartão recusado e depois Pix)
+  const d = await consultar<{ results?: unknown[] }>(`https://api.mercadopago.com/v1/payments/search?external_reference=${encodeURIComponent(token)}&status=approved`, h, "Mercado Pago");
+  return !!d?.results?.length;
 }
 
 /** Assinatura do webhook do Mercado Pago (x-signature: ts=..,v1=..). */
@@ -131,9 +134,8 @@ async function criarStripe(v: Valores, c: NovaCobranca, token: string, base: str
 
 async function conferirStripe(v: Valores, sessaoId: string | null): Promise<boolean> {
   if (!sessaoId) return false;
-  const r = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessaoId)}`, { headers: { authorization: `Bearer ${v.secretKey}` }, cache: "no-store" });
-  if (!r.ok) return false;
-  return ((await r.json()) as { payment_status?: string }).payment_status === "paid";
+  const s = await consultar<{ payment_status?: string }>(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessaoId)}`, { authorization: `Bearer ${v.secretKey}` }, "Stripe");
+  return s?.payment_status === "paid";
 }
 
 export function assinaturaStripeValida(segredo: string, cabecalho: string | null, corpo: string) {
@@ -171,10 +173,9 @@ async function criarAsaas(v: Valores, c: NovaCobranca, token: string, base: stri
 
 async function conferirAsaas(v: Valores, linkId: string | null): Promise<boolean> {
   if (!linkId) return false;
-  const r = await fetch(`${baseAsaas(v)}/payments?paymentLink=${encodeURIComponent(linkId)}&limit=10`, { headers: { access_token: String(v.apiKey), "user-agent": "garimpo" }, cache: "no-store" });
-  if (!r.ok) return false;
-  const d = (await r.json()) as { data?: { status?: string }[] };
-  return (d.data ?? []).some((p) => ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"].includes(p.status ?? ""));
+  const d = await consultar<{ data?: { status?: string; paymentLink?: string | null }[] }>(`${baseAsaas(v)}/payments?paymentLink=${encodeURIComponent(linkId)}&limit=100`, { access_token: String(v.apiKey), "user-agent": "garimpo" }, "Asaas");
+  // Confere o link em cada uma: se o Asaas ignorar o filtro, vêm os pagamentos da conta inteira
+  return (d?.data ?? []).some((p) => p.paymentLink === linkId && ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"].includes(p.status ?? ""));
 }
 
 // ------------------------------------------------------------ comum
@@ -241,8 +242,8 @@ export async function cancelar(cobrancaId: string) {
   await fecharNoProvedor(c).catch((e) => console.error("[checkout] cancelada aqui, mas o link não fechou no provedor:", e instanceof Error ? e.message : e));
 }
 
-/** Pergunta ao provedor se já foi pago; se sim, confirma. */
-export async function conferirPagamento(cobrancaId: string, pista?: { pagamentoId?: string }) {
+/** Pergunta ao provedor se já foi pago; se sim, confirma. `lancar`: provedor sem resposta vira erro (o webhook devolve e o provedor avisa de novo). */
+export async function conferirPagamento(cobrancaId: string, opcoes: { pagamentoId?: string; lancar?: boolean } = {}) {
   const c = await db.cobranca.findUnique({ where: { id: cobrancaId } });
   // Cancelada também é conferida: o cliente pode ter pago um Pix ou um link que já estava aberto
   if (!c || c.status === "PAGA") return !!c;
@@ -250,11 +251,11 @@ export async function conferirPagamento(cobrancaId: string, pista?: { pagamentoI
   if (!v) return false;
   let pago = false;
   try {
-    if (c.provedor === "mercadopago") pago = await conferirMercadoPago(v, c.token, pista?.pagamentoId);
+    if (c.provedor === "mercadopago") pago = await conferirMercadoPago(v, c.token, opcoes.pagamentoId);
     else if (c.provedor === "stripe") pago = await conferirStripe(v, c.externoId);
     else if (c.provedor === "asaas") pago = await conferirAsaas(v, c.externoId);
-  } catch {
-    pago = false;
+  } catch (e) {
+    if (opcoes.lancar) throw e;
   }
   if (pago) await confirmarPagamento(c.id, "provedor");
   return pago;

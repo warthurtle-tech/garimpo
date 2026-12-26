@@ -1,6 +1,7 @@
-import { assinaturaMercadoPagoValida, conferirPagamento } from "@/lib/checkout";
+import { assinaturaMercadoPagoValida } from "@/lib/checkout";
 import { integracao } from "@/lib/config";
 import { db } from "@/lib/db";
+import { conferirNoWebhook } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -17,13 +18,15 @@ export async function POST(req: Request) {
   if (v.webhookSecret && !assinaturaMercadoPagoValida(String(v.webhookSecret), req.headers.get("x-signature"), req.headers.get("x-request-id"), url.searchParams.get("data.id") ?? id)) {
     return Response.json({ ok: false, erro: "assinatura" }, { status: 401 });
   }
-  const r = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${v.accessToken}` }, cache: "no-store" });
-  if (!r.ok) return Response.json({ ok: true, aviso: "pagamento não encontrado" });
+  const r = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${v.accessToken}` }, cache: "no-store", signal: AbortSignal.timeout(20_000) }).catch(() => null);
+  if (r?.status === 404) return Response.json({ ok: true, aviso: "pagamento não encontrado" });
+  // Fora do ar ou chave recusada: o erro faz o Mercado Pago avisar de novo depois
+  if (!r?.ok) return Response.json({ ok: false, erro: "provedor_sem_resposta" }, { status: 502 });
   const p = (await r.json()) as { external_reference?: string; status?: string };
   if (!p.external_reference) return Response.json({ ok: true });
   const c = await db.cobranca.findUnique({ where: { token: p.external_reference } });
   if (!c) return Response.json({ ok: true });
-  if (p.status === "approved") await conferirPagamento(c.id, { pagamentoId: id });
-  else if (p.status === "pending" || p.status === "in_process") await db.cobranca.updateMany({ where: { id: c.id, status: "ABERTA" }, data: { status: "PENDENTE" } });
+  if (p.status === "approved") return conferirNoWebhook(c.id, id);
+  if (p.status === "pending" || p.status === "in_process") await db.cobranca.updateMany({ where: { id: c.id, status: "ABERTA" }, data: { status: "PENDENTE" } });
   return Response.json({ ok: true });
 }

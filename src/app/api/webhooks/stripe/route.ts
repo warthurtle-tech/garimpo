@@ -1,6 +1,7 @@
-import { assinaturaStripeValida, conferirPagamento } from "@/lib/checkout";
+import { assinaturaStripeValida } from "@/lib/checkout";
 import { integracao } from "@/lib/config";
 import { db } from "@/lib/db";
+import { conferirNoWebhook } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,5 @@ export async function POST(req: Request) {
   const token = e.data?.object?.client_reference_id ?? e.data?.object?.metadata?.token;
   const c = token ? await db.cobranca.findUnique({ where: { token } }) : null;
   // Mesmo com assinatura válida, confirma perguntando à Stripe.
-  if (c) await conferirPagamento(c.id);
-  return Response.json({ ok: true });
+  return c ? conferirNoWebhook(c.id) : Response.json({ ok: true });
 }

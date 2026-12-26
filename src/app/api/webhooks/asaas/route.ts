@@ -1,7 +1,7 @@
-import { conferirPagamento } from "@/lib/checkout";
 import { integracao } from "@/lib/config";
 import { iguais } from "@/lib/cripto";
 import { db } from "@/lib/db";
+import { conferirNoWebhook } from "@/lib/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,5 @@ export async function POST(req: Request) {
   if (!["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"].includes(e.event ?? "")) return Response.json({ ok: true });
   const ref = e.payment?.paymentLink;
   const c = ref ? await db.cobranca.findFirst({ where: { provedor: "asaas", externoId: ref } }) : e.payment?.externalReference ? await db.cobranca.findUnique({ where: { token: e.payment.externalReference } }) : null;
-  if (c) await conferirPagamento(c.id);
-  return Response.json({ ok: true });
+  return c ? conferirNoWebhook(c.id) : Response.json({ ok: true });
 }
