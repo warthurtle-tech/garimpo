@@ -93,7 +93,7 @@ async function DoGitHub() {
                 ))}
               </ul>
               <p>
-                Para atualizar, rode <Cod>git pull && npm install</Cod> e reinicie.{" "}
+                Para atualizar, rode <Cod>git pull && npm install && npm run build</Cod> e reinicie.{" "}
                 <a href={atualizacao.url} target="_blank" rel="noreferrer" className="link">
                   Ver no GitHub
                 </a>

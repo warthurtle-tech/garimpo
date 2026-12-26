@@ -50,17 +50,19 @@ export async function ajustarTrava(id: IdTrava, _: Resultado, f: FormData): Prom
 export async function salvarPrecosAcao(_: Resultado, f: FormData): Promise<Resultado> {
   await exigirUsuario();
   const atual = await lerPrecos();
+  // Campo vazio não é zero: vale o preço que já estava
   const num = (v: FormDataEntryValue | null) => {
-    const x = Number(String(v ?? "").replace(",", "."));
+    const t = String(v ?? "").trim();
+    const x = t ? Number(t.replace(",", ".")) : NaN;
     return Number.isFinite(x) && x >= 0 ? x : null;
   };
-  const novo: Precos = { dolar: num(f.get("dolar")) ?? atual.dolar, ia: {}, transcricao: { ...atual.transcricao }, voz: { ...atual.voz } };
+  const novo: Precos = { dolar: num(f.get("dolar")) || atual.dolar, ia: {}, transcricao: { ...atual.transcricao }, voz: { ...atual.voz } };
   const modelos = f.getAll("ia_modelo").map(String);
   const entradas = f.getAll("ia_entrada");
   const saidas = f.getAll("ia_saida");
   modelos.forEach((m, i) => {
-    const e = num(entradas[i]);
-    const s = num(saidas[i]);
+    const e = num(entradas[i]) ?? atual.ia[m.trim()]?.entrada ?? null;
+    const s = num(saidas[i]) ?? atual.ia[m.trim()]?.saida ?? null;
     if (m.trim() && e !== null && s !== null) novo.ia[m.trim()] = { entrada: e, saida: s };
   });
   for (const [k] of Object.entries(atual.transcricao)) {
