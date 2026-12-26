@@ -40,27 +40,38 @@ export const PRECOS_PADRAO: Precos = {
   voz: { "elevenlabs:eleven_v3": 0.1, "elevenlabs:eleven_multilingual_v2": 0.1, "elevenlabs:eleven_flash_v2_5": 0.05, "elevenlabs:eleven_turbo_v2_5": 0.05, openai: 0.015, local: 0 },
 };
 
-/** Preços padrão que mudam numa data (o salvo em Custos → Preços continua valendo por cima). */
+/** Preços padrão que mudam numa data (o que o dono mudou em Custos → Preços continua valendo por cima). */
 function padraoHoje(): Precos {
   if (Date.now() < Date.parse("2027-01-01T03:00:00Z")) return PRECOS_PADRAO;
   const cheio = { entrada: 1.5, saida: 7.5 };
   return { ...PRECOS_PADRAO, ia: { ...PRECOS_PADRAO.ia, "gemini-3.8-flash": cheio, "gemini-flash-latest": cheio } };
 }
 
+const mesmoPreco = (a: PrecoIa, b?: PrecoIa) => a.entrada === b?.entrada && a.saida === b.saida;
+const semOsIguais = (ia: Precos["ia"], padrao: Precos["ia"]) => Object.fromEntries(Object.entries(ia).filter(([m, x]) => !mesmoPreco(x, padrao[m])));
+
 export async function lerPrecos(): Promise<Precos> {
   const padrao = padraoHoje();
   const v = (await db.config.findUnique({ where: { chave: "precos" } }))?.valor;
   if (!v) return padrao;
   try {
-    const p = JSON.parse(v) as Partial<Precos>;
-    return { dolar: p.dolar ?? padrao.dolar, ia: { ...padrao.ia, ...p.ia }, transcricao: { ...padrao.transcricao, ...p.transcricao }, voz: { ...padrao.voz, ...p.voz } };
+    const p = JSON.parse(v) as Partial<Precos> & { soMudancas?: boolean };
+    // Tabelas salvas antes guardavam todos os modelos, até o preço de lançamento que ninguém mudou
+    const ia = p.soMudancas ? p.ia : semOsIguais(p.ia ?? {}, PRECOS_PADRAO.ia);
+    return { dolar: p.dolar ?? padrao.dolar, ia: { ...padrao.ia, ...ia }, transcricao: { ...padrao.transcricao, ...p.transcricao }, voz: { ...padrao.voz, ...p.voz } };
   } catch {
     return padrao;
   }
 }
 
+/** Dos modelos, guarda só o que difere do padrão de hoje: assim um preço que muda numa data muda sozinho. */
 export async function salvarPrecos(p: Precos) {
-  await db.config.upsert({ where: { chave: "precos" }, update: { valor: JSON.stringify(p) }, create: { chave: "precos", valor: JSON.stringify(p) } });
+  const valor = JSON.stringify({ ...p, ia: semOsIguais(p.ia, padraoHoje().ia), soMudancas: true });
+  await db.config.upsert({ where: { chave: "precos" }, update: { valor }, create: { chave: "precos", valor } });
+}
+
+export async function apagarPrecos() {
+  await db.config.deleteMany({ where: { chave: "precos" } });
 }
 
 /** Preço de um modelo: id exato, ou sem o prefixo do OpenRouter ("anthropic/…"), com . ou -. */

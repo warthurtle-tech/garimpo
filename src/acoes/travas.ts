@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import type { Resultado } from "@/components/cliente";
-import { lerPrecos, PRECOS_PADRAO, salvarPrecos, type Precos } from "@/lib/custos";
+import { apagarPrecos, lerPrecos, salvarPrecos, type Precos } from "@/lib/custos";
 import { exigirUsuario } from "@/lib/sessao";
 import { lerNumeros } from "@/lib/telefone";
 import { salvarTrava, type IdTrava, type Travas } from "@/lib/travas";
@@ -78,6 +78,6 @@ export async function salvarPrecosAcao(_: Resultado, f: FormData): Promise<Resul
 
 export async function restaurarPrecos() {
   await exigirUsuario();
-  await salvarPrecos(PRECOS_PADRAO);
+  await apagarPrecos();
   revalidatePath("/custos");
 }
